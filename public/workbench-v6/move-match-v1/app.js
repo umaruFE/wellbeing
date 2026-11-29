@@ -23,6 +23,7 @@
   const formatDate = value => new Date(value).toLocaleString('zh-CN', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
   const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const actionName = (action, seated) => ({left:'抬左臂',right:'抬右臂',both:'抬双臂',squat:seated?'双手放膝上':'下蹲'}[action] || action);
+  let publishing=false, pendingReleaseId=null;
   let repo, cloud, activity = null, page = 'library', pending = false, saveError = null, saveTimer = null, liveAnswer = false;
   let currentLaunch = null, suspendedLaunch = null, restoreFocus = null, noticeTimer, launchTimer, closingStage = false;
   const progressWaiters = new Map();
@@ -39,7 +40,8 @@
   function toast(message) { clearTimeout(noticeTimer); const node=document.querySelector('#notice'); node.textContent=message;node.classList.add('show');noticeTimer=setTimeout(()=>node.classList.remove('show'),3600); }
   function header(){return `<header class="app-header"><div class="brand"><span class="brand-mark">${icon('star')}</span><strong>小星星</strong><span class="brand-divider"></span><span>分类游戏</span></div><div class="header-note"><span class="badge simulation">动作模拟</span><span class="muted">未使用摄像头</span></div></header>`;}
   function titleOf(template){return template.nameZh || {'articles-four':'冠词分类','articles-two':'a 还是 an','be-three':'be 动词'}[template.id] || template.title;}
-  function activeRelease(a){return a.releases.find(r=>r.id===a.activeReleaseId);}
+  function releasePending(release){return !!release&&release.id===pendingReleaseId&&cloud?.dirty;}
+  function activeRelease(a){return a.releases.find(r=>r.id===a.activeReleaseId)||a.releases.at(-1);}
   function localError(error) {
     saveError = error; updateSaveState();
     const area=document.querySelector('#save-error');
@@ -232,9 +234,63 @@
     }
     return G.generate({...G.defaults(template),questionCount:count},{lessonId:template.id}).lesson;
   }
+  const caseIllustrations = new Map([
+    ['articles-four', 'covers/articles-four.webp'],
+    ['articles-two', 'covers/articles-two.webp'],
+    ['be-three', 'covers/be-three.webp'],
+  ]);
+  const wordIllustrations = new Map(Art.options.map(option => [option.id, option.src]));
+  function coverExamples(lesson) {
+    const words = new Set();
+    const examples = [];
+    for (const item of lesson.items || []) {
+      if (!item) continue;
+      const label = (item.word || item.keyword || item.archiveText || item.sentence || '').trim();
+      const key = label.toLowerCase();
+      if (!key || words.has(key)) continue;
+      words.add(key);
+      const image = Art.source(item) || wordIllustrations.get(key);
+      examples.push({ label, image, category: item.categoryId });
+    }
+    if (!examples.length) {
+      for (const goal of lesson.preparation?.languageGoals || []) {
+        const label = goal.trim();
+        const key = label.toLowerCase();
+        if (!key || words.has(key)) continue;
+        words.add(key);
+        examples.push({ label, image: wordIllustrations.get(key) });
+      }
+    }
+    // Give each group a chance to illustrate the activity, even if its questions are listed last.
+    const first = examples.find(example => example.image) || examples[0];
+    if (!first) return [];
+    const others = examples.filter(example => example !== first);
+    const different = others.filter(example => example.category !== first.category);
+    const candidates = different.length ? different : others;
+    const second = candidates.find(example => example.image) || candidates[0];
+    return second ? [first, second] : [first];
+  }
+  function themeCover(lesson, illustration, id, scope) {
+    const categories = (lesson.categories || []).map(category => category.label).filter(Boolean);
+    const names = categories.length ? categories : (lesson.preparation?.categoryNames || []).filter(Boolean);
+    const topic = names.join(' / ') || lesson.preparation?.theme || lesson.title || '未命名活动';
+    const tones = ['mint', 'peach', 'sky', 'lilac'];
+    const tone = tones[Array.from(topic).reduce((total, char) => total + char.codePointAt(0), 0) % tones.length];
+    const examples = illustration ? [] : coverExamples(lesson);
+    const figures = examples.map(({label, image}) => `<span class="mm-cover-example">${image ? `<img src="${esc(image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span>${esc(label)}</span></span>`).join('');
+    const description = [topic, ...examples.map(example => example.label)].join('，');
+    return `<div class="mm-theme-cover wb-case-cover mm-cover-${tone}" role="img" aria-label="${esc(description)}">
+      <span class="mm-cover-topic">${esc(topic)}</span>
+      ${figures ? `<span class="mm-cover-examples">${figures}</span>` : ''}
+      ${!illustration ? api?.cover?.('move-match',id,scope)||'' : ''}
+      ${illustration ? `<img class="mm-case-illustration" src="${esc(illustration)}" alt="" decoding="async" onerror="this.remove()">` : ''}
+    </div>`;
+  }
   function renderCaseCard(t){
-    const count=t.lesson?t.items.length:caseQuestionCount(t.id);
-    return `<article class="case-card wb-case-card"><div class="case-cover wb-case-cover">${t.lesson?'':`<img src="assets/${esc(t.id)}.jpg" alt="${esc(titleOf(t))}课堂画面" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`}<div class="case-cover-fallback" ${t.lesson?'':'hidden'}><div class="sample-sentence">${esc(t.items[0].sentence||t.items[0].word).replace('___','<em>___</em>')}</div><div class="cover-groups">${t.categories.map(c=>`<span>${esc(c.label)}</span>`).join('')}</div></div></div><div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${t.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${t.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('制作同款','create',{id:t.id,caseAction:true})}</div></div></article>`;
+    const lesson = t.lesson || t;
+    const count = t.lesson ? lesson.items.length : caseQuestionCount(t.id);
+    const illustration = !t.lesson && caseIllustrations.get(t.id);
+    return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('制作同款','create',{id:t.id,caseAction:true})}</div></div></article>`;
   }
   function libraryResults(activities){
     const cases=libraryTab==='cases', source=cases?templates:activities;
@@ -250,10 +306,10 @@
     return `<div class="lh-grid wb-work-grid">${filtered.map(a=>{
       const release=activeRelease(a), lesson=a.draft.lesson;
       const resume=repo.sessions(a.id).filter(s=>s.status!=='ended').sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))[0];
-      return `<article class="lh-card"><div class="lh-card-body wb-work-body">
+      return `<article class="lh-card mm-work-card">${themeCover(lesson, null, a.id, 'work')}<div class="lh-card-body wb-work-body">
         <h3>${esc(lesson.title||'未命名活动')}</h3>
-        <div class="lh-metadata"><span>${lesson.items.length} 题</span><span class="${release&&!M.isDirty(a)?'lh-status ready':''}">${release?(M.isDirty(a)?'草稿有未确认修改':`授课版 V${release.number}`):'草稿'}</span></div>
-        <div class="lh-card-actions">${btn('继续备课','edit',{id:a.id})}${release&&caseLibrary?.canPublish?btn('发布为案例','publish-case',{id:a.id}):''}${release?btn('开始授课','choose-release',{id:a.id,variant:resume?'':'primary',icon:'play'}):''}${resume?btn(resume.status==='complete'?'查看课堂结果':'继续课堂','resume-session',{id:resume.id,variant:'primary'}):''}</div>
+        <div class="lh-metadata"><span>${lesson.items.length} 题</span><span class="${release&&!releasePending(release)&&!M.isDirty(a)?'lh-status ready':''}">${releasePending(release)?'授课版待同步':release?(M.isDirty(a)?'草稿有未确认修改':`授课版 V${release.number}`):'草稿'}</span></div>
+        <div class="lh-card-actions">${btn('继续备课','edit',{id:a.id})}${release&&!releasePending(release)&&caseLibrary?.canPublish?btn('发布为案例','publish-case',{id:a.id}):''}${release&&!releasePending(release)?btn('开始授课','choose-release',{id:a.id,variant:resume?'':'primary',icon:'play'}):''}${resume?btn(resume.status==='complete'?'查看课堂结果':'继续课堂','resume-session',{id:resume.id,variant:'primary'}):''}</div>
       </div></article>`;
     }).join('')}</div>`;
   }
@@ -274,6 +330,11 @@
       <section id="library-results" role="tabpanel" aria-labelledby="wb-${libraryTab}-tab">${libraryResults(activities)}</section><div class="library-footer">${icon('info')} ${cloud?'课堂动作模拟由页面运行。':'当前为动作模拟；案例预览不会创建课堂记录。'}</div>`);
     Platform.decorate();
   }
+  function copyForEditing(lesson,settings){
+    const copy=repo.create(lesson,settings);
+    repo.saveEditor(copy.id,{...copy.editor,step:2});
+    openActivity(copy.id);
+  }
   function openActivity(id){if(activity&&!flush())return;cancelGeneration();stopReading();editingItemId=null;questionFilter='all';candidate=null;pendingAdoption=false;preparationErrors=[];try{activity=repo.get(id);if(!activity){toast('活动不存在');renderLibrary();return;}pending=false;saveError=null;activity.editor ||= {step:1};activity.editor.selectedItemId ||=activity.draft.lesson.items[0]?.id;page='editor';renderEditor();window.scrollTo(0,activity.editor.scrollY||0);}catch(e){fatal(e);}}
   function renderEditor(){
     closeQuestionMenu();finishQuestionDrag(false);
@@ -285,8 +346,8 @@
         ${btn('返回活动库','home',{icon:'back',variant:'ghost'})}
         <header class="wb-authoring-header">
           <h1 class="toolbar-title wb-authoring-title">${esc(activity.draft.lesson.title||'新建分类活动')}</h1>
-          <div class="wb-authoring-actions">${release?btn(`授课版 V${release.number}`,'choose-release',{id:activity.id}):''}${btn('预览','preview',{icon:'eye',disabled:!hasContent||!!candidate})}</div>
-          <div class="wb-authoring-status">${release?`已确认授课版 V${release.number}${M.isDirty(activity)?' · 草稿有未确认修改':''}`:'填写分类与语言目标，生成后核对并确认授课版。'}</div>
+          <div class="wb-authoring-actions">${release&&!releasePending(release)?btn(`授课版 V${release.number}`,'choose-release',{id:activity.id}):''}${btn('预览','preview',{icon:'eye',disabled:!hasContent||!!candidate})}</div>
+          <div class="wb-authoring-status">${releasePending(release)?'授课版等待后台确认':release?`已确认授课版 V${release.number}${M.isDirty(activity)?' · 草稿有未确认修改':''}`:'填写分类与语言目标，生成后核对并确认授课版。'}</div>
         </header>
       </div>
       <nav class="wb-authoring-steps" aria-label="备课步骤">
@@ -316,6 +377,7 @@
     const p=clone(preparation());
     update(p);
     activity.draft.lesson.preparation=p;
+    if(!activity.draft.lesson.items.length&&activity.templateId==='custom')activity.draft.lesson.title=p.theme.trim()||'新建分类活动';
     candidate=null;
     pendingAdoption=false;
     cancelGeneration();
@@ -750,10 +812,35 @@
     document.querySelectorAll('[data-action="filter-questions"]').forEach(button=>{const count=button.querySelector('span');if(count)count.textContent=button.dataset.value==='all'?lesson.items.length:lesson.items.filter(i=>i.categoryId===button.dataset.value).length;});
   }
   function dialog(title,body,footer){modal.classList.add('wb-dialog');if(!modal.open)restoreFocus=document.activeElement;modal.innerHTML=`<header class="dialog-header wb-dialog-heading"><h2 id="dialog-title">${title}</h2>${btn('','close-modal',{icon:'close',variant:'ghost',title:'关闭弹窗'})}</header><div class="dialog-body">${body}</div><footer class="dialog-footer wb-dialog-actions">${footer||btn('知道了','close-modal')}</footer>`;if(!modal.open)modal.showModal();}
-  function closeDialog(){if(questionEdit){requestQuestionClose();return;}modal.close();restoreFocus?.isConnected&&restoreFocus.focus();}
+  function closeDialog(){if(publishing)return;if(questionEdit){requestQuestionClose();return;}modal.close();restoreFocus?.isConnected&&restoreFocus.focus();}
   function validateForRun(){const errors=validationErrors(activity.draft.lesson,activity.draft.settings);if(!errors.length)return true;dialog('先补齐这些内容',`<p>草稿可以继续保存，整课预览和确认授课版需要完整题目。</p><ul class="validation-list">${errors.map(e=>`<li>${btn(esc(e.message),'locate-error',{id:e.itemId||'',value:e.field,icon:'arrow'})}</li>`).join('')}</ul>`);return false;}
   function showReview(){if(!flush()||!validateForRun())return;const lesson=activity.draft.lesson,settings=activity.draft.settings;const emptyGroups=lesson.categories.filter(c=>!lesson.items.some(i=>i.categoryId===c.id));dialog('核对并确认授课版',`<p>确认后保存独立授课内容。之后修改草稿，不会改变这份授课版。</p><h3 style="margin-bottom:14px">${esc(lesson.title)}</h3><div class="review-summary"><span class="badge">${lesson.items.length} 题</span><span class="badge">思考 ${settings.seconds} 秒</span><span class="badge">${settings.seated?'坐姿':'站姿'}</span><span class="badge">音乐与音效${settings.sound?'开启':'关闭'}</span><span class="badge simulation">动作模拟</span></div><div class="review-summary">${lesson.categories.map(c=>`<span>${esc(c.label)}：${esc(actionName(c.action,settings.seated))}</span>`).join(' / ')}</div>${emptyGroups.length?`<p class="small-label">${emptyGroups.map(c=>esc(c.label)).join("、")} 暂无题目，可返回补充，也可按现有题目授课。</p>`:""}<table class="review-table"><thead><tr><th>题目内容 / 语境</th><th>分类</th><th>收集卡</th><th></th></tr></thead><tbody>${lesson.items.map((i,n)=>`<tr><td>${n+1}. ${esc(complete(i))}${Context.text(i,lesson)?`<small>${esc(Context.text(i,lesson))}</small>`:''}</td><td>${esc(lesson.categories.find(c=>c.id===i.categoryId)?.label)}</td><td>${esc(i.archiveText)}</td><td>${btn('修改','review-edit',{id:i.id,small:true,variant:'ghost'})}</td></tr>`).join('')}</tbody></table>`,`${btn('返回编辑','close-modal')}${btn('确认授课版','confirm',{variant:'primary',icon:'check'})}`);}
-  function confirmRelease(){try{activity=repo.confirm(activity.id,activity.revision);const r=activeRelease(activity);renderEditor();dialog('授课版已确认',`<div class="confirmed-message"><div class="success-mark">${icon('check')}</div><h3>${esc(r.lesson.title)} · v${r.number}</h3><p>内容和课堂设置已独立保存，可以进入课堂待开始画面。</p><p class="small-label">当前仍为动作模拟，未使用摄像头。</p></div>`,`${btn('返回编辑','close-modal')}${btn('进入授课','start-release',{id:activity.id,value:r.id,variant:'primary',icon:'play'})}`);}catch(e){closeDialog();localError(e);}}
+  async function confirmRelease(){
+    if(publishing)return;
+    publishing=true;
+    try{
+      activity=repo.confirm(activity.id,activity.revision);
+      const r=activeRelease(activity);
+      if(cloud){
+        pendingReleaseId=r.id;
+        dialog('正在保存授课版','<p role="status">正在等待后台确认，请稍候。</p>',btn('保存中…','confirm',{disabled:true}));
+        if(!await cloud.flush()){
+          const retry=cloud.status==='conflict'?'':btn('重试保存','confirm',{variant:'primary'});
+          dialog('授课版尚未保存','<p>当前修改已保留。后台确认保存后即可开始授课。</p>',btn('返回编辑','close-modal')+retry);
+          return;
+        }
+      }
+      pendingReleaseId=null;renderEditor();
+      dialog('授课版已确认',`<div class="confirmed-message"><div class="success-mark">${icon('check')}</div><h3>${esc(r.lesson.title)} · v${r.number}</h3><p>内容和课堂设置已独立保存，可以进入课堂待开始画面。</p><p class="small-label">当前仍为动作模拟，未使用摄像头。</p></div>`,`${btn('返回编辑','close-modal')}${btn('进入授课','start-release',{id:activity.id,value:r.id,variant:'primary',icon:'play'})}`);
+    }catch(error){modal.close();localError(error);}
+    finally{publishing=false;}
+  }
+  async function startRelease(id,releaseId){
+    if(activity&&!flush())return;
+    if(cloud?.dirty&&!await cloud.flush()){toast('请先完成后台同步，再开始授课。');return;}
+    const session=repo.startSession(id,releaseId);
+    launch('classroom',session.lesson,session.settings,session);
+  }
   function chooseRelease(id){if(activity&&!flush())return;const a=repo.get(id);if(!a?.releases.length)return;dialog('选择授课版',`${M.isDirty(a)?'<p>草稿有未确认修改。下面的授课版保持各自确认时的内容。</p>':'<p>选择一个已确认版本，开始一轮新的课堂。</p>'}<div class="version-list">${[...a.releases].reverse().map(r=>`<div class="version-row"><div><strong>v${r.number} · ${esc(r.lesson.title)}</strong><p>${r.lesson.items.length} 题 · ${formatDate(r.createdAt)} 确认</p></div>${btn('开始新课堂','start-release',{id:a.id,value:r.id,variant:r.id===a.activeReleaseId?'primary':'',icon:'play'})}</div>`).join('')}</div>`,`${btn('返回','close-modal')}${M.isDirty(a)?btn('核对修改并更新授课版','review-activity',{id:a.id,variant:'primary'}):''}`);}
   function sendStage(type){if(currentLaunch)document.querySelector('#classroom-frame')?.contentWindow?.postMessage({type,token:currentLaunch.token},location.origin);}
   function launch(mode,lesson,settings,session=null,templateId=null){
@@ -783,9 +870,10 @@
     }catch(error){run.tempError=error;return false;}
   }
   function persistProgress(run,progress){
+    if(run.ended)return true;
     run.progress=clone(progress);
     if(run.mode==='classroom'){
-      try{const saved=repo.saveProgress(run.sessionId,progress,run.sessionRevision);run.sessionRevision=saved.revision;run.saveError=null;if(run===currentLaunch){const area=document.querySelector('#stage-save-error');if(area)area.hidden=true;}}
+      try{const saved=repo.saveProgress(run.sessionId,progress,run.sessionRevision);run.sessionRevision=saved.revision;run.saveError=null;if(run===currentLaunch&&!run.exitPending){const area=document.querySelector('#stage-save-error');if(area)area.hidden=true;}}
       catch(e){const first=!run.saveError;run.saveError=e;if(run===currentLaunch)showStageSaveError(e);if(first){toast(run===currentLaunch?'课堂进度未保存，当前画面已保留。':'原课堂进度未保存，请返回原课堂处理。');sendStage('move-match:pause');}}
     }
     if(!saveLaunchProgress(run))toast('临时进度未能保存，请保留当前页面后重试。');
@@ -803,6 +891,7 @@
     if(currentLaunch){currentLaunch.pauseRequested=true;sendStage('move-match:pause');sendStage('move-match:request-progress');}
   }
   function prepareModuleSwitch(){
+    if(publishing){toast('授课版正在保存，请稍候。');return Promise.resolve(false);}
     if(questionEdit){toast('请先保存或取消当前题目的编辑。');return Promise.resolve(false);}
     if(switchPreparation)return switchPreparation;
     switchPreparation=Promise.resolve().then(async()=>{
@@ -832,10 +921,26 @@
   window.WBPauseForModuleSwitch=pauseForPlatform;
   async function exitStage(end=false){
     if(!currentLaunch||closingStage)return;closingStage=true;
-    const captured=await capturePausedProgress();closingStage=false;
-    if(!captured&&currentLaunch?.mode==='classroom'){toast('还未收到最新课堂进度，请稍后重试退出。');return;}
-    if(currentLaunch.mode==='classroom'&&currentLaunch.progress&&!persistProgress(currentLaunch,currentLaunch.progress))return;
-    if(currentLaunch.mode==='classroom'&&end){try{const saved=repo.endSession(currentLaunch.sessionId,currentLaunch.sessionRevision);currentLaunch.sessionRevision=saved.revision;}catch(e){currentLaunch.saveError=e;showStageSaveError(e);return;}}
+    const run=currentLaunch;
+    try{
+      if(!run.ended){
+        const captured=await capturePausedProgress();
+        if(!captured&&run.mode==='classroom'){toast('还未收到最新课堂进度，请稍后重试退出。');return;}
+        if(run.mode==='classroom'&&run.progress&&!persistProgress(run,run.progress))return;
+        if(run.mode==='classroom'&&end){
+          const saved=repo.endSession(run.sessionId,run.sessionRevision);
+          run.sessionRevision=saved.revision;run.ended=true;
+        }
+      }
+      if(run.mode==='classroom'&&cloud&&!await cloud.flush()){
+        run.exitPending=true;
+        const area=document.querySelector('#stage-save-error');
+        area.hidden=false;
+        area.innerHTML='<div><strong>后台尚未保存课堂进度</strong><p>当前课堂已暂停，可以重试保存并退出。</p></div>'+btn('重试保存并退出','exit-stage');
+        return;
+      }
+    }catch(error){run.saveError=error;showStageSaveError(error);return;}
+    finally{closingStage=false;}
     if(suspendedLaunch&&!saveLaunchProgress(suspendedLaunch)){toast('原课堂的临时进度尚未保存，请重试返回。');return;}
     const old=currentLaunch;clearTimeout(launchTimer);currentLaunch=null;stage.replaceChildren();stage.hidden=true;app.inert=false;document.body.style.overflow='';try{sessionStorage.removeItem(('wellbeing-web-three-v1-'+window.WB_WEB_SCOPE+'-external-move-match-'+"move-match-v1:launch:")+old.token);}catch{}
     if(suspendedLaunch){currentLaunch=suspendedLaunch;suspendedLaunch=null;renderStage();return;}
@@ -845,6 +950,7 @@
   function handleCaseRequest(lessonId){if(!currentLaunch)return;const template=templates.find(t=>t.id===lessonId);if(!template)return;sendStage('move-match:pause');dialog('打开其他案例预览？','<p>当前轮次已暂停。新案例将在独立试玩中打开，不会改写当前活动或授课版。关闭试玩后可返回原轮次。</p>',`${btn('留在当前课堂','cancel-case')}${btn('打开案例预览','switch-case',{id:lessonId,variant:'primary'})}`);}
   function exportJSON(value,name){const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function action(name,node){
+    if(publishing)return;
     const id=node?.dataset.id,value=node?.dataset.value;
     if(questionEdit&&!['save-question','cancel-item','close-modal','continue-question','add-image','remove-image','generate-image','read-item','live-mode'].includes(name)){toast('请先保存或取消当前题目。');return;}
     if(candidate?.edited&&(['home','generate','reload-activity','new-activity','reload-page','review-activity'].includes(name)||name==='step'&&value==='1')){
@@ -862,7 +968,7 @@
       case 'library-tab':if(['cases','mine'].includes(value)){libraryTab=value;renderLibrary();document.querySelector(`[data-action="library-tab"][data-value="${value}"]`)?.focus({preventScroll:true});}break;
       case 'clear-search':{libraryQuery='';const input=document.getElementById('library-search');input.value='';updateLibraryResults();input.focus({preventScroll:true});break;}
       case 'home':commitGoal();if(!flush()||!saveEditor())break;libraryTab='mine';libraryQuery='';renderLibrary();window.scrollTo(0,0);break;
-      case 'create':{const template=templates.find(t=>t.id===id);if(template){const a=repo.create(caseLesson(template),template.settings);openActivity(a.id);toast('已创建独立草稿，原案例保持不变。');}break;}
+      case 'create':{const template=templates.find(t=>t.id===id);if(template){copyForEditing(caseLesson(template),template.settings);toast('已创建独立草稿，原案例保持不变。');}break;}
       case 'edit':openActivity(id);break;
       case 'example':{const t=templates.find(t=>t.id===id);if(t)launch('example',caseLesson(t),t.settings||M.DEFAULT_SETTINGS,null,id);break;}
       case 'preview-question-count':{const run=currentLaunch,count=Number(value),template=templates.find(t=>t.id===run?.templateId);if(run?.mode!=='example'||!template||template.lesson||!QUESTION_COUNT_OPTIONS.includes(count))break;if(launch('example',caseLesson(template,count),run.settings,null,template.id)){caseQuestionCounts.set(template.id,count);try{sessionStorage.removeItem(('wellbeing-web-three-v1-'+window.WB_WEB_SCOPE+'-external-move-match-'+"move-match-v1:launch:")+run.token);}catch{}document.querySelector('#preview-question-count')?.focus();}break;}
@@ -889,12 +995,12 @@
       case 'delete-item-confirm':{const lesson=editingLesson(),n=lesson.items.findIndex(i=>i.id===id);if(n<0)break;lesson.items.splice(n,1);editingItemId=null;if(!candidate)activity.editor.selectedItemId=lesson.items[Math.min(n,lesson.items.length-1)]?.id;closeDialog();markQuestionChange();refreshCurrent();break;}
 
       case 'review':showReview();break;
-      case 'confirm':confirmRelease();break;
+      case 'confirm':await confirmRelease();break;
       case 'close-modal':closeDialog();break;
       case 'locate-error':case 'review-edit':closeDialog();activity.editor.step=id||['title','seconds','settings','items'].includes(value)?2:1;if(id){questionFilter='all';if(!candidate)activity.editor.selectedItemId=id;}renderEditor();if(id){openQuestionEditor(id);setTimeout(()=>document.querySelector(value==='contentSync'?'.linked-status button,.question-card.is-editing [data-action=finish-item]':`#f-${CSS.escape(value|| (editingLesson().mode==='word-sort'?'word':'sentence'))}`)?.focus(),0);}else if(value==='seconds'||value==='settings'){const panel=document.querySelector('.optional-settings');if(panel)panel.open=true;document.querySelector('#f-seconds')?.focus();}else if(value==='title'){document.querySelector('#f-title')?.focus();}break;
       case 'choose-release':chooseRelease(id);break;
       case 'review-activity':closeDialog();openActivity(id);showReview();break;
-      case 'start-release':{if(activity&&!flush())break;const session=repo.startSession(id,value);launch('classroom',session.lesson,session.settings,session);break;}
+      case 'start-release':await startRelease(id,value);break;
       case 'resume-session':{const session=repo.getSession(id);if(session)launch('classroom',session.lesson,session.settings,session);break;}
       case 'exit-stage':await exitStage();break;
       case 'reload-stage':if(currentLaunch&&saveLaunchProgress(currentLaunch))renderStage();else toast('临时进度尚未保存，请保留当前页面后重试。');break;
@@ -905,7 +1011,7 @@
       case 'retry-progress':if(currentLaunch?.progress)persistProgress(currentLaunch,currentLaunch.progress);break;
       case 'export-progress':if(currentLaunch)exportJSON({lesson:currentLaunch.lesson,settings:currentLaunch.settings,progress:currentLaunch.progress},'分类游戏-未保存课堂进度.json');break;
       case 'reload-session':{const old=currentLaunch,session=repo.getSession(old.sessionId);if(session&&launch('classroom',session.lesson,session.settings,session))sessionStorage.removeItem(('wellbeing-web-three-v1-'+window.WB_WEB_SCOPE+'-external-move-match-'+"move-match-v1:launch:")+old.token);break;}
-      case 'create-from-preview':{if(currentLaunch?.mode!=='example'||currentLaunch.templateId!==id||suspendedLaunch)break;const {lesson,settings}=currentLaunch;await exitStage();if(currentLaunch)break;const a=repo.create(lesson,settings);openActivity(a.id);break;}
+      case 'create-from-preview':{if(currentLaunch?.mode!=='example'||currentLaunch.templateId!==id||suspendedLaunch)break;const {lesson,settings}=currentLaunch;await exitStage();if(currentLaunch)break;copyForEditing(lesson,settings);break;}
       case 'retry-save':saveError=null;if(pending)flush();else {saveEditor();if(!saveError){updateSaveState();const area=document.querySelector('#save-error');if(area)area.hidden=true;}}break;
       case 'reload-activity':{const id=activity.id;pending=false;saveError=null;clearTimeout(saveTimer);activity=null;openActivity(id);break;}
       case 'fork-current':{const a=repo.fork(activity.id,candidate?{lesson:candidate.result.lesson,settings:activity.draft.settings}:activity.draft);pending=false;saveError=null;activity=null;openActivity(a.id);toast('已另存为新活动，旧活动保持不变。');break;}
@@ -994,6 +1100,18 @@
       if(caseLibrary)templates=caseLibrary.items;
       repo=new M.Repository(cloud?.storage||localStorage);
       cloud?.importLocal();
+      const link=new URLSearchParams(location.search), workId=link.get('work');
+      if(workId){
+        const target=repo.get(workId);
+        if(!target){libraryTab='mine';renderLibrary();toast('找不到这份活动，请从「我制作的」重新选择。');return;}
+        openActivity(workId);
+        if(link.get('action')==='teach'){
+          const release=activeRelease(target);
+          if(release)startRelease(target.id,release.id).catch(e=>localError(e));
+          else toast('这份活动尚未确认授课版。');
+        }
+        return;
+      }
       const id=location.hash.startsWith('#edit/')?decodeURIComponent(location.hash.slice(6)):null;
       if(id)openActivity(id);else renderLibrary();
     }catch(e){fatal(e);}

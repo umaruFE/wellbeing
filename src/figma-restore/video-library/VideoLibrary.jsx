@@ -1,13 +1,13 @@
+import { getTeachingMaterials, useMaterialDeepLink } from '../../modules/material-management/teachingAssets';
 import { LibraryFilterSelect, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageLoading } from '../../components/PageLoading';
 import { MaterialLibraryFeedback } from '../../modules/material-management/MaterialLibraryControls';
-import { Eye, MoreVertical, Pause, Play, Trash2, Upload as UploadIcon, Video } from 'lucide-react';
+import { Eye, MoreVertical, Trash2, Upload as UploadIcon, Video } from 'lucide-react';
 import { Button, Dropdown, Modal, Upload, message } from 'antd';
-import apiService from '../../services/api';
 import './VideoLibrary.css';
-import { VideoPreviewModal } from './VideoPreviewModal';
+import { VideoPreviewModal, VideoArt } from './VideoPreviewModal';
 import { TaskDetailModal } from '../TaskDetailModal';
 
 export const VIDEO_ASSETS = [];
@@ -124,28 +124,6 @@ export const createVideoTaskDetail = (asset, t) => ({
   ],
 });
 
-function VideoArt({ asset, playing, onToggle, t }) {
-  return (
-    <div className={`fr-vid-frame tone-${asset.tone}`}>
-      {asset.objectUrl && playing ? (
-        <video className="fr-vid-real" src={asset.objectUrl} autoPlay controls />
-      ) : (
-        <>
-          <MetadataTag className="fr-vid-source-tag">{asset.source}</MetadataTag>
-          <span className="fr-vid-moon" />
-          <span className="fr-vid-line line-a" />
-          <span className="fr-vid-line line-b" />
-          <span className="fr-vid-line line-c" />
-          <button className="fr-vid-play" type="button" onClick={onToggle} aria-label={playing ? t('videoLib.pause') : t('videoLib.play')}>
-            {playing ? <Pause size={30} fill="currentColor" /> : <Play size={34} fill="currentColor" />}
-          </button>
-          <span className="fr-vid-duration">{asset.duration}</span>
-        </>
-      )}
-    </div>
-  );
-}
-
 export function VideoLibrary({ variant, onInsertTaskAsset } = {}) {
   const { t } = useTranslation();
   const [assets, setAssets] = React.useState(VIDEO_ASSETS);
@@ -156,6 +134,7 @@ export function VideoLibrary({ variant, onInsertTaskAsset } = {}) {
   const [source, setSource] = React.useState('');
   const [type, setType] = React.useState('');
   const [previewAsset, setPreviewAsset] = React.useState(null);
+  const deepLink = useMaterialDeepLink(assets, setPreviewAsset, loading || loadError);
   const [deleteAsset, setDeleteAsset] = React.useState(null);
   const [taskDetail, setTaskDetail] = React.useState(null);
   const [playingId, setPlayingId] = React.useState(null);
@@ -179,7 +158,7 @@ export function VideoLibrary({ variant, onInsertTaskAsset } = {}) {
     let alive = true;
     setLoading(true);
     setLoadError(false);
-    apiService.getVideos({ limit: 200 })
+    getTeachingMaterials('video', 100)
       .then((result) => {
         if (!alive) return;
         setAssets((result.data || []).map((item, idx) => normalizeVideoAsset(item, idx, t)));
@@ -349,10 +328,11 @@ export function VideoLibrary({ variant, onInsertTaskAsset } = {}) {
         </section>
       </div>
 
+      {deepLink.missing && <p role="alert">{t('teachingAsset.unavailable')}</p>}
       <VideoPreviewModal
         asset={previewAsset}
         open={Boolean(previewAsset)}
-        onClose={() => setPreviewAsset(null)}
+        onClose={deepLink.close}
         onViewTask={(asset) => {
           setPlayingId(null);
           setTaskDetail(createVideoTaskDetail(asset, t));

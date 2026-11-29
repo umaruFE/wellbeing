@@ -1,3 +1,4 @@
+import ActivityCover from '../../components/ActivityCover';
 import { ContentTabPanel, ContentTabs, CreateButton, FilterChip, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import { AuthoringSteps } from '../../components/AuthoringSteps';
 import React from 'react';
@@ -22,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import apiService from '../../services/api';
 import uploadService from '../../services/uploadService';
@@ -100,12 +102,15 @@ function toggleList(list, value) {
 export function PictureBookStudioPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const location = useLocation();
+  const [launchError, setLaunchError] = React.useState('');
   const isEn = i18n.language?.startsWith('en');
   const [view, setView] = React.useState('list');
   const [bookList, setBookList] = React.useState([]);
   const [bookCases, setBookCases] = React.useState([]);
   const [listLoading, setListLoading] = React.useState(true);
   const [listError, setListError] = React.useState(false);
+  const [publishingId, setPublishingId] = React.useState(null);
   const [libraryTab, setLibraryTab] = React.useState('cases');
   const [searchTerm, setSearchTerm] = React.useState('');
   const [editingBookId, setEditingBookId] = React.useState(null);
@@ -179,8 +184,7 @@ export function PictureBookStudioPage() {
     setListLoading(true);
     setListError(false);
     try {
-      const params = { limit: 100 };
-      if (user?.id) params.userId = user.id;
+      const params = { scope: 'mine', limit: 100 };
       const [result, platformCases] = await Promise.all([
         apiService.request('/api/picture-books?' + new URLSearchParams(params).toString()),
         apiService.request('/api/picture-books?scope=cases'),
@@ -193,11 +197,11 @@ export function PictureBookStudioPage() {
     } finally {
       setListLoading(false);
     }
-  }, [user?.id]);
+  }, []);
 
   React.useEffect(() => {
     if (view === 'list') fetchBookList();
-  }, [view, fetchBookList]);
+  }, [view, user?.id, fetchBookList]);
 
   React.useEffect(() => {
     Promise.all([apiService.getVoiceConfigs(user?.id), apiService.request('/api/audio-assets?limit=100')]).then(([voiceResult, assetResult]) => {
@@ -259,7 +263,7 @@ export function PictureBookStudioPage() {
     }
   };
 
-  const openBook = (book) => {
+  const openBook = React.useCallback((book) => {
     setLibraryTab('mine');
     editingBookIdRef.current = book.id;
     setEditingBookId(book.id);
@@ -279,6 +283,49 @@ export function PictureBookStudioPage() {
     setSaveState('');
     setMessage('');
     setView('studio');
+  }, []);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('work');
+    if (!id) return;
+    let active = true;
+    setLaunchError('');
+    const load = async () => {
+      try {
+        const { data: book } = await apiService.request('/api/picture-books/' + encodeURIComponent(id) + '?scope=mine');
+        if (!active) return;
+        openBook(book);
+        if (params.get('action') === 'teach') {
+          const data = book.book_data || {};
+          const classroom = teachingButtonProps({ pages: data.pages, title: book.title, music: data.backgroundMusic }, setPresentation, t('pictureBook.presentEmpty'));
+          if (classroom.disabled) setMessage(classroom.title);
+          else classroom.onClick();
+        }
+      } catch (error) {
+        if (active) setLaunchError(error.message || t('pictureBook.listLoadFailed'));
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [location.key, location.search, openBook, t]);
+
+  const publishBookCase = async (book) => {
+    if (publishingId) return;
+    setPublishingId(book.id);
+    setLaunchError('');
+    try {
+      await apiService.request(`/api/picture-books/${book.id}`, {
+        method: 'PUT', body: JSON.stringify({ publishCase: true }),
+      });
+      setSearchTerm('');
+      setLibraryTab('cases');
+      await fetchBookList();
+    } catch (error) {
+      setLaunchError(error.message || t('pictureBook.saveFailed'));
+    } finally {
+      setPublishingId(null);
+    }
   };
 
   const createNewBook = () => {
@@ -322,12 +369,10 @@ export function PictureBookStudioPage() {
       backgroundMusic: extraData.backgroundMusic !== undefined ? extraData.backgroundMusic : backgroundMusic,
       step: Number.isInteger(extraData.step) ? extraData.step : step,
     };
-    const coverUrl = bookData.pages.find((p) => p.imageUrl)?.imageUrl || '';
     const payload = {
       userId: user?.id,
       title: bookData.activityPlan.storyTitleEn || t('pictureBook.untitled'),
       status: 'draft',
-      coverUrl,
       bookData,
     };
     setSaving(true);
@@ -729,6 +774,7 @@ export function PictureBookStudioPage() {
 
   return (
     <main className={`picture-book-studio-v2${view === 'list' ? ' pbv2-library' : ' wb-authoring'}`}>
+      {launchError && <p role="alert" className="wb-notice warning">{launchError}</p>}
       {view === 'list' ? (
         <PictureBookListView
           books={bookList}
@@ -745,6 +791,8 @@ export function PictureBookStudioPage() {
           onUseCase={useBookCase}
           onDelete={deleteBook}
           onPresent={setPresentation}
+          onPublish={user?.role === 'super_admin' ? publishBookCase : null}
+          publishingId={publishingId}
         />
       ) : (
         <>
@@ -858,7 +906,7 @@ export function PictureBookStudioPage() {
   );
 }
 
-function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, onPresent }) {
+function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, onPresent, onPublish, publishingId }) {
   const { t } = useTranslation();
   const searchInput = React.useRef(null);
   const searchLabel = t('common.searchActivity');
@@ -910,13 +958,21 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
             {visibleBooks.map((book) => {
               const data = book.book_data || {};
               const title = book.title || t('pictureBook.untitled');
+              // Older saves copied the first illustrated page into cover_url.
+              const firstIllustratedPage = data.pages?.find(page => page?.imageUrl || page?.img);
+              const firstPageImage = firstIllustratedPage?.imageUrl || firstIllustratedPage?.img;
+              const pageWasCover = book.cover_url && data.pages?.some(page => [page?.imageUrl, page?.img].includes(book.cover_url));
+              const dedicatedCover = pageWasCover ? '' : book.cover_url;
               const previewProps = teachingButtonProps({ pages: data.pages, title, music: data.backgroundMusic }, onPresent, t('pictureBook.presentEmpty'));
               const cardProps = isCases ? previewProps : { onClick: () => onOpen(book) };
               return (
                 <article key={book.id} className={isCases ? 'pbv2-book-card wb-case-card' : 'pbv2-book-card'}>
                   <button type="button" className={isCases ? 'pbv2-book-cover wb-case-cover' : 'pbv2-book-cover'} {...cardProps} aria-label={`${t(isCases ? 'pictureBook.previewCase' : 'common.edit')} ${title}`}>
-                    {book.cover_url ? <img src={book.cover_url} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true; }} /> : null}
-                    <span className="pbv2-book-cover-placeholder" aria-hidden="true"><BookOpenText size={40} /></span>
+                    <ActivityCover interactive={false} module="picture-books" workId={book.id} scope={isCases ? 'case' : 'work'} title={title}
+                      description={data.activityPlan?.storyContent} imageUrl={dedicatedCover}>
+                      {firstPageImage ? <img src={firstPageImage} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} /> :
+                        <span className="pbv2-book-cover-placeholder" aria-hidden="true"><BookOpenText size={40} /></span>}
+                    </ActivityCover>
                   </button>
                   <div className={isCases ? 'pbv2-book-info wb-case-body' : 'pbv2-book-info'}>
                     {!isCases && <div className="pbv2-book-state">
@@ -935,6 +991,9 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
                       </> : <>
                         <button type="button" data-wb-button="primary" {...previewProps}><Monitor size={16} aria-hidden="true" />{t('pictureBook.startTeaching')}</button>
                         <button type="button" data-wb-button="secondary" onClick={() => onOpen(book)}>{t('pictureBook.continuePreparing')}</button>
+                        {onPublish && !previewProps.disabled && <button type="button" data-wb-button="secondary" disabled={Boolean(publishingId)} onClick={() => onPublish(book)}>
+                          {publishingId === book.id ? t('pictureBook.saving') : t('journey.publishCase')}
+                        </button>}
                         <button type="button" data-wb-button="danger" data-wb-icon="" onClick={() => onDelete(book.id)} aria-label={`${t('common.delete')} ${title}`} title={t('common.delete')}><Trash2 size={16} aria-hidden="true" /></button>
                       </>}
                     </div>

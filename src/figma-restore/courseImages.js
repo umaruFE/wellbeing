@@ -1,11 +1,5 @@
-function parseMaybeJson(value) {
-  if (!value || typeof value !== 'string') return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-}
+import { parseMaybeJson, getCourseData, getCourseOverview } from '../../api/src/lib/course/course-teaching.mjs';
+export { getCourseData, getCourseOverview };
 
 function pickFirstString(...values) {
   return values.find((value) => typeof value === 'string' && value.trim()) || '';
@@ -30,12 +24,6 @@ export function resolveStoredImageUrl(value) {
     // Keep relative/static URLs unchanged.
   }
   return url;
-}
-
-function unwrapOverview(value) {
-  let overview = parseMaybeJson(value) || {};
-  if (overview?.text) overview = parseMaybeJson(overview.text) || overview;
-  return overview?.courseOverview || overview;
 }
 
 const coverUrlKeys = new Set([
@@ -75,15 +63,6 @@ function findNestedCoverUrl(value, seen = new Set()) {
   return '';
 }
 
-export function getCourseData(course = {}) {
-  return parseMaybeJson(course.course_data || course.courseData || course.data) || {};
-}
-
-export function getCourseOverview(course = {}) {
-  const data = getCourseData(course);
-  return unwrapOverview(data.courseOverview || data.overview || course.courseOverview || {});
-}
-
 export function getDisplayCourseTitle(course = {}, fallback = '') {
   const overview = getCourseOverview(course);
   const rawTitle = pickFirstString(course.title, course.courseTitle, course.unit, fallback);
@@ -98,7 +77,7 @@ export function getDisplayCourseTitle(course = {}, fallback = '') {
   );
 }
 
-export function getCourseCoverUrl(course = {}) {
+export function getCourseCoverUrl(course = {}, { dedicatedOnly = false } = {}) {
   const data = getCourseData(course);
   const overview = getCourseOverview(course);
   const nestedData = parseMaybeJson(data.courseData || data.data) || {};
@@ -113,8 +92,8 @@ export function getCourseCoverUrl(course = {}) {
     course.coverImageUrl,
     course.theme_image_url,
     course.themeImageUrl,
-    course.image_url,
-    course.imageUrl,
+    !dedicatedOnly && course.image_url,
+    !dedicatedOnly && course.imageUrl,
     data.thumbnail,
     data.thumbnailUrl,
     data.thumbnail_url,
@@ -124,8 +103,8 @@ export function getCourseCoverUrl(course = {}) {
     data.cover_image_url,
     data.themeImageUrl,
     data.theme_image_url,
-    data.imageUrl,
-    data.image_url,
+    !dedicatedOnly && data.imageUrl,
+    !dedicatedOnly && data.image_url,
     overview.thumbnail,
     overview.thumbnailUrl,
     overview.coverUrl,
@@ -135,7 +114,7 @@ export function getCourseCoverUrl(course = {}) {
     nestedData.thumbnailUrl,
     nestedData.coverUrl,
     nestedData.themeImageUrl,
-    findNestedCoverUrl(course),
+    !dedicatedOnly && findNestedCoverUrl(course),
   ));
 }
 

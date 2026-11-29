@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 import { getUploadProvider, uploadFile } from '@/lib/fileUpload';
 import { db } from '@/lib/db';
+import { authenticate } from '@/lib/auth';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { comfyuiAuthHeaders } from '@/lib/comfyuiAuth';
 
 function corsHeaders() {
@@ -84,8 +86,13 @@ async function transferThemeImage(imageUrl: string): Promise<string | null> {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { courseId, themeImagePrompt } = body;
+    const user = authenticate(request).user;
+    if (!user) return NextResponse.json({ error: '请先登录。' }, { status: 401 });
+    const { courseId, themeImagePrompt } = await request.json();
+    if (courseId) {
+      const owned = await db.query('SELECT id FROM courses WHERE id::text = $1 AND user_id = $2', [courseId, user.id]);
+      if (!owned.rowCount) return NextResponse.json({ error: '未找到当前账号的这份课程。' }, { status: 404 });
+    }
 
     if (!themeImagePrompt) {
       return NextResponse.json(
@@ -109,8 +116,8 @@ export async function POST(request: NextRequest) {
 
     if (!rawThemeImageUrl) {
       return NextResponse.json(
-        { success: false, error: '图片生成失败' },
-        { status: 500, headers: corsHeaders() }
+        { success: false, error: '封面生成服务暂未返回图片，请稍后重试。' },
+        { status: 503, headers: corsHeaders() }
       );
     }
 
@@ -125,20 +132,15 @@ export async function POST(request: NextRequest) {
     console.log('[regenerate-theme-image] 图片已保存:', themeImageUrl);
 
     if (courseId) {
-      try {
-        const existing = await db.query('SELECT course_data FROM courses WHERE id = $1', [courseId]);
-        const existingData = existing.rows[0]?.course_data || {};
-        const parsedData = typeof existingData === 'string' ? JSON.parse(existingData) : existingData;
-        parsedData.themeImageUrl = themeImageUrl;
-        await db.query('UPDATE courses SET course_data = $1, updated_at = $2 WHERE id = $3', [
-          JSON.stringify(parsedData),
-          new Date().toISOString(),
-          courseId
-        ]);
-        console.log('[regenerate-theme-image] 数据库已更新');
-      } catch (dbErr) {
-        console.error('[regenerate-theme-image] 数据库更新失败:', dbErr);
-      }
+      const updated = await withAuthorWorkWrite(client => client.query(
+        `UPDATE courses SET course_data = jsonb_set(
+          CASE jsonb_typeof(course_data) WHEN 'object' THEN course_data
+          WHEN 'string' THEN (course_data #>> '{}')::jsonb ELSE '{}'::jsonb END,
+          '{themeImageUrl}', to_jsonb($1::text)), updated_at = NOW()
+         WHERE id::text = $2 AND user_id = $3 RETURNING id`,
+        [themeImageUrl, courseId, user.id],
+      ));
+      if (!updated.rowCount) return NextResponse.json({ error: '未找到当前账号的这份课程。' }, { status: 404 });
     }
 
     return NextResponse.json({

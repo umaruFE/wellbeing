@@ -1,4 +1,5 @@
-import { CreateButton, MetadataTag } from '../../components/LibraryControls';
+import ActivityCover from '../../components/ActivityCover';
+import { ContentTabs, ContentTabPanel, CreateButton, MetadataTag } from '../../components/LibraryControls';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DraftDialog } from './DraftDialog';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,8 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, Gamepad2, MessageCircle, Palette } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { WORKSHOP_MODULES, workStatusKey, workStatusTone } from './workshopData';
-import { getCreativeWorks } from './workshopStorage';
+import { getCreativeWorks, updateCreativeWork } from './workshopStorage';
+import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
 const addedModulePaths = [
@@ -23,6 +25,10 @@ export const CreativeWorkshopPage = () => {
   const { user } = useAuth();
   const [draftSelection, setDraftSelection] = useState(null);
   const [works, setWorks] = useState(null);
+  const [source, setSource] = useState('mine');
+  const [lesson, setLesson] = useState(null);
+  const [pending, setPending] = useState(null);
+  const [actionError, setActionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const canOpen = user?.role !== 'picture_song_creator' || moduleId === 'english-plus';
   const module = useMemo(() => WORKSHOP_MODULES[moduleKey], [moduleKey]);
@@ -37,17 +43,29 @@ export const CreativeWorkshopPage = () => {
   const Icon = module.icon;
   const draftButton = t(moduleKey === 'teaching-materials' ? 'workshopPage.createDraft' : 'common.newActivity');
   const reloadWorks = () => setAttempt((value) => value + 1);
-  const currentWorks = works?.moduleKey === moduleKey && works.attempt === attempt ? works : null;
+  const currentWorks = works?.moduleKey === moduleKey && works.attempt === attempt && works.source === source ? works : null;
 
   useEffect(() => {
     if (!canOpen) return undefined;
     let cancelled = false;
-    getCreativeWorks(moduleKey).then(
-      (data) => { if (!cancelled) setWorks({ moduleKey, attempt, data }); },
-      (error) => { if (!cancelled) setWorks({ moduleKey, attempt, error }); },
+    getCreativeWorks(moduleKey, source).then(
+      (data) => { if (!cancelled) setWorks({ moduleKey, attempt, source, data }); },
+      (error) => { if (!cancelled) setWorks({ moduleKey, attempt, source, error }); },
     );
     return () => { cancelled = true; };
-  }, [moduleKey, attempt, canOpen]);
+  }, [moduleKey, attempt, canOpen, source]);
+
+  async function saveEdition(work, action) {
+    if (pending) return;
+    setPending(work.id);
+    setActionError('');
+    try {
+      await updateCreativeWork(work.id, { action, expectedUpdatedAt: work.updatedAt });
+      if (action === 'publishCase') setSource('cases');
+      reloadWorks();
+    } catch (err) { setActionError(err.message); }
+    finally { setPending(null); }
+  }
 
   if (!canOpen) {
     return <Navigate to="/unauthorized" replace />;
@@ -91,7 +109,11 @@ export const CreativeWorkshopPage = () => {
       </section>
 
       <section className="cw-section">
-        <div className="cw-section-heading"><h2>{t('sidebar.myWorks')}</h2></div>
+        <ContentTabs group="workshop-library" label={t('journey.activities')} value={source} onChange={setSource} items={[
+          {value:'cases', label:t('pictureBook.caseLibrary')}, {value:'mine', label:t('pictureBook.myActivities')},
+        ]} />
+        <ContentTabPanel group="workshop-library" value={source}>
+        {actionError && <p role="alert">{actionError}</p>}
         {!currentWorks ? (
           <PageLoading />
         ) : currentWorks.error ? (
@@ -103,16 +125,27 @@ export const CreativeWorkshopPage = () => {
           <div className="wb-work-grid">
             {currentWorks.data.map((work) => (
               <article className="cw-path-card" key={work.id}>
+                <ActivityCover className="cw-work-cover" module={moduleKey} workId={work.id} scope={source === 'cases' ? 'case' : 'work'}
+                  title={work.title} description={work.parameters?.theme || work.parameters?.goals} />
                 <h3>{work.title}</h3>
-                <button type="button" data-wb-button="secondary" onClick={() => setDraftSelection({ moduleKey, work })}>{t('pictureBook.continuePreparing')}</button>
-                <div><MetadataTag tone={workStatusTone(work.status)}>{t(workStatusKey(work.status))}</MetadataTag></div>
+                {source === 'mine' && <MetadataTag tone={workStatusTone(work.status)}>{t(workStatusKey(work.status))}{work.teachingVersion ? ' V' + work.teachingVersion : ''}</MetadataTag>}
+                <div className="cw-path-action">
+                  {source === 'mine' && <button type="button" data-wb-button="secondary" onClick={() => setDraftSelection({ moduleKey, work })}>{t('pictureBook.continuePreparing')}</button>}
+                  <button type="button" data-wb-button="secondary" onClick={() => setDraftSelection({moduleKey,template:work})}>{t('pictureBook.useCase')}</button>
+                  {source === 'cases' && <button data-wb-button="secondary" onClick={() => setLesson(work)}>{t('pictureBook.previewCase')}</button>}
+                  {source === 'mine' && <button type="button" data-wb-button="secondary" disabled={pending !== null || (work.result?.teachingEdition?.title === work.title && JSON.stringify(work.result.teachingEdition.parameters) === JSON.stringify(work.parameters))} onClick={() => saveEdition(work,'confirmTeaching')}>{t('journey.confirmEdition')}</button>}
+                  {source === 'mine' && work.result?.teachingEdition && <button type="button" data-wb-button="primary" onClick={() => setLesson(work.result.teachingEdition)}>{t('pictureBook.startTeaching')}</button>}
+                  {source === 'mine' && user?.role === 'super_admin' && work.result?.teachingEdition && <button type="button" data-wb-button="quiet" disabled={pending !== null} onClick={() => saveEdition(work,'publishCase')}>{t('journey.publishCase')}</button>}
+                </div>
               </article>
             ))}
           </div>
-        ) : <p className="wb-library-empty" role="status">{t('myWorksUi.noWorks')}</p>}
+        ) : <p className="wb-library-empty" role="status">{t(source === 'cases' ? 'pictureBook.noCases' : 'myWorksUi.noWorks')}</p>}
+        </ContentTabPanel>
       </section>
 
-      {draftSelection?.moduleKey === moduleKey && <DraftDialog module={module} moduleId={moduleKey} activityType={draftSelection.activityType} work={draftSelection.work} onClose={() => setDraftSelection(null)} onCreated={reloadWorks} />}
+      {lesson && <WorkshopTeaching edition={lesson} onExit={() => setLesson(null)}/>}
+      {draftSelection?.moduleKey === moduleKey && <DraftDialog module={module} moduleId={moduleKey} template={draftSelection.template} activityType={draftSelection.activityType} work={draftSelection.work} onClose={() => setDraftSelection(null)} onCreated={() => { setSource('mine'); reloadWorks(); }} />}
     </div>
   );
 };

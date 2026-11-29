@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { PageLoading } from '../../components/PageLoading';
 import { Modal, message } from 'antd';
 import { CreateCourseModal } from '../create-course';
+import { CourseClassroom } from '../course-workflow/CourseClassroom';
 import { CourseWorkflow } from '../course-workflow';
 import { CourseCard } from './CourseCard';
 import { CourseToolbar } from './CourseToolbar';
@@ -49,6 +50,97 @@ function pickFirst(...values) {
   });
 }
 
+function toWorkflowCourse(course, t, i = 0) {
+  const courseData = getCourseData(course);
+  const overview = getCourseOverview(course);
+  const coverUrl = getCourseCoverUrl(course);
+  const dedicatedCover = getCourseCoverUrl(course, { dedicatedOnly: true });
+  const title = getDisplayCourseTitle(course, t('dashboard.unnamedCourse'));
+  const rawAge = pickFirst(course.age_group, courseData?.age, courseData?.ageGroup);
+  const rawDuration = pickFirst(course.duration, courseData?.duration);
+  const rawClassSize = pickFirst(courseData?.classSize, course.unit, courseData?.scale);
+  const languageGoals = overview?.languageGoals || {};
+  const vocabularies = pickFirst(courseData?.vocabularies, courseData?.vocabulary, languageGoals.vocabulary, course.keywords, []);
+  const grammars = pickFirst(courseData?.grammars, courseData?.grammar, languageGoals.grammar, []);
+  const languageSkills = pickFirst(courseData?.languageSkills, courseData?.skills, []);
+  const experiencePaths = pickFirst(courseData?.experiencePaths, courseData?.paths, courseData?.experiencePath, []);
+  return {
+    id: course.id,
+    title,
+    courseTitle: title,
+    unit: course.unit || title,
+    status: course.status === 'published' ? 'published' : 'draft',
+    age: formatAge(rawAge),
+    rawAge,
+    grade: pickFirst(course.grade, courseData?.grade) || '',
+    duration: formatCourseDuration(rawDuration, t),
+    rawDuration,
+    theme: pickFirst(course.theme, courseData?.theme, overview?.theme) || '',
+    updatedAt: course.created_at
+      ? new Date(course.created_at).toLocaleDateString('zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+        }).replace(/\//g, '/')
+      : '--',
+    accent: ['var(--wb-primary)', 'var(--wb-primary)', 'var(--wb-primary)', '#39724f', '#edb100', 'var(--wb-primary)'][i % 6],
+    coverTone: ['coral', 'blue', 'purple', 'green', 'gold', 'rose'][i % 6],
+    courseData,
+    canvasData: course.canvas_data || course.canvasData || null,
+    courseOverview: overview || courseData?.courseOverview || null,
+    themeImageUrl: coverUrl,
+    thumbnail: coverUrl,
+    dedicatedCover,
+    ownerId: course.user_id,
+    publicCase: course.is_public === true && course.status === 'published',
+    classSize: formatClassSize(rawClassSize),
+    rawClassSize,
+    vocabularies,
+    grammars,
+    languageSkills,
+    experiencePaths,
+    experiencePath: courseData?.experiencePath || (Array.isArray(experiencePaths) ? experiencePaths[0] : experiencePaths) || '',
+    taskName: courseData?.taskName || '',
+    storyContext: courseData?.storyContext || overview?.overallContext || course.description || '',
+    keyOutcome: courseData?.keyOutcome || overview?.finalTask || '',
+    journey: courseData?.journey || null,
+    atmosphere: courseData?.atmosphere || '',
+    specialRequirements: courseData?.specialRequirements || '',
+    language: courseData?.language || 'zh',
+    outputLanguage: courseData?.outputLanguage || 'Chinese',
+  };
+}
+
+function CourseEntry({ workId, teach, onBack }) {
+  const { t } = useTranslation();
+  const [course, setCourse] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiService.request(`/api/my-works?source=courses&work=${encodeURIComponent(workId)}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) {
+          setError('');
+          setCourse(toWorkflowCourse(data, t));
+        }
+      })
+      .catch(reason => {
+        if (!controller.signal.aborted) setError(reason.message || t('course.fetchFailed'));
+      });
+    return () => controller.abort();
+  }, [workId, t, attempt]);
+
+  if (error) return (
+    <div className="wb-library-empty">
+      <p role="alert">{error}</p>
+      <button data-wb-button="secondary" onClick={() => { setError(''); setAttempt(n => n + 1); }}>{t('common.retry')}</button>
+      <button data-wb-button="quiet" onClick={onBack}>{t('createCourse.backToList')}</button>
+    </div>
+  );
+  if (!course) return <PageLoading />;
+  if (teach) return <CourseClassroom course={course} onExit={onBack} />;
+  return <CourseWorkflow initialCourse={course} onBack={onBack} />;
+}
+
 export function CourseManagement({
   onCreateCourse,
   onOpenCourse,
@@ -72,74 +164,23 @@ export function CourseManagement({
   const searchRef = useRef(null);
   const [status, setStatus] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
-  const [workflowCourse, setWorkflowCourse] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingCourse, setDeletingCourse] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const suppressRouteStateRef = React.useRef(false);
-
-  const clearRouteState = useCallback(() => {
-    if (!location.state) return;
-    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-  }, [location.pathname, location.search, location.state, navigate]);
+  const params = new URLSearchParams(location.search);
+  const workId = params.get('work');
+  const teach = params.get('action') === 'teach';
+  const openCourse = (course) => navigate(`/figma-courses?work=${encodeURIComponent(course.id)}`);
 
   useEffect(() => {
-    if (!location.state) {
-      suppressRouteStateRef.current = false;
-      return;
-    }
-
-    if (suppressRouteStateRef.current) {
-      clearRouteState();
-      return;
-    }
-
-    if (location.state?.openCourse && !workflowCourse) {
-      setWorkflowCourse(location.state.openCourse);
-      clearRouteState();
-      return;
-    }
-
-    if (location.state?.newCourse && !workflowCourse) {
-      const values = location.state.newCourse;
-      const course = {
-        id: values.id,
-        title: values.courseTitle || t('course.newCourse'),
-        unit: values.courseTitle || t('course.newCourse'),
-        status: 'draft',
-        language: values.language || 'zh',
-        outputLanguage: values.outputLanguage || 'Chinese',
-        age: values.age,
-        grade: values.grade || '',
-        duration: values.duration,
-        theme: values.theme || values.taskName || values.experiencePath || '',
-        updatedAt: new Date().toLocaleDateString('zh-CN'),
-        accent: 'var(--wb-primary)',
-        coverTone: 'coral',
-        classSize: values.classSize,
-        storyContext: values.storyContext,
-        keyOutcome: values.keyOutcome,
-        vocabularies: values.vocabularies,
-        grammars: values.grammars,
-        languageSkills: values.languageSkills,
-        experiencePath: values.experiencePath,
-        specialRequirements: values.specialRequirements,
-        atmosphere: values.atmosphere,
-        attachments: values.attachments,
-        courseOverview: values.courseOverview,
-        themeImageUrl: values.themeImageUrl,
-      };
-      setWorkflowCourse(course);
-      clearRouteState();
-    }
-  }, [clearRouteState, location.state, workflowCourse, t]);
+    const course = location.state?.openCourse || location.state?.newCourse;
+    if (course?.id) navigate(`/figma-courses?work=${encodeURIComponent(course.id)}`, { replace: true });
+  }, [location.state, navigate]);
 
   const handleWorkflowBack = useCallback(() => {
-    suppressRouteStateRef.current = true;
-    setWorkflowCourse(null);
-    clearRouteState();
-  }, [clearRouteState]);
+    navigate('/figma-courses');
+  }, [navigate]);
 
   useEffect(() => {
     const handleSameRouteNav = (event) => {
@@ -167,60 +208,7 @@ export function CourseManagement({
       const list = result?.data || [];
       const pagination = result?.pagination || {};
       setCounts(result.counts);
-      const mapped = list.map((course, i) => {
-        const courseData = getCourseData(course);
-        const overview = getCourseOverview(course);
-        const coverUrl = getCourseCoverUrl(course);
-        const title = getDisplayCourseTitle(course, t('dashboard.unnamedCourse'));
-        const rawAge = pickFirst(course.age_group, courseData?.age, courseData?.ageGroup);
-        const rawDuration = pickFirst(course.duration, courseData?.duration);
-        const rawClassSize = pickFirst(courseData?.classSize, course.unit, courseData?.scale);
-        const languageGoals = overview?.languageGoals || {};
-        const vocabularies = pickFirst(courseData?.vocabularies, courseData?.vocabulary, languageGoals.vocabulary, course.keywords, []);
-        const grammars = pickFirst(courseData?.grammars, courseData?.grammar, languageGoals.grammar, []);
-        const languageSkills = pickFirst(courseData?.languageSkills, courseData?.skills, []);
-        const experiencePaths = pickFirst(courseData?.experiencePaths, courseData?.paths, courseData?.experiencePath, []);
-        return {
-          id: course.id,
-          title,
-          courseTitle: title,
-          unit: course.unit || title,
-          status: course.status === 'published' ? 'published' : 'draft',
-          age: formatAge(rawAge),
-          rawAge,
-          grade: pickFirst(course.grade, courseData?.grade) || '',
-          duration: formatCourseDuration(rawDuration, t),
-          rawDuration,
-          theme: pickFirst(course.theme, courseData?.theme, overview?.theme) || '',
-          updatedAt: course.created_at
-            ? new Date(course.created_at).toLocaleDateString('zh-CN', {
-                year: 'numeric', month: '2-digit', day: '2-digit',
-              }).replace(/\//g, '/')
-            : '--',
-          accent: ['var(--wb-primary)', 'var(--wb-primary)', 'var(--wb-primary)', '#39724f', '#edb100', 'var(--wb-primary)'][i % 6],
-          coverTone: ['coral', 'blue', 'purple', 'green', 'gold', 'rose'][i % 6],
-          courseData,
-          canvasData: course.canvas_data || course.canvasData || null,
-          courseOverview: overview || courseData?.courseOverview || null,
-          themeImageUrl: coverUrl,
-          thumbnail: coverUrl,
-          classSize: formatClassSize(rawClassSize),
-          rawClassSize,
-          vocabularies,
-          grammars,
-          languageSkills,
-          experiencePaths,
-          experiencePath: courseData?.experiencePath || (Array.isArray(experiencePaths) ? experiencePaths[0] : experiencePaths) || '',
-          taskName: courseData?.taskName || '',
-          storyContext: courseData?.storyContext || overview?.overallContext || '',
-          keyOutcome: courseData?.keyOutcome || overview?.finalTask || '',
-          journey: courseData?.journey || null,
-          atmosphere: courseData?.atmosphere || '',
-          specialRequirements: courseData?.specialRequirements || '',
-          language: courseData?.language || 'zh',
-          outputLanguage: courseData?.outputLanguage || 'Chinese',
-        };
-      });
+      const mapped = list.map((course, i) => toWorkflowCourse(course, t, i));
 
       if (append) {
         setCourses(prev => [...prev, ...mapped]);
@@ -247,8 +235,8 @@ export function CourseManagement({
   }, [t, status, keyword]);
 
   useEffect(() => {
-    fetchCourses();
-  }, [fetchCourses]);
+    if (!workId) fetchCourses();
+  }, [fetchCourses, workId]);
 
   const loadMoreCourses = () => {
     if (loadingMore || !hasMore) return;
@@ -270,39 +258,9 @@ export function CourseManagement({
     setCreateOpen(true);
   };
 
-  const handleCreateSubmit = (values) => {
-    const newCourse = {
-      id: values.id,
-      title: values.courseTitle || t('course.newCourse'),
-      unit: values.courseTitle || t('course.newCourse'),
-      status: 'draft',
-      language: values.language || 'zh',
-      outputLanguage: values.outputLanguage || 'Chinese',
-      age: values.age,
-      grade: values.grade || '',
-      duration: values.duration,
-      theme: values.theme || values.taskName || values.experiencePath || '',
-      updatedAt: new Date().toLocaleDateString('zh-CN'),
-      accent: 'var(--wb-primary)',
-      coverTone: 'coral',
-      classSize: values.classSize,
-      storyContext: values.storyContext,
-      keyOutcome: values.keyOutcome,
-      vocabularies: values.vocabularies,
-      grammars: values.grammars,
-      languageSkills: values.languageSkills,
-      experiencePath: values.experiencePath,
-      specialRequirements: values.specialRequirements,
-      atmosphere: values.atmosphere,
-      attachments: values.attachments,
-      courseOverview: values.courseOverview,
-      themeImageUrl: values.themeImageUrl,
-    };
-
-    setCourses(currentCourses => [newCourse, ...currentCourses]);
+  const handleCreateSubmit = (course) => {
     setCreateOpen(false);
-    setWorkflowCourse(newCourse);
-    fetchCourses(1);
+    openCourse(course);
   };
 
   const handleDeleteCourse = (course) => {
@@ -331,14 +289,7 @@ export function CourseManagement({
     }
   };
 
-  if (workflowCourse) {
-    return (
-      <CourseWorkflow
-        initialCourse={workflowCourse}
-        onBack={handleWorkflowBack}
-      />
-    );
-  }
+  if (workId) return <CourseEntry key={workId} workId={workId} teach={teach} onBack={handleWorkflowBack} />;
 
   return (
     <section className="fr-courses">
@@ -376,7 +327,7 @@ export function CourseManagement({
                     <CourseCard
                       key={course.id}
                       course={course}
-                      onOpen={onOpenCourse || setWorkflowCourse}
+                      onOpen={onOpenCourse || openCourse}
                       onDelete={handleDeleteCourse}
                     />
                   ))}

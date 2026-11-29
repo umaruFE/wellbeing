@@ -14,8 +14,8 @@ const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve()
 
 // Exercise the actual UI event handlers, generator, repository and classroom
 // transport. The DOM shell records rendered HTML; it does not emulate a browser.
-function fixture(packaged, api) {
-  const listeners = {}, data = new Map(), sessions = new Map(), timers = new Map();let timerId=0;
+function fixture(packaged, api, { data = new Map(), search = '' } = {}) {
+  const listeners = {}, sessions = new Map(), timers = new Map();let timerId=0;
   const storage = map => ({ getItem: key => map.get(key) ?? null,
     setItem: (key, value) => map.set(key, String(value)), removeItem: key => map.delete(key) });
   const node = () => ({ innerHTML: '', textContent: '', value: '', dataset: {}, style: {},
@@ -29,7 +29,7 @@ function fixture(packaged, api) {
   const context = vm.createContext({ URLSearchParams, AbortController, console, crypto: { randomUUID },
     WBWorkbenchApi: api && { activityStore: () => null, ...api },
     WB_WEB_SCOPE: 'count_test', scrollY: 0, scrollTo() {},
-    location: { origin: 'https://test.local', hash: '' },
+    location: { origin: 'https://test.local', hash: '', search },
     history: { replaceState() {} }, CSS:{escape:value=>value}, setTimeout: (fn,ms) => {const id=++timerId;timers.set(id,{fn,ms});return id;}, clearTimeout(id) {timers.delete(id);},
     localStorage: storage(data), sessionStorage: storage(sessions),
     addEventListener() {},
@@ -51,7 +51,7 @@ function fixture(packaged, api) {
   run(read('prep-workbench-six-modules-v1/language-goals.js'), 'language-goals.js');
   const originalCatalog = run('JSON.stringify(MMCatalog)');
   run(packaged ? read('move-match-v1/app.js') : readFileSync(new URL('../workbench-ui/move-match-v1/app.js', import.meta.url), 'utf8'), 'app.js');
-  assert.match(nodes['#app'].innerHTML, /case-grid/, 'library must load');
+  if (!search && !api?.activityStore) assert.match(nodes['#app'].innerHTML, /case-grid/, 'library must load');
   const input = async target => { listeners.input({ target }); await settle(); };
   return { nodes, data, sessions, context, run, originalCatalog, input,
     tickSave(){for(const [id,timer]of [...timers])if(timer.ms===350){timers.delete(id);timer.fn();}},
@@ -94,6 +94,125 @@ function classroom(payload) {
 
 for (const packaged of [false, true]) {
   const label = packaged ? 'packaged' : 'maintained';
+
+  test(`${label}: each built-in case uses its own themed cover`, () => {
+    const f = fixture(packaged);
+    const cards = f.nodes['#app'].innerHTML.match(/<article\b[\s\S]*?<\/article>/g);
+    assert.equal(cards.length, templates.length);
+    for (const id of templates) {
+      const card = cards.find(html => html.includes(`data-id="${id}"`));
+      assert.ok(card, id);
+      assert.ok(new RegExp(`<img\\b[^>]*src="[^"]*covers/${id}\\.webp(?:[?][^"]*)?"`).test(card), `missing illustration for ${id}`);
+      assert.ok(!card.includes(`assets/${id}.jpg`), 'the classroom screenshot should not load');
+    }
+  });
+
+  test(`${label}: a published custom case and its personal copy illustrate the stored lesson`, async () => {
+    const preparation = {
+      theme: 'The studio', age: '7–9岁', languageGoals: ['vermilion', 'blue <sky>'],
+      categoryNames: ['Warm & bright', 'Cool tones'], questionCount: 2,
+    };
+    const lesson = {
+      id: 'custom', mode: 'word-sort', title: 'The studio', subtitle: '',
+      preparation,
+      generation: { source: 'backend-ai', notes: [], inputSignature: JSON.stringify(preparation), createdAt: '2026-01-01T00:00:00Z' },
+      categories: [{ id: 'warm', label: 'Warm & bright', action: 'left' }, { id: 'cool', label: 'Cool tones', action: 'right' }],
+      items: [
+        { id: 'leaf', word: 'vermilion', categoryId: 'warm', answerText: 'Warm & bright', archiveText: 'vermilion', imageEnabled: true, imageUrl: '/uploads/vermilion.webp' },
+        { id: 'sky', word: 'blue <sky>', categoryId: 'cool', answerText: 'Cool tones', archiveText: 'blue <sky>', imageEnabled: false },
+      ],
+    };
+    const id = 'studio-colours';
+    const cases = { items: [], load: async () => {} };
+    const f = fixture(packaged, { caseLibrary: () => cases, activityStore: () => null });
+    // API JSON belongs to the browser realm, as required by Repository's plain-object check.
+    cases.items = f.run(JSON.stringify([{ ...lesson, id, lesson }]));
+    await settle();
+    const checkLibrary = () => {
+      const html = f.nodes['#app'].innerHTML.split(/<div class="(?:case-body wb-case-body|lh-card-body wb-work-body)"/)[0];
+      assert.ok(html.includes('mm-theme-cover'), 'the lesson should have a themed cover');
+      assert.ok(html.includes(lesson.items[0].imageUrl));
+      assert.ok(html.includes('Warm &amp; bright'));
+      assert.ok(html.includes('blue &lt;sky&gt;'));
+      assert.ok(!html.includes('blue <sky>'));
+    };
+    checkLibrary();
+    await f.click('example', { id });
+    assert.equal(classroom(f.payload()).title, lesson.title);
+    assert.equal(f.activities().length, 0);
+    await f.click('create-from-preview', { id });
+    const [copy] = f.activities();
+    assert.ok(copy, f.nodes['#notice'].textContent);
+    assert.equal(copy.draft.lesson.title, lesson.title);
+    await f.click('home');
+    checkLibrary();
+  });
+
+  test(`${label}: an unfinished personal draft can show a cover before it has questions or pictures`, async () => {
+    const f = fixture(packaged);
+    await f.click('new-activity');
+    await f.click('home');
+    assert.equal(f.activities()[0].draft.lesson.items.length, 0);
+    assert.ok(f.nodes['#app'].innerHTML.includes('mm-theme-cover'), 'empty drafts should have a themed cover');
+    assert.match(f.nodes['#app'].innerHTML, /data-action="edit"/);
+    assert.doesNotMatch(f.nodes['#app'].innerHTML, /src="(?:undefined|null|assets\/[^"]+\.jpg)"/);
+  });
+
+  test(`${label}: a text-only legacy draft still shows its own topic and question`, async () => {
+    const f = fixture(packaged);
+    f.run(`new MMModel.Repository(localStorage).create({
+      id: 'custom', title: 'Weather watch', categories: [],
+      items: [{ id: 'weather-word', word: 'drizzle' }]
+    })`);
+    await f.click('library-tab', { value: 'mine' });
+    const html = f.nodes['#app'].innerHTML;
+    assert.ok(html.includes('mm-theme-cover'), 'legacy drafts should have a themed cover');
+    assert.ok(html.includes('Weather watch'));
+    assert.ok(html.includes('drizzle'));
+    assert.ok(!/<img\b/i.test(html), 'a text-only cover needs no stock image');
+  });
+
+  test(`${label}: deep links select the requested activity and teach its confirmed version`, async () => {
+    const author = fixture(packaged);
+    await author.click('create', { id: 'articles-two' });
+    await author.click('confirm');
+    const [original] = author.activities();
+    await author.click('home');
+    await author.click('create', { id: 'be-three' });
+    assert.equal(author.activities().length, 2);
+    const open = query => fixture(packaged, null, { data: new Map(author.data), search: query });
+    const editing = open('?work=' + original.id);
+    assert.match(editing.nodes['#app'].innerHTML, /question-card-grid/);
+    assert.ok(editing.nodes['#app'].innerHTML.includes(original.draft.lesson.title));
+    const teaching = open('?work=' + original.id + '&action=teach');
+    await settle();
+    assert.deepEqual(teaching.payload().lesson.items, original.releases[0].lesson.items);
+    assert.equal(teaching.payload().mode, 'classroom');
+    const missing = open('?work=missing&action=teach');
+    assert.match(missing.nodes['#notice'].textContent, /找不到/);
+    assert.equal(missing.sessions.size, 0);
+  });
+
+  test(`${label}: confirming a release waits for storage and retry keeps V1`, async () => {
+    let complete;
+    const cloud = { dirty: true, load() {}, importLocal() {}, flush: () => new Promise(resolve => { complete = resolve; }) };
+    const f = fixture(packaged, { activityStore: () => cloud });
+    await settle();
+    await f.click('create', { id: 'articles-two' });
+    await f.click('confirm');
+    assert.match(f.nodes['#modal'].innerHTML, /正在等待后台确认/);
+    assert.doesNotMatch(f.nodes['#modal'].innerHTML, /start-release/);
+    complete(false);
+    await settle();
+    assert.match(f.nodes['#modal'].innerHTML, /重试保存/);
+    await f.click('confirm');
+    cloud.dirty = false;
+    complete(true);
+    await settle();
+    assert.match(f.nodes['#modal'].innerHTML, /start-release/);
+    assert.equal(f.activities()[0].releases.length, 1);
+  });
+
   test(`${label}: backend generation keeps exact candidates separate until adoption`, async () => {
     const requests = [];
     const f = fixture(packaged, { request(path, options) {
@@ -162,6 +281,8 @@ for (const packaged of [false, true]) {
     assert.equal(activity.draft.lesson.items.length, 20);
     assert.equal(activity.draft.lesson.preparation.questionCount, 20);
     assert.equal(activity.releases.length, 0);
+    assert.equal(activity.editor.step, 2);
+    await f.click('step', { value: '1' });
     assert.deepEqual(selectValues(f.nodes['#app'].innerHTML, 'prep-question-count'), quantities);
     await f.click('home');
     assert.match(f.nodes['#app'].innerHTML, /aria-labelledby="wb-mine-tab"/);

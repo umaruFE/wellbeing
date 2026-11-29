@@ -1,18 +1,20 @@
 import { FilterChip, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import React, { useState, useEffect, useRef } from 'react';
 import { message } from 'antd';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageLoading } from '../../components/PageLoading';
 import { Eye, Clock, Grid, List, Copy, Book, Sparkles, Loader2 } from 'lucide-react';
 import apiService from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+import { PERMISSIONS, useAuth } from '../../contexts/AuthContext';
 import { getCourseCoverUrl, getDisplayCourseTitle } from '../../figma-restore/courseImages';
-
-const DEFAULT_COVER = '/assets/empty/3a4db69c7cdec2529d41fe498ca0887f.jpg';
+import { CourseArtwork } from '../../figma-restore/CourseArtwork';
 
 export const CourseSquarePage = () => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const canCopyCourse = PERMISSIONS.COURSE_SQUARE_ACCESS.includes(user?.role);
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState('grid');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -98,6 +100,8 @@ export const CourseSquarePage = () => {
             views: course.view_count || course.viewCount || 0,
             copies: course.copy_count || course.copyCount || 0,
             thumbnail: getCourseCoverUrl(course),
+            dedicatedCover: getCourseCoverUrl(course, { dedicatedOnly: true }),
+            publicCase: true,
             tags: getTags()
           };
         });
@@ -140,7 +144,7 @@ export const CourseSquarePage = () => {
       return;
     }
 
-    if (copyPending.current) return;
+    if (!canCopyCourse || copyPending.current) return;
     copyPending.current = true;
     setCopyingId(courseId);
     try {
@@ -152,7 +156,7 @@ export const CourseSquarePage = () => {
       });
       copyRequests.current.delete(courseId);
       setCourses(current => current.map(course => course.id === courseId ? { ...course, copies: data.copyCount } : course));
-      notice.success(t('square.copySuccess'));
+      navigate(`/figma-courses?work=${encodeURIComponent(data.id)}`);
     } catch (err) {
       console.error('copy course failed:', err);
       notice.error(t('square.copyFailed'));
@@ -229,16 +233,7 @@ export const CourseSquarePage = () => {
               className={isList ? 'wb-surface-panel flex flex-col items-start gap-4 sm:flex-row' : 'wb-case-card overflow-hidden'}
             >
               <div className={isList ? 'relative aspect-video w-full shrink-0 overflow-hidden rounded-[var(--wb-control-radius)] sm:w-40' : 'wb-case-cover'}>
-                <img
-                  src={course.thumbnail || DEFAULT_COVER}
-                  alt=""
-                  loading="lazy"
-                  className="block h-full w-full object-cover"
-                  onError={event => {
-                    const image = event.currentTarget;
-                    if (image.getAttribute('src') !== DEFAULT_COVER) image.src = DEFAULT_COVER;
-                  }}
-                />
+                <CourseArtwork course={course} className="block h-full w-full" />
               </div>
               <div className={isList ? 'flex w-full min-w-0 flex-col gap-2' : 'wb-case-body'}>
                 <h3 className="m-0 text-[length:var(--wb-card-title-size)] font-semibold wrap-anywhere">{course.title}</h3>
@@ -261,7 +256,7 @@ export const CourseSquarePage = () => {
                     <span className="inline-flex items-center gap-1"><Eye size={14} aria-hidden="true" />{t('square.views', { count: formatNumber(course.views) })}</span>
                     <span>{t('square.copiedTimes', { count: course.copies })}</span>
                   </div>
-                  <button
+                  {canCopyCourse && <button
                     type="button"
                     data-wb-button="secondary"
                     data-wb-size="sm"
@@ -271,7 +266,7 @@ export const CourseSquarePage = () => {
                   >
                     {copyingId === course.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                     {t('square.copyCourse')}
-                  </button>
+                  </button>}
                 </footer>
               </div>
             </article>

@@ -355,6 +355,7 @@
       "regenModalTitle": "Recreate Course Map",
       "regenQuestion": "Tell us what you want to adjust.",
       "regenPlaceholder": "Example:\nAdd a team competition game in the Execute phase to make the outcome more challenging.\n\nMake the scenario more sci-fi, such as completing the mission on an alien planet.",
+      "suggestChanges": "Suggest adjustments",
       "regenTips": "AI adjustment ideas:",
       "editModalTitle": "Edit Course Map Inputs",
       "editModalSubtitle": "Uses the same information structure as course creation. Saving will regenerate the storyline, language toolkit, class journey, and growth experience.",
@@ -384,6 +385,7 @@
     }
   },
   "ppt": {
+    "lessonNeeded": "Add or generate activities in the lesson plan before creating slides.",
     "courseOutline": "Course Outline",
     "currentStep": "Current Step: ",
     "notSelected": "Not selected",
@@ -1067,13 +1069,31 @@
             "action": "View Example"
           },
           {
-            "title": "Audio Assets",
-            "description": "Create narration and sound effects",
+            "title": "Class Narration",
+            "description": "Turn lesson text into speech",
             "action": "Generate Audio"
+          },
+          {
+            "title": "Background Music",
+            "description": "Generate music for a classroom activity",
+            "action": "Generate Music"
+          },
+          {
+            "title": "Storyboard Video",
+            "description": "Turn a storyboard into a video",
+            "action": "Generate Video"
           }
         ]
       }
     }
+  },
+  "teachingAsset": {
+    "unavailable": "This asset is unavailable in your library.",
+    "libraryError": "Unable to load the material library.",
+    "save": "Save to library",
+    "translation": "Translation",
+    "pronunciation": "Pronunciation",
+    "serviceError": "The image service could not generate the asset. Your input has been kept. Please try again later."
   },
   "taskCenter": {
     "title": "Background Tasks",
@@ -3479,7 +3499,19 @@
   "videoLibraryUi": {
     "77836d3a99": "More Actions"
   },
+  "journey": {
+    "openAsset": "View asset",
+    "activities": "Activity library",
+    "tasks": "Classroom instructions (one per line)",
+    "confirmEdition": "Confirm teaching edition",
+    "publishCase": "Publish as a case",
+    "published": "Published",
+    "emptyClass": "No classroom content has been saved.",
+    "copyTitle": "{{title}} (copy)",
+    "required": "Enter a title and a teaching goal."
+  },
   "myWorksUi": {
+    "teachingEdition": "Teaching edition",
     "confirmDeleteWork": "Delete “{{title}}”?",
     "noWorks": "No works yet",
     "noMatchingWorks": "No matching works",

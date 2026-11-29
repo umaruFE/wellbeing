@@ -3928,6 +3928,11 @@ body:not(.duel-mode) #foundBadge{display:none}
 @media(max-width:1100px){#duelRoom .duel-score{padding:0 7px}#duelRoom .duel-team-dot{width:10px;height:10px;flex-basis:10px}}
 
 </style>
+<style>
+.drawing-tools,.duel-tools{gap:6px}
+#duelRoom .duel-tools{display:flex;align-items:center;justify-content:center}
+.teacher-answer:disabled{opacity:.55;cursor:default}
+</style>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -4136,6 +4141,7 @@ body:not(.duel-mode) #foundBadge{display:none}
       </div>
             <div class="tool-row">
           <div class="drawing-tools">
+  <button class="btn primary teacher-answer" id="confirmPractice" onclick="confirmPracticeAnswer()" disabled>Confirm answer</button>
   <div class="drawing-tool-switch" role="group" aria-label="Drawing tools">
     <button id="practicePenButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('pen')" aria-pressed="true" aria-label="Use pen" title="Pen"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
     <button id="practiceEraserButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('eraser')" aria-pressed="false" aria-label="Erase part of the drawing" title="Eraser: drag to erase part of a line"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4177,6 +4183,7 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName0">Blue Team</h2><span id="duelScore0" class="duel-score">0 pts</span><span id="duelSideTime0" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas0" width="1000" height="800" aria-label="Blue team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty0" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the left board.</span></div><div id="duelFinish0" class="duel-finish" role="status" hidden></div><div id="duelPaused0" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
+          <button class="duel-button teacher-answer" id="confirmTeam0" onclick="confirmTeamAnswer(0)" aria-label="Confirm left team's answer" disabled>Confirm answer</button>
           <div class="drawing-tool-switch" role="group" aria-label="Left board tools">
             <button id="duelPen0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'pen')" title="Pen" aria-label="Left board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'eraser')" title="Eraser" aria-label="Left board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4191,6 +4198,7 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName1">Gold Team</h2><span id="duelScore1" class="duel-score">0 pts</span><span id="duelSideTime1" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas1" width="1000" height="800" aria-label="Gold team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty1" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the right board.</span></div><div id="duelFinish1" class="duel-finish" role="status" hidden></div><div id="duelPaused1" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
+          <button class="duel-button teacher-answer" id="confirmTeam1" onclick="confirmTeamAnswer(1)" aria-label="Confirm right team's answer" disabled>Confirm answer</button>
           <div class="drawing-tool-switch" role="group" aria-label="Right board tools">
             <button id="duelPen1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'pen')" title="Pen" aria-label="Right board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'eraser')" title="Eraser" aria-label="Right board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4215,7 +4223,7 @@ body:not(.duel-mode) #foundBadge{display:none}
     <button class="duel-button" type="button" onclick="exitDuelMatch()">Solo Drawing</button>
   </div>
   <details class="duel-result-details"><summary>Round Details</summary><div id="duelResultHistory"></div></details>
-  <p class="duel-results-note">Demo results · Guesses are simulated.</p>
+  <p class="duel-results-note">Teachers confirm each answer. Points follow the order of confirmation.</p>
 </section>
 
 </section>
@@ -4224,7 +4232,7 @@ body:not(.duel-mode) #foundBadge{display:none}
         <div class="gallery-head"><svg class="icon" aria-hidden="true"><use href="#i-gallery"/></svg>Our Drawings<span class="g-hint">Choose a drawing to view it or draw it again.</span><button class="tool-btn" onclick="openGalleryModal()">View Drawings<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div><div class="gallery" id="gallery"></div>
       </div>
   </main>
-  <footer class="page-footer"><div class="footer-colors"><span>Draw a little. Discover a lot.</span><i></i><i></i><i></i><i></i><i></i></div><div class="footer-actions"><button class="footer-demo-link" onclick="openConnectionDetails()"><i class="footer-demo-dot" aria-hidden="true"></i>Demo</button><button class="footer-link" onclick="openClassroomGallery()"><svg class="icon" aria-hidden="true"><use href="#i-gallery"/></svg>Our Drawings<span id="galleryCount">0</span></button></div></footer>
+  <footer class="page-footer"><div class="footer-colors"><span>Draw a little. Discover a lot.</span><i></i><i></i><i></i><i></i><i></i></div><div class="footer-actions"><button class="footer-link" onclick="openClassroomGallery()"><svg class="icon" aria-hidden="true"><use href="#i-gallery"/></svg>Our Drawings<span id="galleryCount">0</span></button></div></footer>
 </div>
 <div class="toast" id="toast" role="status"></div><div class="overlay" id="englishConfirmOverlay">
   <form class="modal english-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="englishDialogTitle" tabindex="-1" onsubmit="event.preventDefault(); finishEnglishDialog(true)">
@@ -4790,7 +4798,6 @@ function demoSentenceFor(word) {
 }
 
 /* Explicit local DEMO: scripted guesses only; no image recognition or AI service. */
-const PRACTICE_AUTO_GUESS_IDLE_MS = 1200;
 let connectionEpoch = 0, modelAbort = null, guessAbort = null, reconnectTimer = null;
 let demoActiveRequest = null, demoSchedulerTimer = null, demoSchedulerGeneration = 0;
 let recognitionReport = {
@@ -4909,146 +4916,6 @@ function setRecognitionFailure(error, stage) {
   renderChars();
   renderConnectionDetails();
 }
-
-function waitForDemoStep(request, milliseconds) {
-  if (!demoRequestIsCurrent(request)) return Promise.resolve(false);
-  return new Promise(resolve => {
-    const signal = request.controller.signal;
-    const started = practiceActiveElapsed();
-    let timer;
-    const finish = completed => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
-      resolve(completed && demoRequestIsCurrent(request));
-    };
-    const onAbort = () => finish(false);
-    const tick = () => {
-      if (!demoRequestIsCurrent(request)) { finish(false); return; }
-      if (practicePaused) { timer = setTimeout(tick, 100); return; }
-      const remaining = milliseconds - (practiceActiveElapsed() - started);
-      if (remaining <= 0) { finish(true); return; }
-      timer = setTimeout(tick, Math.min(100, remaining));
-    };
-    signal.addEventListener("abort", onAbort, {once: true});
-    if (signal.aborted) finish(false); else tick();
-  });
-}
-
-async function runDemoGuess(c) {
-  if (!c || c !== activeBuddy() || !c.state || !target || finished || gateClosed
-      || recognitionState !== "ready" || !roundStart || !practiceCanGuess()
-      || Date.now() - lastStrokeAt < PRACTICE_AUTO_GUESS_IDLE_MS) return false;
-  cancelDemoRequest();
-
-  const controller = new AbortController();
-  const request = {
-    controller, token: roundToken, word: target, epoch: connectionEpoch,
-    character: c, state: c.state, scenario: classroomPrefs.scenario,
-    attempt: ++practiceAttempts, submittedInk: practiceStrokeSerial
-  };
-  demoActiveRequest = request;
-  guessAbort = controller;
-  busy = true;
-  practiceFeedback = '';
-  const state = request.state;
-  state.tries = (state.tries || 0) + 1;
-  state.lastTry = Date.now();
-  state.seen = strokeCount;
-
-  try {
-    resetBuddyMotion();
-    state.thinking = false;
-    state.guessedAt = 0;
-    state.demoPhase = "watching";
-    state.text = "Let me take a look…";
-    state.mood = "";
-    state.moodText = "watching";
-    renderChars();
-    syncDemoControls();
-    if (!await waitForDemoStep(request, 900)) return false;
-
-    state.demoPhase = "thinking";
-    state.thinking = true;
-    state.text = "Hmm… let me think!";
-    state.mood = "wondering";
-    state.moodText = "thinking";
-    renderChars();
-    if (!await waitForDemoStep(request, ['slow','timeout'].includes(request.scenario) ? 4300 : 1300)) return false;
-
-    state.demoPhase = "guessing";
-    state.thinking = false;
-    state.guessedAt = Date.now();
-    const needsClue = request.scenario === 'retry' && practiceRetryAfter === null;
-    state.text = needsClue ? 'One more clue?' : request.scenario === 'timeout' ? 'I’m not sure yet.' : `Maybe ${request.word}?`;
-    state.moodText = "guessing";
-    renderChars();
-    if (!await waitForDemoStep(request, 800)) return false;
-    if (!demoRequestIsCurrent(request)) return false;
-
-    delete state.demoPhase;
-    state.guessedAt = 0;
-    if (needsClue) {
-      practiceRetryAfter = request.submittedInk;
-      practiceFeedback = 'retry';
-      state.thinking = false;
-      return false;
-    }
-    if (request.scenario === 'timeout') {
-      // This is a teacher-selected feedback demonstration, not a recognition result.
-      // A bounded wait also allows this path to complete in untimed practice.
-      timeUp();
-      return false;
-    }
-    friendSeesIt(c);
-    return true;
-  } finally {
-    if (demoActiveRequest === request) {
-      demoActiveRequest = null;
-      if (guessAbort === controller) guessAbort = null;
-      busy = false;
-      if (c.state === state) {
-        delete state.demoPhase;
-        state.thinking = false;
-        state.guessedAt = 0;
-        if (!state.found && !practiceFeedback) { state.text = ""; state.mood = ""; state.moodText = ""; }
-      }
-      renderChars();
-      syncDemoControls();
-    }
-  }
-}
-
-function runDemoScheduler() {
-  const generation = ++demoSchedulerGeneration;
-  if (demoSchedulerTimer !== null) {
-    clearTimeout(demoSchedulerTimer);
-    const index = tickTimers.indexOf(demoSchedulerTimer);
-    if (index >= 0) tickTimers.splice(index, 1);
-    demoSchedulerTimer = null;
-  }
-  const token = roundToken;
-  const schedule = () => {
-    if (generation !== demoSchedulerGeneration || token !== roundToken || finished) return;
-    const timer = setTimeout(() => {
-      if (demoSchedulerTimer === timer) demoSchedulerTimer = null;
-      const index = tickTimers.indexOf(timer);
-      if (index >= 0) tickTimers.splice(index, 1);
-      if (generation !== demoSchedulerGeneration || token !== roundToken || finished) return;
-      const settled = Date.now() - lastStrokeAt >= PRACTICE_AUTO_GUESS_IDLE_MS;
-      if (!busy && recognitionState === 'ready' && practiceCanGuess() && settled) {
-        void runDemoGuess(activeBuddy()).catch(error => {
-          if (token === roundToken && !finished && !duel) setRecognitionFailure(error, 'Local simulated game');
-        });
-      }
-      schedule();
-    }, 100);
-    demoSchedulerTimer = timer;
-    tickTimers.push(timer);
-  };
-  schedule();
-}
-
-
 
 /* ================= Lessons & word garden ================= */
 /* one word list per lesson; the game practises the currently selected lesson */
@@ -6924,7 +6791,7 @@ function renderChars() {
   <circle cx="16" cy="12" r="8" style="fill:var(--speech-paper,#fffef9);stroke:var(--ink,#323d36)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
   <circle cx="31" cy="34" r="4.5" style="fill:var(--speech-paper,#fffef9);stroke:var(--ink,#323d36)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
 </svg>
-<svg class="speech-flourish" viewBox="0 0 24 24" aria-hidden="true" focusable="false" pointer-events="none"><use href="#i-sparkles"/></svg><div class="speech-meta"><div class="buddy-heading">${buddySelectorMarkup(c)}</div><button class="buddy-state connection-state" onclick="openConnectionDetails()" title="About this demo"><i class="status-dot"></i><span class="buddy-status-text"></span></button></div><div class="guess" lang="en"></div><div class="bubble-caption"></div><span class="buddy-announcement" aria-live="polite" aria-atomic="true"></span><div class="connection-actions" hidden><button class="tool-btn" onclick="retryRecognition()">Reset Demo</button><button class="connection-link" onclick="openConnectionDetails()">About this Demo</button></div></div></div>`;
+<svg class="speech-flourish" viewBox="0 0 24 24" aria-hidden="true" focusable="false" pointer-events="none"><use href="#i-sparkles"/></svg><div class="speech-meta"><div class="buddy-heading">${buddySelectorMarkup(c)}</div><span class="buddy-state connection-state"><i class="status-dot"></i><span class="buddy-status-text"></span></span></div><div class="guess" lang="en"></div><div class="bubble-caption"></div><span class="buddy-announcement" aria-live="polite" aria-atomic="true"></span><div class="connection-actions" hidden><button class="tool-btn" onclick="retryRecognition()">Reset Demo</button><button class="connection-link" onclick="openConnectionDetails()">About this Demo</button></div></div></div>`;
     card = container.querySelector(".ch-card");
     applyBuddyProfile(card,c);
     mountBuddyRig(card,c);
@@ -6933,17 +6800,16 @@ function renderChars() {
   if (card.dataset.motion !== phase) card.dataset.motion = phase;
   setBuddyRigPhase(card,phase);
   card.classList.toggle("found",!!st.found);
-  const status = {idle:"Ready",drawing:"Watching",watching:"Looking closely",thinking:"Thinking",guessing:"Making a guess",found:"Guessed!",connecting:"Getting ready",offline:"Demo not ready"}[phase];
-  const message = phase === "found" ? st.text || "I see it!" : phase === "offline" ? "Let's reconnect." : phase === "connecting" ? "One moment, please…" : phase === "thinking" ? "Hmm… let me think!" : st.text || (finished ? "What a lovely doodle!" : phase === "drawing" ? "Ooh, keep drawing!" : phase === "watching" ? "A little more detail?" : "You draw. I guess!");
-  const caption = {idle:"Pause your pen for a guess.",drawing:"I am watching your drawing.",watching:"Let me take a closer look.",thinking:"That shape looks familiar.",guessing:"I have a guess!",found:"Great drawing! Ready for another picture?",connecting:"We will be ready in a moment.",offline:recognitionReport.title}[phase];
+  const status = {idle:"Ready",drawing:"Watching",watching:"Looking closely",thinking:"Thinking",guessing:"Making a guess",found:"Confirmed",connecting:"Getting ready",offline:"Demo not ready"}[phase];
   setBuddyText(card.querySelector(".buddy-status-text"),status);
   card.querySelector(".status-dot").className = "status-dot "+recognitionState;
   const guess = card.querySelector(".guess");
   guess.classList.toggle("thinking",phase === "thinking");
-  setBuddyText(guess,message);
-  setBuddyText(card.querySelector(".bubble-caption"),caption);
-  const announcement = st.found ? `${c.name} guessed:${target}` : st.text && !st.thinking ? `${c.name} guesses:${st.text}` : "";
-  setBuddyText(card.querySelector(".buddy-announcement"),announcement);
+  const confirm = document.getElementById('confirmPractice');
+  confirm.disabled = !practiceCanGuess();
+  setBuddyText(guess, st.found ? target + '!' : strokeCount ? 'What do you think it is?' : 'Draw a picture!');
+  setBuddyText(card.querySelector(".bubble-caption"), st.found ? "Great drawing!" : "Ask your partner to guess. Your teacher confirms the answer.");
+  setBuddyText(card.querySelector(".buddy-announcement"), st.found ? "Teacher confirmed: " + target : "");
   card.querySelector(".connection-actions").hidden = recognitionState !== "offline";
   setBuddyText(document.getElementById("emptyHint"),`Draw the word. Pause your pen and ${c.name} will guess.`);
   updateBuddyPreviewButton();
@@ -7097,15 +6963,9 @@ function friendSeesIt(c) {
   onDiscovered(c);
 }
 
-async function askFriend(c) {
-  return runDemoGuess(c);
-}
-
-/* Scheduler: friends take gentle turns; one request at a time.
-   Fast rules once the pen rests — everyone gets a fresh look at the finished
-   drawing instead of waiting out the slow retry rhythm. */
-function schedulerLoop() {
-  runDemoScheduler();
+function confirmPracticeAnswer() {
+  if (!practiceCanGuess()) return;
+  friendSeesIt(activeBuddy());
 }
 
 /* ================= Word gallery — review wall (this visit only) ================= */
@@ -7304,8 +7164,8 @@ function onDiscovered(c) {
   bumpStat(target, "met");
   document.getElementById("foundBadge").className = "found-badge show";
   document.getElementById("foundBadge").innerHTML =
-    `${c.name} guessed it!<small>What a great doodle!</small>`;
-  document.getElementById("barWho").textContent = `${c.name} guessed it. Great drawing!`;
+    `Answer confirmed!<small>What a great doodle!</small>`;
+  document.getElementById("barWho").textContent = `Answer confirmed. Great drawing!`;
   if (pk) {
     const wt = Math.min(60, (Date.now() - roundStart) / 1000);
     pkWordDone(wt);
@@ -7739,7 +7599,7 @@ function newRound(forceWord) {
   }
 
   roundStart = 0;
-  schedulerLoop();
+
   resetCountdown();
   renderPkHud();
   updateLessonUI();
@@ -8206,9 +8066,6 @@ function duelRoundAwards(sides) {
 }
 
 const DUEL_ROUND_MS = 60000;
-const DUEL_AUTO_GUESS_DELAY_MS = 1200;
-const DUEL_GUESS_MS = 3000;
-const DUEL_SLOW_GUESS_MS = 6000;
 let duel = null, duelInputs = [], duelTimer = null, duelSoloSnapshot = null;
 let duelLastSide = 0, duelSetupOpen = false, duelSetupPreset = null, duelSetupEditing = false;
 let duelDirectorSyncing = false;
@@ -8223,11 +8080,7 @@ function duelElapsed(now = duelNow()) {
   return Math.min(DUEL_ROUND_MS, duel.elapsedMs + (duel.phase === 'playing' ? now - duel.activeSince : 0));
 }
 function duelSeconds(milliseconds) { return (milliseconds / 1000).toFixed(1) + 's'; }
-function duelDemoScenario() {
-  const prefs = typeof classroomPrefs === 'object' && classroomPrefs ? classroomPrefs : null;
-  const scenario = prefs?.scenario;
-  return ['success', 'retry', 'slow', 'timeout'].includes(scenario) ? scenario : 'success';
-}
+
 function duelReviewSentence(word) {
   return typeof classroomSentence === 'function' ? classroomSentence(word) : demoSentenceFor(word);
 }
@@ -8293,7 +8146,7 @@ function restoreSoloAfterDuel() {
       }, 100);
     }
   }
-  schedulerLoop();
+
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
 function paintClassroomMode() {
@@ -8486,19 +8339,10 @@ function refreshDuelInkState(side) {
     !side.visibleInkKeys.some(key => !side.retryBaselineKeys.has(key));
   if (side.retryShown) side.feedback = side.retryNeedsEdit ? 'retry' : '';
 }
-function startDuelGuess(index, startedAt = duelElapsed()) {
+function confirmTeamAnswer(index) {
   const side = duel?.sides[index];
-  if (!side || duel.phase !== 'playing' || side.done || side.input.isDrawing() || side.guessStart !== null) return;
-  if (!side.visibleInkKeys.length || side.retryNeedsEdit) return;
-  side.guessStart = startedAt; side.lastInkAt = null;
-  side.guessScenario = side.timeoutScenario ? 'timeout' : duelDemoScenario();
-  if (side.guessScenario === 'timeout') side.timeoutScenario = true;
-  side.submittedRevision = side.drawingRevision;
-  side.submittedInkRevision = side.inkRevision;
-  side.submittedInkKeys = side.visibleInkKeys.slice();
-  side.attempts++;
-  side.feedback = '';
-  paintDuelSide(index);
+  if (!side || duel.phase !== 'playing' || side.done || side.input.isDrawing() || !side.input.getStrokeCount()) return;
+  completeDuelSide(index, true);
 }
 function editDuelSide(index, operation) {
   const side = duel?.sides[index];
@@ -8531,26 +8375,6 @@ function tickDuel() {
   }
   if (duel.phase !== 'playing') return;
   const elapsed = duelElapsed();
-  // Complete due guesses before applying the deadline. Both sides use exactly
-  // the same schedule; task ordering never awards a bonus to the left side.
-  for (let i = 0; i < 2; i++) {
-    const side = duel.sides[i];
-    if (side.done || side.input.isDrawing()) continue;
-    if (side.guessStart === null && side.lastInkAt !== null && !side.retryNeedsEdit &&
-        side.visibleInkKeys.length && elapsed - side.lastInkAt >= DUEL_AUTO_GUESS_DELAY_MS)
-      startDuelGuess(i, side.lastInkAt + DUEL_AUTO_GUESS_DELAY_MS);
-    if (side.guessStart === null || side.guessScenario === 'timeout') continue;
-    const wait = side.guessScenario === 'slow' ? DUEL_SLOW_GUESS_MS : DUEL_GUESS_MS;
-    if (side.guessStart + wait <= elapsed) {
-      if (side.guessScenario === 'retry' && !side.retryShown) {
-        side.retryShown = true;
-        side.retryBaselineKeys = new Set(side.submittedInkKeys);
-        side.feedback = 'retry';
-        cancelDuelGuess(i);
-        refreshDuelInkState(side);
-      } else completeDuelSide(i, true, side.guessStart + wait);
-    }
-  }
   if (duel.phase === 'playing' && elapsed >= DUEL_ROUND_MS) {
     for (let i = 0; i < 2; i++) if (!duel.sides[i].done) completeDuelSide(i, false, DUEL_ROUND_MS);
   }
@@ -8784,39 +8608,22 @@ function paintDuelSide(index) {
   const side = duel?.sides[index];
   if (!side) return;
   const host = duelNode('duelBuddy' + index), team = duel.teams[index];
-  const elapsed = duelElapsed(), active = duel.phase === 'playing' && !side.done;
+  const active = duel.phase === 'playing' && !side.done;
   const award = duelRoundAwards(duel.sides)[index];
-  let motion = 'idle', message = 'You draw. I guess!', caption = duel.phase === 'countdown' ? 'Wait for the countdown.' : 'Ready when you are!';
+  let motion = 'idle', message = 'Draw and guess!', caption = duel.phase === 'countdown' ? 'Wait for the countdown.' : 'Ready when you are!';
   if (side.done) {
     motion = side.success ? 'found' : 'watching';
     message = side.success ? duel.order[duel.roundIndex] + '! Got it!' : 'Nice try!';
     caption = side.success ? award.label + ' · ' + duelSeconds(side.time) : 'Time is up. Try the next round!';
   } else if (duel.phase === 'paused') {
-    message = "Let's pause."; caption = 'Timer and guesses are paused.';
+    message = "Let's pause."; caption = 'Drawing and the timer are paused.';
   } else if (active) {
-    if (side.input.isDrawing()) {
-      motion = 'drawing'; message = side.input.tool === 'eraser' ? 'Take your time!' : 'Keep drawing!';
-      caption = side.input.tool === 'eraser' ? 'Make a change and I will look again.' : 'I am watching closely.';
-    }
-    else if (side.guessStart !== null) {
-      const age = elapsed - side.guessStart;
-      const wait = side.guessScenario === 'slow' ? DUEL_SLOW_GUESS_MS : DUEL_GUESS_MS;
-      if (age < 900) { motion = 'watching'; message = 'Let me see…'; caption = 'Let me take a closer look.'; }
-      else if (side.guessScenario === 'timeout') {
-        motion = 'thinking'; message = 'Still thinking…'; caption = 'You can keep adding details.';
-      } else if (side.guessScenario === 'retry' && !side.retryShown && age >= 2200) {
-        motion = 'thinking'; message = 'One more clue?'; caption = 'Can you add another detail?';
-      } else if (age < wait - 800) { motion = 'thinking'; message = 'Hmm… I wonder!'; caption = side.guessScenario === 'slow' ? 'Still thinking. One moment!' : 'Let me think.'; }
-      else { motion = 'guessing'; message = 'Maybe ' + duel.order[duel.roundIndex] + '?'; caption = 'I have a guess!'; }
-    } else if (side.feedback === 'retry') {
-      motion = 'thinking'; message = 'One more clue?'; caption = 'Add a detail and I will guess again.';
-    } else if (side.input.getStrokeCount()) {
-      const pondering = side.lastInkAt !== null && elapsed - side.lastInkAt >= 1000;
-      motion = pondering ? 'thinking' : 'watching'; message = pondering ? 'Let me think…' : 'Let me see…';
-      caption = 'Pause your pen and I will guess.';
-    }
-    else { message = "Let's draw!"; caption = 'Draw a few lines for me to guess.'; }
+    motion = side.input.isDrawing() ? 'drawing' : side.input.getStrokeCount() ? 'watching' : 'idle';
+    message = side.input.getStrokeCount() ? 'Can your team guess the word?' : "Let's draw!";
+    caption = 'Teacher: confirm when the team says the word.';
   }
+  const confirm = duelNode('confirmTeam' + index);
+  confirm.disabled = !active || side.input.isDrawing() || !side.input.getStrokeCount();
   const guess = host.querySelector('.duel-guess'), note = host.querySelector('.duel-caption');
   if (guess.textContent !== message) guess.textContent = message;
   if (note.textContent !== caption) note.textContent = caption;
@@ -8826,12 +8633,12 @@ function paintDuelSide(index) {
   duelText('duelScore' + index, String(team.score + (!duel.settled ? award.points : 0)));
   duelText('duelSideTime' + index, side.done ? 'This round ' + duelSeconds(side.time) :
     duel.phase === 'paused' ? 'Paused' : duel.phase === 'countdown' ? 'Get ready' :
-    active ? (side.guessStart !== null ? 'Guessing' : 'Drawing') : 'Ready');
+    active ? 'Drawing' : 'Ready');
   const empty = duelNode('duelEmpty' + index);
   empty.hidden = side.input.getStrokeCount() > 0 || side.done;
   empty.querySelector('span').textContent = duel.phase === 'ready' ? (duel.previewWords ? 'Choose Start Duel, then draw together.' : 'Choose Start Duel, then draw the word together.') :
     duel.phase === 'countdown' ? 'Draw when the countdown ends.' :
-    duel.phase === 'paused' ? '' : 'Draw, then pause for your buddy to guess.';
+    duel.phase === 'paused' ? '' : 'Draw, then ask your team to guess.';
   duelNode('duelPaused' + index).hidden = duel.phase !== 'paused' || side.done;
   const finish = duelNode('duelFinish' + index);
   finish.hidden = !side.done;
@@ -8882,7 +8689,7 @@ function paintDuel() {
   if (phase === 'playing') {
     const completed = duel.sides.findIndex(side => side.done);
     title = completed < 0 ? 'Same word, two imaginations!' : duel.teams[completed].name + ' finished. The other team can keep drawing!';
-    description = 'Pause to let your buddy guess. Draw again to add more detail.';
+    description = 'Teacher: confirm each team’s answer when they guess the word.';
   }
   if (phase === 'paused') { title = duel.pauseReason || 'Round paused'; description = 'Your drawings and time are saved. Choose Resume to continue together.'; }
   if (phase === 'round-over') { title = duel.roundIndex + 1 === duel.order.length ? 'Duel complete! Choose Results above.' : 'Round complete! Choose Next Round above.'; description = duel.teams.map((t,i) => t.name + ': ' + (duel.sides[i].success ? duelRoundAwards(duel.sides)[i].label : '0 points') + ' · ' + duelSeconds(duel.sides[i].time)).join(' · '); }
@@ -9451,7 +9258,7 @@ function syncDirectorUI() {
       next.onclick = requestPracticeNext;
     }
     paintCountdown(secondsLeft);
-    const status = finished ? 'Choose Next Picture to draw again.' : practicePaused ? 'Paused' : practiceContact?.tool === 'eraser' ? 'Your buddy is watching your changes.' : practiceNeedsMoreInk() ? 'Add a detail for your buddy.' : demoRequestIsCurrent(demoActiveRequest) ? 'Your buddy is guessing. You can keep drawing.' : cur ? 'Your buddy is watching.' : strokeCount ? 'Pause your pen for a guess.' : 'Draw the word for your buddy.';
+    const status = finished ? 'Choose Next Picture to draw again.' : practicePaused ? 'Paused' : practiceContact?.tool === 'eraser' ? 'Your buddy is watching your changes.' : cur ? 'Keep drawing.' : strokeCount ? 'Teacher: confirm the spoken answer.' : 'Draw the word for your partner.';
     if (!activeDuel) directorText('barMeta', status);
     const card = document.querySelector('#chList .ch-card');
     if (card && !activeDuel) {
@@ -9459,7 +9266,7 @@ function syncDirectorUI() {
       if (practicePaused) { sentence = 'Take a little break.'; caption = 'Choose Resume when you are ready.'; state = 'Paused'; }
       else if (finished) {
         sentence = practiceOutcome === 'timeout' ? "Time's up. Nice try!" : target + '! Got it!';
-        caption = 'Ready for another picture?'; state = practiceOutcome === 'timeout' ? "Time's up" : 'Guessed!';
+        caption = 'Ready for another picture?'; state = practiceOutcome === 'timeout' ? "Time's up" : 'Confirmed';
       }
       else if (practiceFeedback === 'retry') { sentence = 'One more clue?'; caption = 'Add one more detail for me.'; state = 'Looking for a clue'; }
       if (sentence) {
@@ -9474,6 +9281,7 @@ function syncDirectorUI() {
     if (lessonChip) { lessonChip.disabled = false; lessonChip.onclick = openEnglishWords;
       lessonChip.title = activeDuel ? 'View this duel’s word set in Settings' : 'Choose or edit drawing words'; }
     document.querySelectorAll('.shared-review-label').forEach(node => { node.textContent = classroomReviewLabel(); });
+    document.getElementById('confirmPractice').disabled = !practiceCanGuess();
     syncPracticeTools();
   } finally { directorSyncing = false; }
 }

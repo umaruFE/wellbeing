@@ -46,3 +46,18 @@ test('published snapshots without motion stay readable and acquire matching rigs
   assert.equal(copy.draft.pages[3].assets.motion,'ready');
   assert.equal(JSON.stringify(copy.published),saved);
 });
+
+test('teacher narration permits a mixed class without claiming missing recordings are ready', () => {
+  let state = model.confirmContent(makeCourse());
+  const id = state.draft.pages[0].id;
+  state = model.startAssets(state, { kinds: ['voice'], pageIds: [id] });
+  state = model.finishAssets(state, state.job.id, { media: { [id]: { voice: '/uploads/yoga/intro.mp3' } } });
+  assert.equal(model.readiness(state).canPublish, false);
+  state = model.selectTeacherNarration(state, true);
+  const saved = model.publish(state).published.course;
+  assert.equal(model.teacherNarrates(saved, saved.pages[0]), false);
+  assert.equal(saved.pages[0].voiceUrl, '/uploads/yoga/intro.mp3');
+  assert.equal(model.teacherNarrates(saved, saved.pages[1]), true);
+  assert.equal(saved.pages[1].assets.voice, 'missing');
+  assert.equal(model.readiness(model.selectTeacherNarration(state, false)).canPublish, false);
+});

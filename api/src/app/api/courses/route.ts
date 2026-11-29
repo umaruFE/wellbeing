@@ -1,3 +1,5 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
@@ -78,8 +80,6 @@ export async function POST(request: NextRequest) {
     const user = authResult.user;
     const body = await request.json();
     const { 
-      userId, 
-      organizationId, 
       title, 
       description,
       ageGroup,
@@ -91,19 +91,13 @@ export async function POST(request: NextRequest) {
       courseData
     } = body;
 
-    // Handle userId type conversion
-    let processed_user_id = userId;
-    if (typeof userId === 'string' && !isNaN(Number(userId)) && userId !== '') {
-      processed_user_id = Number(userId);
-    }
-
     const persistedCourseData = courseData === undefined
       ? undefined
       : await persistComfyImagesInValue(courseData, 'course-images');
 
     const courseRecord = {
-      user_id: processed_user_id,
-      organization_id: organizationId,
+      user_id: user!.id,
+      organization_id: user!.organizationId || null,
       title,
       description,
       age_group: ageGroup,
@@ -118,16 +112,12 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString()
     };
 
-    const { data, error } = await db.from('courses').insert(courseRecord).select().single();
-
-    if (error) {
-      console.error('Error creating course:', error);
-      return NextResponse.json(
-        { error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
+    const columns = Object.keys(courseRecord);
+    const values = Object.values(courseRecord);
+    const { rows: [data] } = await withAuthorWorkWrite(client => client.query(
+      `INSERT INTO courses (${columns.join(', ')}) VALUES (${values.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING *`, values,
+    ));
+    scheduleActivityCover('courses', data.id, 'work', user!.id);
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     console.error('Error creating course:', error);

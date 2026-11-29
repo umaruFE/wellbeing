@@ -74,7 +74,9 @@ async function importCatalog(directory, checkOnly) {
         VALUES ($1, $2, $3, $4, $5, $6, $7)
         ON CONFLICT (character_id, pose_id, sha256) DO UPDATE SET
           catalog_version = EXCLUDED.catalog_version, sort_order = EXCLUDED.sort_order,
-          metadata = EXCLUDED.metadata, is_current = TRUE`,
+          metadata = EXCLUDED.metadata, is_current = TRUE
+        WHERE (yoga_motion_assets.catalog_version, yoga_motion_assets.sort_order, yoga_motion_assets.metadata, yoga_motion_assets.is_current)
+          IS DISTINCT FROM (EXCLUDED.catalog_version, EXCLUDED.sort_order, EXCLUDED.metadata, TRUE)`,
         [characterId, poseId, sha256, version, index, metadata, gzip]);
     }
     await db.query('COMMIT');

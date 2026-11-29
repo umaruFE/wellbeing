@@ -1,5 +1,7 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { previewAuthorWrites, withAuthorWorkWrite } from '@/lib/author-work-write';
 import { authenticate } from '@/lib/auth';
 import { persistComfyImageUrl, persistComfyImagesInValue } from '@/lib/persistRemoteImage';
 
@@ -33,16 +35,19 @@ export async function GET(request: NextRequest) {
         `SELECT b.id, b.title, b.status, b.cover_url, b.book_data, b.updated_at
          FROM picture_books b JOIN users u ON u.id::text = b.user_id::text
          WHERE b.status = 'published' AND u.role = 'super_admin'
+           AND NOT EXISTS (SELECT 1 FROM picture_books snapshot WHERE snapshot.user_id = b.user_id
+                           AND snapshot.status='published' AND snapshot.book_data->>'_caseSourceId' = b.id::text)
          ORDER BY b.updated_at DESC, b.id DESC`
       );
       return NextResponse.json({ data: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    const userId = searchParams.get('userId');
+    const userId = searchParams.get('scope') === 'mine' ? authResult.user!.id : searchParams.get('userId');
     const status = searchParams.get('status');
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '12');
 
-    const filters: string[] = [];
+    const filters: string[] = searchParams.get('scope') === 'mine'
+      ? ["NOT (COALESCE(book_data, '{}'::jsonb) ? '_caseSourceId')"] : [];
     const params: any[] = [];
     let paramIndex = 1;
 
@@ -83,28 +88,30 @@ export async function POST(request: NextRequest) {
     if (!authResult.success) {
       return NextResponse.json({ error: authResult.error || '认证失败' }, { status: 401 });
     }
-    await ensureTable();
+    if (!previewAuthorWrites()) await ensureTable();
 
     const body = await request.json();
-    const { userId, organizationId, title, status, coverUrl, bookData } = body;
+    const { title, status, coverUrl, bookData } = body;
+    if (bookData && typeof bookData === 'object') delete bookData._caseSourceId;
     const [persistedCoverUrl, persistedBookData] = await Promise.all([
       coverUrl ? persistComfyImageUrl(coverUrl, 'picture-book-images') : null,
       persistComfyImagesInValue(bookData || {}, 'picture-book-images'),
     ]);
 
-    const result = await db.query(
+    const result = await withAuthorWorkWrite(client => client.query(
       `INSERT INTO picture_books (user_id, organization_id, title, status, cover_url, book_data, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING *`,
       [
-        userId || authResult.user?.id || null,
-        organizationId || authResult.user?.organizationId || null,
+        authResult.user!.id,
+        authResult.user!.organizationId,
         title || 'Untitled Picture Book',
         status || 'draft',
         persistedCoverUrl,
         JSON.stringify(persistedBookData),
       ]
-    );
+    ));
 
+    scheduleActivityCover('picture-books', result.rows[0].id, 'work', authResult.user!.id);
     return NextResponse.json({ data: result.rows[0] }, { status: 201 });
   } catch (error) {
     console.error('[picture-books] POST failed:', error);

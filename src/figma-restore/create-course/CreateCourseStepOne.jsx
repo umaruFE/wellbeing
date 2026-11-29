@@ -206,6 +206,7 @@ export function CreateCourseStepOne() {
         <Form.Item
           label={<span><span className="required">*</span>{t('createCourse.vocabLabel')}</span>}
           name="vocabularies"
+          rules={[{ required: true, type: 'array', min: 1, message: t('createCourse.vocabPlaceholder') }]}
           className="fr-create-form-item"
         >
           <EditableTagSelect
@@ -223,6 +224,7 @@ export function CreateCourseStepOne() {
         <Form.Item
           label={<span><span className="required">*</span>{t('createCourse.grammarLabel')}</span>}
           name="grammars"
+          rules={[{ required: true, type: 'array', min: 1, message: t('createCourse.grammarPlaceholder') }]}
           className="fr-create-form-item"
         >
           <EditableTagSelect

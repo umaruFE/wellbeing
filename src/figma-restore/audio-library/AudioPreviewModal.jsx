@@ -1,3 +1,4 @@
+import ActivityCover from '../../components/ActivityCover';
 import { MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,15 +13,21 @@ function formatMediaTime(value) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function WaveArt({ asset, playing, onToggle, t }) {
+export function WaveArt({ asset, playing, onToggle, t }) {
+  const waveform = (
+    <span className="fr-aud-bars" aria-hidden="true">
+      {Array.from({ length: 18 }).map((_, index) => (
+        <span key={index} style={{ height: `${30 + ((index * 17) % 54)}px` }} />
+      ))}
+    </span>
+  );
   return (
     <div className={`fr-aud-wave tone-${asset.tone}`}>
       <MetadataTag className="fr-aud-source-tag">{asset.source}</MetadataTag>
-      <div className="fr-aud-bars" aria-hidden="true">
-        {Array.from({ length: 18 }).map((_, index) => (
-          <span key={index} style={{ height: `${30 + ((index * 17) % 54)}px` }} />
-        ))}
-      </div>
+      {asset.raw?.workId != null || asset.thumbnailUrl ? (
+        <ActivityCover className="fr-aud-cover" module="teaching-audio" workId={asset.raw?.workId}
+          title={asset.name} description={asset.raw?.description} imageUrl={asset.thumbnailUrl}>{waveform}</ActivityCover>
+      ) : waveform}
       <button className="fr-aud-play" type="button" onClick={onToggle} aria-label={playing ? t('audioLib.pause') : t('audioLib.play')}>
         {playing ? <Pause size={30} fill="currentColor" /> : <Play size={34} fill="currentColor" />}
       </button>
@@ -69,7 +76,7 @@ function getAudioGenerationRows(asset, t) {
   ];
 }
 
-export function AudioPreviewModal({ asset, open, onClose, playing, onTogglePlay, progress, onViewTask }) {
+export function AudioPreviewModal({ asset, open, onClose, playing, onTogglePlay, progress = {}, onViewTask }) {
   const { t } = useTranslation();
   if (!asset) return null;
   const isAi = asset.source === t('audioLib.sourceAi') || asset.source === 'AI生成';
@@ -101,11 +108,15 @@ export function AudioPreviewModal({ asset, open, onClose, playing, onTogglePlay,
     >
       <div className="fr-aud-preview-body">
         <div className="fr-aud-preview-player">
-          <WaveArt asset={asset} playing={playing} onToggle={onTogglePlay} t={t} />
-          <div className="fr-aud-progress">
-            <div className="fr-aud-time-row"><span>{currentLabel}</span><span>{durationLabel}</span></div>
-            <div className="fr-aud-track"><span style={{ width: `${progressPercent}%` }} /></div>
-          </div>
+          {onTogglePlay ? (
+            <>
+              <WaveArt asset={asset} playing={playing} onToggle={onTogglePlay} t={t} />
+              <div className="fr-aud-progress">
+                <div className="fr-aud-time-row"><span>{currentLabel}</span><span>{durationLabel}</span></div>
+                <div className="fr-aud-track"><span style={{ width: `${progressPercent}%` }} /></div>
+              </div>
+            </>
+          ) : <audio controls preload="metadata" src={asset.objectUrl || asset.audioUrl} className="w-full" />}
         </div>
         <aside className="fr-aud-preview-panel">
           <section>

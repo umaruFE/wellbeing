@@ -14,7 +14,7 @@
   const live = !!api && !api.offline;
   const caseLibrary=api?.caseLibrary?.('doodle');
   const casesList=()=>caseLibrary?.items??M.CASES;
-  let storage, cloud, loadError = '';
+  let storage, cloud, loadError = '', savingRelease = false;
   try { storage = window.localStorage; } catch (_) { /* read() reports blocked storage without discarding input. */ }
   let items = [], baseline, storageError = '', conflict = false;
   let draft = null, dirty = false, saveTimer, toastTimer, modalReturn, session = null, pendingHomeRefresh = false, platformVisible = true, speech = null;
@@ -32,12 +32,21 @@
   }
   function statusText() {
     if (storageError) return '尚未保存，请处理上方提示';
+    if (savingRelease) return '正在保存授课版…';
+    if (draft && !dirty && !items.some(item=>item.id===draft.id)) return '填写后自动保存草稿';
     if (dirty) return '正在保存草稿…';
     if (cloud?.status === 'pending') return '正在同步后台…';
     if (cloud?.dirty) return '待同步后台';
     return cloud?.readOnly ? '' : cloud ? '草稿已同步后台' : '草稿已保存';
   }
+  function releaseStatus() {
+    if(!draft?._publication)return '填写单词，为课堂准备图片示意。';
+    const edition='授课版 V'+draft._publication.version;
+    return cloud?.dirty ? edition+' · 待同步后台' : '已确认'+edition+' · 修改后可重新核对更新';
+  }
   function updateSaveUI() {
+    const release=document.getElementById('release-status');
+    if(release)release.textContent=releaseStatus();
     const status = document.getElementById('save-status');
     if (status) {status.textContent = statusText(); status.hidden = !status.textContent; status.dataset.state = storageError ? 'error' : 'saved'; status.classList.toggle('is-error',!!storageError);}
     const title = document.getElementById('doodle-draft-title'); if (title && draft) title.textContent = draft.title || '新建涂鸦活动';
@@ -51,10 +60,9 @@
     updateSaveUI();
     return result.ok;
   }
-  function save(commitWords=true) {
-    if(commitWords&&imageJobs.size){toast('图片正在准备中，请稍候。');return false;}
+  function save(commitWords=true, waitForImages=true) {
     if(commitWords && draft && !flushWordEditor())return false;
-    if(commitWords&&imageJobs.size){toast('图片正在准备中，请稍候。');return false;}
+    if(commitWords&&waitForImages&&imageJobs.size){toast('图片正在准备中，请稍候或取消配图。');return false;}
     clearTimeout(saveTimer);
     if (!dirty && !storageError) return true;
     if (!draft) return persist(items);
@@ -77,7 +85,7 @@
       + B('制作同款','copy-case','secondary',attrs+' data-wb-button="secondary"');
     else actions = (published && !changed ? B(`开始授课 · V${published.version}`,'teach','primary',attrs) : B(published ? '更新授课版' : '确认授课版','review-saved','primary',attrs))
       + B('继续备课','edit','secondary',attrs) + (published&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary',attrs):'') + B(icon('more'),'more','quiet',`${attrs} class="lh-more" aria-label="${E(config.title || '未命名活动')}的更多操作"`);
-    return `<article class="lh-card${isCase?' wb-case-card':''}" aria-label="${E(config.title || '未命名活动')}"><button type="button" class="lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs} aria-label="${isCase ? '预览案例' : '编辑'}：${E(config.title || '未命名活动')}">${isCase&&M.CASES.some(item=>item.id===config.id)?`<img src="assets/case-${config.id}.jpg" alt="${modeName(config.mode)}画板界面" loading="lazy">`:`<div class="doodle-word-cover">${config.words.slice(0,3).map(word=>`<span>${E(word)}</span>`).join('')||'<span>添加目标词</span>'}</div>`}</button><div class="lh-card-body${isCase?' wb-case-body':''}">${!isCase ? `<div class="lh-card-state"><span class="lh-status ${published ? 'ready' : 'draft'}">${published ? `授课版 V${published.version}` : '修改草稿'}</span><small>${changed ? '有修改未更新' : timeName(config.updatedAt)}</small></div>` : ''}<h2 class="lh-card-heading${isCase?' wb-case-title':''}"><button type="button" class="lh-card-title" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs}>${E(config.title || '未命名活动')}</button></h2><div class="lh-metadata">${isCase?`<span>${E(config.age)}</span>`:''}<span>${config.words.length} 个目标词</span></div><div class="lh-word-tags">${config.words.slice(0,5).map(word=>`<span>${E(word)}</span>`).join('')}${config.words.length>5?`<span>+${config.words.length-5}</span>`:''}</div><div class="lh-card-actions${isCase?' wb-case-actions':''}">${actions}</div></div></article>`;
+    return `<article class="lh-card${isCase?' wb-case-card':''}" aria-label="${E(config.title || '未命名活动')}"><button type="button" class="lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs} aria-label="${isCase ? '预览案例' : '编辑'}：${E(config.title || '未命名活动')}">${isCase&&M.CASES.some(item=>item.id===config.id)?`<img src="assets/case-${config.id}.jpg" alt="${modeName(config.mode)}画板界面" loading="lazy">`:`<div class="doodle-word-cover">${config.words.slice(0,3).map(word=>`<span>${E(word)}</span>`).join('')||'<span>添加目标词</span>'}</div>`}${api?.cover?.('doodle',config.id,isCase?'case':'work')||''}</button><div class="lh-card-body${isCase?' wb-case-body':''}">${!isCase ? `<div class="lh-card-state"><span class="lh-status ${published ? 'ready' : 'draft'}">${published ? `授课版 V${published.version}` : '修改草稿'}</span><small>${changed ? '有修改未更新' : timeName(config.updatedAt)}</small></div>` : ''}<h2 class="lh-card-heading${isCase?' wb-case-title':''}"><button type="button" class="lh-card-title" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs}>${E(config.title || '未命名活动')}</button></h2><div class="lh-metadata">${isCase?`<span>${E(config.age)}</span>`:''}<span>${config.words.length} 个目标词</span></div><div class="lh-word-tags">${config.words.slice(0,5).map(word=>`<span>${E(word)}</span>`).join('')}${config.words.length>5?`<span>+${config.words.length-5}</span>`:''}</div><div class="lh-card-actions${isCase?' wb-case-actions':''}">${actions}</div></div></article>`;
   }
   function results() {
     const cases = ui.tab === 'cases', query = ui.query.trim().toLowerCase();
@@ -118,7 +126,7 @@
           </div></div>
           <p class="image-caption ${error?'image-error':''}" role="status">${E(error||(busy?'':asset?.kind==='upload'?'已上传':asset?.kind==='ai'?'已生成':asset?.kind==='demo'?'':'待配图'))}</p>
           <div class="word-card-actions">
-            ${B(asset?'重新生成':'生成图片','image-generate','quiet',`class="small" data-word="${E(word)}" ${busy?'disabled':''}`)}
+            ${busy ? B('取消配图','image-cancel','quiet',`class="small" data-word="${E(word)}"`) : B(asset?'重新生成':'生成图片','image-generate','quiet',`class="small" data-word="${E(word)}"`)}
             ${B('上传替换','image-upload','secondary',`class="small" data-word="${E(word)}" ${busy?'disabled':''} aria-label="上传 ${E(word)} 的替换图片"`)}
           </div>
         </article>`;
@@ -241,7 +249,7 @@
         <header class="wb-authoring-header">
           <h1 class="wb-authoring-title" id="doodle-draft-title">${E(draft.title||'新建涂鸦活动')}</h1>
           <div class="wb-authoring-actions">${B(icon('eye')+'预览','preview','secondary')}</div>
-          <div class="wb-authoring-status">${pub?`已确认授课版 V${pub.version} · 修改后可重新核对更新`:'填写单词，为课堂准备图片示意。'}</div>
+          <div class="wb-authoring-status" id="release-status">${releaseStatus()}</div>
         </header>
       </div>
       <div class="doodle-editor-grid wb-authoring-body">
@@ -275,6 +283,7 @@
     dialog.innerHTML = `<header class="dialoghead wb-dialog-heading"><h2 id="dialog-title">${title}</h2>${B(icon('close'),'close','quiet','aria-label="关闭"')}</header><div class="dialogbody">${body}</div><footer class="dialogfoot wb-dialog-actions">${footer || B('返回','close')}</footer>`;
     decorate(); if (!dialog.open) dialog.showModal();
   }
+  dialog.addEventListener('cancel',event=>{if(savingRelease)event.preventDefault();});
   function edit(item, isNew=false) {
     closeDialog();stopWordSpeech();clearImages(); draft=M.clone(item); dirty=isNew; ui.page='editor'; ui.errors={};ui.wordAdd='';ui.wordFeedback='';ui.wordUndo=null;
     render(); window.scrollTo(0,0); if(isNew)save(); document.getElementById('activity-title')?.focus();
@@ -297,16 +306,33 @@
     showDialog(previous?'更新授课版':'确认授课版',`<dl class="doodle-review"><dt>活动名称</dt><dd>${E(d.title)}</dd><dt>目标词库</dt><dd><div class="word-preview">${d.words.map(w=>`<span>${E(w)}</span>`).join('')}</div></dd></dl><p class="review-note">确认后保存独立授课版。之后修改草稿，课堂仍使用已确认的内容。</p>`,B('返回修改','close')+B('预览当前草稿','preview')+B(previous?'确认更新授课版':'确认授课版','publish','primary'));
   }
   async function publish() {
-    if(!checkDraft()||!save())return;
-    const published=M.publish(draft), next=items.map(item=>item.id===published.id?published:item);
-    if(!persist(next)){
-      storageError='授课版未保存。'+storageError;
-      closeDialog();updateSaveUI();toast('草稿已保留。重试保存后，请重新核对并确认授课版。');return;
+    if(savingRelease||!checkDraft()||!save())return;
+    const published=M.publish(draft);
+    if(!persist(items.map(item=>item.id===published.id?published:item))){
+      closeDialog();updateSaveUI();toast('授课版尚未保存，请先处理保存提示。');return;
     }
-    draft=M.clone(published);dirty=false;closeDialog();render();
-    if(cloud && !await cloud.flush()){toast('授课版仍待同步后台，请处理页面提示。');return;}
-    if(draft?.id!==published.id||draft._publication?.version!==published._publication.version)return;
-    showDialog('授课版已确认',`<p><strong>${E(draft.title)}</strong> · V${draft._publication.version}</p><p>可以开始授课，也可以稍后从“我制作的”进入。</p>`,B('返回备课','close')+B('开始授课','teach-current','primary'));
+    draft=M.clone(published);
+    dirty=false;
+    savingRelease=true;
+    updateSaveUI();
+    showDialog('正在保存授课版','<p role="status">正在等待后台确认…</p>', B('保存中…','publish','primary','disabled'));
+    let ok;
+    try { ok=!cloud||await cloud.flush(); }
+    finally { savingRelease=false;updateSaveUI(); }
+    if(draft?.id!==published.id || !dialog.open)return;
+    if(!ok){
+      render();
+      showDialog('授课版尚未同步','<p>内容已保留，可以重试。</p>',
+        B('返回备课','close')+(cloud.status==='conflict'?'':B('重试保存','publish','primary')));
+      return;
+    }
+    render();
+    showDialog('授课版已确认',`<p><strong>${E(draft.title)}</strong> · V${published._publication.version}</p><p>可以开始授课，也可以稍后从“我制作的”进入。</p>`,B('返回备课','close')+B('开始授课','teach-current','primary'));
+  }
+  async function teach(item){
+    if(!item?._publication)return;
+    if(cloud?.dirty && !await cloud.flush()){toast('授课版尚未同步，请重试保存后再开课。');return;}
+    startSession(item._publication.draft,'classroom');
   }
   function leaveEditor() {
     if(!save()){if(storageError)toast(storageError);return;}
@@ -375,7 +401,8 @@
   }
   window.WBPrepareModuleSwitch = async () => {
     if(loadError)return true;
-    if(!save()){toast('请先保存当前修改，再切换模块。');return false;}
+    if(savingRelease)return false;
+    if(!save())return false;
     return !cloud || await cloud.flush();
   };
   window.WBPauseForModuleSwitch = () => {stopWordSpeech();session?.handle?.setVisible(false);};
@@ -405,14 +432,16 @@
     const button=event.target.closest('button[data-action]');if(!button||button.disabled)return;
     const action=button.dataset.action,id=button.dataset.id;
     if(button.closest('.unified-navigation')&&button.dataset.module){navigate(button.dataset.module);return;}
+    if(savingRelease)return;
     if(action==='word-add')addWord();
+    else if(action==='image-cancel'){cancelImage(button.dataset.word);refreshWords();}
     else if(action==='image-generate')generateImage(button.dataset.word);
     else if(action==='images-generate')generateMissingImages();
     else if(action==='image-upload')uploadImage(button.dataset.word);
     else if(action==='word-remove'){const index=Number(button.dataset.index),before=draft.words.slice(),word=before[index],result=W.update(before,{type:'remove',index});if(result.ok){const images=M.clone(draft.wordImages);cancelImage(word);imageErrors.delete(word);setWords(result.words,'已删除 '+word+'。',{before,images,after:JSON.stringify(result.words)});document.querySelector('[data-action="word-undo"]')?.focus();}}
     else if(action==='word-undo'){const undo=ui.wordUndo;if(undo&&undo.after===JSON.stringify(draft.words)){draft.wordImages={...undo.images,...draft.wordImages};setWords(undo.before,'已恢复删除的单词。');document.getElementById('word-add-input')?.focus();}}
     else if(action==='word-say')sayWord(draft.words[Number(button.dataset.index)]);
-    else if(action==='new'){if(save())edit(M.blank(),true);}
+    else if(action==='new'){if(save())edit(M.blank());}
     else if(action==='copy-case')edit(M.fromCase(id,casesList()),true);
     else if(action==='publish-case')void caseLibrary?.publish(id).then(published=>{
       if(published){ui.tab='cases';ui.query='';ui.filter='all';render();toast('已发布到平台案例库。');}
@@ -423,14 +452,15 @@
     else if(action==='clear-filter'){ui.filter='all';ui.query='';render();document.getElementById('search')?.focus({preventScroll:true});}
     else if(action==='home')leaveEditor();
     else if(action==='close')closeDialog();
-    else if(action==='save'||action==='retry-save'){if(save()){if(cloud)void cloud.flush().then(ok=>{if(ok)toast('草稿已同步后台');});else toast('草稿已保存');}}
+    else if(action==='save'||action==='retry-save'){if(draft&&!draft.title.trim()&&!draft.words.length&&!ui.wordAdd.trim()){toast('请先填写活动名称或添加目标词。');return;}
+      if(save(true,false)){if(cloud)void cloud.flush().then(ok=>{if(ok)toast('草稿已同步后台');});else toast('草稿已保存');}}
     else if(action==='preview')startSession(draft,'preview');
     else if(action==='case-preview'){const item=casesList().find(item=>item.id===id);if(item)startSession(item,'case');}
     else if(action==='review')review();
     else if(action==='review-saved'){const item=items.find(item=>item.id===id);if(item){edit(item);review();}}
     else if(action==='publish')publish();
-    else if(action==='teach-current'&&draft?._publication)startSession(draft._publication.draft,'classroom');
-    else if(action==='teach'){const item=items.find(item=>item.id===id);if(item?._publication)startSession(item._publication.draft,'classroom');}
+    else if(action==='teach-current'&&draft?._publication)void teach(draft);
+    else if(action==='teach'){const item=items.find(item=>item.id===id);void teach(item);}
     else if(action==='session-exit')exitSession();
     else if(action==='session-retry')mountSession();
     else if(action==='session-copy'){exitSession();edit(M.fromCase(id,casesList()),true);}
@@ -449,7 +479,7 @@
       else navigate('music');
     }
     else if(action==='retry-load')location.reload();
-    else if(action==='help')showDialog('涂鸦游戏 · 使用说明',`<p>从案例库预览玩法，点击“制作同款”修改目标词；也可以新增空白活动。手填课堂单词，生成图片示意；图片可重新生成或上传替换。${live?'配图使用平台图片服务。':'当前配图为离线交互演示。'}课堂词库支持添加和删除。Solo/PK 在课堂切换。</p><p>草稿自动保存。核对并确认授课版后，可从“我制作的”开始课堂。后续修改草稿不会改变已确认内容。</p><p>案例和备课预览中的画作、词库及设置不会回写备课内容。猜画反馈沿用原游戏的本地模拟。</p>`);
+    else if(action==='help')showDialog('涂鸦游戏 · 使用说明',`<p>从案例库预览玩法，点击“制作同款”修改目标词；也可以新增空白活动。手填课堂单词，生成图片示意；图片可重新生成或上传替换。${live?'配图使用平台图片服务。':'当前配图为离线交互演示。'}课堂词库支持添加和删除。Solo/PK 在课堂切换。</p><p>草稿自动保存。核对并确认授课版后，可从“我制作的”开始课堂。后续修改草稿不会改变已确认内容。</p><p>案例和备课预览中的画作、词库及设置不会回写备课内容。请老师根据学生的现场回答确认是否猜中。</p>`);
   });
   window.addEventListener('message',event=>{
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='wellbeing:visibility')return;
@@ -470,7 +500,16 @@
     const initial=M.read(storage);
     items=initial.items;baseline=initial.baseline;storageError=initial.error;
     if(!storageError)cloud?.importLocal();
-    render();
+    const params=new URLSearchParams(location.search), workId=params.get('work');
+    if(!workId||storageError){render();return;}
+    ui.tab='mine';
+    const item=items.find(item=>item.id===workId);
+    if(!item){render();toast('未找到该活动，请从「我制作的」重新选择。');return;}
+    if(params.get('action')==='teach'){
+      render();
+      if(item._publication)void teach(item);
+      else toast('这份活动还没有已确认的授课版。');
+    }else edit(item);
   }
   function backendLoadError(error){
     loadError=error.message||'暂时无法读取涂鸦活动，请重试。';

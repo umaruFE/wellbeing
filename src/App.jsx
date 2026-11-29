@@ -27,6 +27,7 @@ import { KnowledgeUploadPage } from './modules/picture-book/KnowledgeUploadPage'
 import { YogaMotionLibrary } from './modules/integrated-workbench/YogaMotionLibrary';
 import { IntegratedModuleRoute } from './modules/integrated-workbench/ModuleHost';
 import { SongLibraryPage } from './modules/song-library/SongLibraryPage';
+import { TeachingImageGenerator } from './modules/creative-workshop/TeachingImageGenerator';
 import { CreativeWorkshopPage } from './modules/creative-workshop/CreativeWorkshopPage';
 import { MyWorksPage } from './modules/creative-workshop/MyWorksPage';
 
@@ -150,6 +151,12 @@ const router = createBrowserRouter(
             </RequireAuth>
           }
         />
+
+        <Route path="/workshop/teaching-materials/:assetType" element={
+          <RequireAuth requiredRoles={['super_admin', 'org_admin', 'research_leader', 'creator']}>
+            <TeachingImageGenerator />
+          </RequireAuth>
+        } />
 
         <Route
           path="/workshop/:moduleId"

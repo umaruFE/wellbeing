@@ -9,6 +9,6 @@ export function teachingButtonProps({ pages, title, music }, onPresent, emptyLab
 
   if (!slides.length) return { disabled: true, title: emptyLabel };
   return {
-    onClick: event => onPresent({ pages: slides, title, music, trigger: event.currentTarget }),
+    onClick: event => onPresent({ pages: slides, title, music, trigger: event?.currentTarget }),
   };
 }

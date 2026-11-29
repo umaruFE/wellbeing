@@ -1,3 +1,6 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
+import { planningModules } from '@/lib/workshop-lessons';
+import { previewAuthorWrites, withAuthorWorkWrite } from '@/lib/author-work-write';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
@@ -22,6 +25,14 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const moduleId = searchParams.get('moduleId');
 
+    if (moduleId && planningModules.has(moduleId) && searchParams.get('scope') === 'cases') {
+      const { rows } = await db.query(
+        `SELECT w.id, w.module_id, w.module_name, w.result #>> '{workshopCase,title}' AS title,
+          w.result #> '{workshopCase,parameters}' AS parameters, w.updated_at
+         FROM creative_works w JOIN users u ON u.id=w.user_id
+         WHERE w.module_id=$1 AND u.role='super_admin' AND w.result ? 'workshopCase' ORDER BY w.updated_at DESC`, [moduleId]);
+      return NextResponse.json({ data: rows }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const result = await db.query(
       `SELECT id, module_id, module_name, title, parameters, status,
               (html IS NOT NULL) AS has_html,
@@ -37,7 +48,8 @@ export async function GET(request: NextRequest) {
     );
     return NextResponse.json({
       data: result.rows,
-      ...(moduleId === yogaModuleId && previewYogaWrites() ? { canWrite: true } : {}),
+      canDelete: !previewAuthorWrites() && !previewYogaWrites(),
+      ...((moduleId === yogaModuleId && previewYogaWrites()) || previewAuthorWrites() ? { canWrite: true } : {}),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[creative-works] GET failed:', error);
@@ -63,8 +75,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'moduleId、moduleName、title 不能为空' }, { status: 400 });
     }
 
-    if (previewYogaWrites() && moduleId !== yogaModuleId) {
+    if (previewYogaWrites() && moduleId !== yogaModuleId && !previewAuthorWrites()) {
       return NextResponse.json({ error: '当前模块未开放作品写入。' }, { status: 403 });
+    }
+    if (previewAuthorWrites() && !planningModules.has(moduleId) && !['interactive-yoga', 'music-star-quest'].includes(moduleId)) {
+      return NextResponse.json({ error: '作品类型无效。' }, { status: 400 });
+    }
+    if (planningModules.has(moduleId) && (!String(title).trim() || !String(parameters?.goals || '').trim())) {
+      return NextResponse.json({ error: '请填写作品名称和教学目标。' }, { status: 400 });
     }
     const yoga = moduleId === yogaModuleId;
     const record = yoga ? parameters?.workbenchYoga : undefined;
@@ -81,7 +99,7 @@ export async function POST(request: NextRequest) {
                  VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7) RETURNING ${columns}`;
     const values = [userId, moduleId, moduleName, title, JSON.stringify(parameters || {}), content && JSON.stringify(content), html];
     if (yoga) {
-      return await withYogaWorkWrite(async client => {
+      const response = await withYogaWorkWrite(async client => {
         if (record) {
           // Retrying a creation after a lost response must return the same personal copy.
           await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [JSON.stringify([userId, moduleId, record.id])]);
@@ -94,14 +112,18 @@ export async function POST(request: NextRequest) {
             if (saved.parameters.workbenchYoga.saveToken !== record.saveToken) {
               return NextResponse.json({ error: '后台课程已更新，当前修改已保留。' }, { status: 409 });
             }
-            return NextResponse.json({ data: saved });
+            return { row: saved, status: 200 };
           }
         }
         const { rows } = await client.query(sql, values);
-        return NextResponse.json({ data: rows[0] }, { status: 201 });
+        return { row: rows[0], status: 201 };
       });
+      if (response instanceof NextResponse) return response;
+      scheduleActivityCover(moduleId, response.row.id, 'work', userId);
+      return NextResponse.json({ data: response.row }, { status: response.status });
     }
-    const result = await db.query(sql, values);
+    const result = await withAuthorWorkWrite(client => client.query(sql, values));
+    if (!parameters?.workbenchMusicCandidate) scheduleActivityCover(moduleId, result.rows[0].id, 'work', userId);
     return NextResponse.json({ data: result.rows[0] }, { status: 201 });
   } catch (error) {
     console.error('[creative-works] POST failed:', error);

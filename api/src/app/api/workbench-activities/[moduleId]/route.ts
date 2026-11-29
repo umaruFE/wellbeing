@@ -1,5 +1,7 @@
+import { scheduleChangedGameCovers } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
+import { gameWorkSummaries } from '@/lib/game-work-summaries';
 import { authenticate } from '@/lib/auth';
 import { createServerClient, db } from '@/lib/db';
 
@@ -62,6 +64,9 @@ export async function GET(request: NextRequest, { params }: Context) {
       `SELECT version, snapshot FROM workbench_activities
        WHERE user_id = $1 AND organization_key = $2 AND module_id = $3`, key,
     );
+    if (new URL(request.url).searchParams.get('view') === 'works') {
+      return json({ data: gameWorkSummaries(params.moduleId, rows[0]?.snapshot) });
+    }
     return json({ data: rows[0] || { version: 0, snapshot: null } });
   } catch (error) {
     console.error('[workbench-activities] read failed:', error);
@@ -103,6 +108,10 @@ export async function PUT(request: NextRequest, { params }: Context) {
         return missingAccount();
       }
 
+      const previous = version > 0 ? (await connection.query(
+        'SELECT snapshot FROM workbench_activities WHERE user_id=$1 AND organization_key=$2 AND module_id=$3 AND version=$4',
+        [...key, version],
+      )).rows[0]?.snapshot : null;
       const values = [...key, writeId, JSON.stringify(snapshot)];
       const { rows } = version === 0
         ? await connection.query(
@@ -123,7 +132,10 @@ export async function PUT(request: NextRequest, { params }: Context) {
            AND write_id = $4 AND snapshot = $5::jsonb AND version = $6`, [...values, version + 1],
       )).rows[0];
       await connection.query('COMMIT');
-      if (saved) return json({ data: saved });
+      if (saved) {
+        if (rows.length) scheduleChangedGameCovers(params.moduleId, previous, snapshot, userId);
+        return json({ data: saved });
+      }
       return json({ error: '后台已有更新。当前修改已保留，请导出备份后载入最新版本。' }, 409);
     } catch (error) {
       discardConnection = true;

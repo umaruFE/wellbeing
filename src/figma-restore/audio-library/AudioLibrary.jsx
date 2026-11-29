@@ -1,13 +1,13 @@
+import { getTeachingMaterials, useMaterialDeepLink } from '../../modules/material-management/teachingAssets';
 import { LibraryFilterSelect, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageLoading } from '../../components/PageLoading';
 import { MaterialLibraryFeedback } from '../../modules/material-management/MaterialLibraryControls';
-import { Eye, MoreVertical, Music, Pause, Play, Trash2, Upload as UploadIcon } from 'lucide-react';
+import { Eye, MoreVertical, Music, Trash2, Upload as UploadIcon } from 'lucide-react';
 import { Button, Dropdown, Modal, Upload, message } from 'antd';
-import apiService from '../../services/api';
 import './AudioLibrary.css';
-import { AudioPreviewModal } from './AudioPreviewModal';
+import { AudioPreviewModal, WaveArt } from './AudioPreviewModal';
 import { TaskDetailModal } from '../TaskDetailModal';
 
 export const AUDIO_ASSETS = [];
@@ -45,8 +45,8 @@ function normalizeSource(value, t) {
 }
 
 function normalizeAudioType(item = {}, t) {
-  const raw = String(item.type || item.audio_type || item.voice_type || '').toLowerCase();
-  if (raw.includes('bgm') || raw.includes('music')) return t('audioLib.typeBgm');
+  const raw = [item.type, item.audio_type, item.voice_type, ...(item.tags || [])].join(' ').toLowerCase();
+  if (raw.includes('bgm') || raw.includes('music') || raw.includes('背景音乐')) return t('audioLib.typeBgm');
   if (raw.includes('song')) return t('audioLib.typeSong');
   if (raw.includes('effect')) return t('audioLib.typeEffect');
   return item.type || item.audio_type || t('audioLib.typeNarration');
@@ -54,12 +54,12 @@ function normalizeAudioType(item = {}, t) {
 
 export function normalizeAudioAsset(item = {}, index = 0, t) {
   const url = item.audio_url || item.audioUrl || item.url || item.file_url || item.object_url;
-  const format = (item.format || item.file_format || item.name?.split('.').pop() || item.voice_type || 'AUDIO').toString().toUpperCase();
+  const format = (item.format || item.file_format || url?.split('?')[0].match(/\.(mp3|wav|ogg|m4a|aac|flac)$/i)?.[1] || item.voice_type || 'AUDIO').toString().toUpperCase();
   const type = normalizeAudioType(item, t);
   return {
     id: item.id || url || `audio-${Math.random().toString(36).slice(2, 10)}`,
     name: item.name || item.title || item.voice_name || t('audioLib.unnamed'),
-    source: normalizeSource(item.source || item.source_type || item.origin, t),
+    source: normalizeSource(item.source || item.source_type || item.origin || item.tags?.find((tag) => /ai/i.test(tag)), t),
     type,
     format,
     fileSize: formatFileSize(item.file_size || item.size),
@@ -67,6 +67,7 @@ export function normalizeAudioAsset(item = {}, index = 0, t) {
     created: formatDateTime(item.created_at || item.createdAt || item.created),
     tone: item.tone || tonePalette[index % tonePalette.length],
     objectUrl: url,
+    thumbnailUrl: item.thumbnail_url || item.thumbnailUrl || item.cover_url,
     info: {
       audioType: item.audio_type || item.voice_type || type,
       theme: item.theme || item.description || item.prompt || t('audioLib.classroomAsset'),
@@ -115,23 +116,6 @@ export const createAudioTaskDetail = (asset, t) => ({
   ],
 });
 
-function WaveArt({ asset, playing, onToggle, t }) {
-  return (
-    <div className={`fr-aud-wave tone-${asset.tone}`}>
-      <MetadataTag className="fr-aud-source-tag">{asset.source}</MetadataTag>
-      <div className="fr-aud-bars" aria-hidden="true">
-        {Array.from({ length: 18 }).map((_, index) => (
-          <span key={index} style={{ height: `${30 + ((index * 17) % 54)}px` }} />
-        ))}
-      </div>
-      <button className="fr-aud-play" type="button" onClick={onToggle} aria-label={playing ? t('audioLib.pause') : t('audioLib.play')}>
-        {playing ? <Pause size={30} fill="currentColor" /> : <Play size={34} fill="currentColor" />}
-      </button>
-      <span className="fr-aud-duration">{asset.duration}</span>
-    </div>
-  );
-}
-
 export function AudioLibrary({ variant, onInsertTaskAsset } = {}) {
   const { t } = useTranslation();
   const [assets, setAssets] = React.useState(AUDIO_ASSETS);
@@ -142,6 +126,7 @@ export function AudioLibrary({ variant, onInsertTaskAsset } = {}) {
   const [source, setSource] = React.useState('');
   const [type, setType] = React.useState('');
   const [previewAsset, setPreviewAsset] = React.useState(null);
+  const deepLink = useMaterialDeepLink(assets, setPreviewAsset, loading || loadError);
   const [deleteAsset, setDeleteAsset] = React.useState(null);
   const [taskDetail, setTaskDetail] = React.useState(null);
   const [playingId, setPlayingId] = React.useState(null);
@@ -166,7 +151,7 @@ export function AudioLibrary({ variant, onInsertTaskAsset } = {}) {
     let alive = true;
     setLoading(true);
     setLoadError(false);
-    apiService.getVoiceConfigs()
+    getTeachingMaterials('audio', 100)
       .then((result) => {
         if (!alive) return;
         setAssets((result.data || []).map((item, idx) => normalizeAudioAsset(item, idx, t)));
@@ -382,10 +367,11 @@ export function AudioLibrary({ variant, onInsertTaskAsset } = {}) {
         </section>
       </div>
 
+      {deepLink.missing && <p role="alert">{t('teachingAsset.unavailable')}</p>}
       <AudioPreviewModal
         asset={previewAsset}
         open={Boolean(previewAsset)}
-        onClose={() => setPreviewAsset(null)}
+        onClose={deepLink.close}
         playing={previewAsset?.id === playingId}
         onTogglePlay={() => previewAsset && handlePlayAudio(previewAsset)}
         progress={playProgress}

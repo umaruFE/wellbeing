@@ -3954,3 +3954,7 @@ body.fr-workflow-route-active .header{display:none}
 .fr-workflow-stage > :is(.fr-workflow-map-step, #ed-tbl, #ed-ppt, #ed-read) { height: 100%; }
 .fr-read .fr-read-mat { grid-template-columns: 42px minmax(0, 1fr); grid-template-rows: auto; }
 .fr-read .fr-read-mat > span { grid-row: auto; }
+
+.course-map-empty-cover { display: grid; min-height: 9rem; height: 100%; place-items: center; color: var(--wb-muted); background: var(--wb-surface); }
+
+.course-map-cover-error { margin: 6px 0 0; color: var(--wb-danger, #993c31); font-size: .875rem; }

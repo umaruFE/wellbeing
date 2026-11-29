@@ -1,6 +1,8 @@
 import { ArrowLeft, Download, Loader2, Pause, Play, Wand2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { saveTeachingMaterial } from '../material-management/teachingAssets';
 
 export function GeneratorPageLayout({ title, children }) {
   const navigate = useNavigate();
@@ -45,6 +47,39 @@ export function GeneratedAudioActions({ playing, onPlay, onDownload }) {
       <button type="button" data-wb-button="secondary" data-wb-icon aria-label={t('common.download')} title={t('common.download')} onClick={onDownload}>
         <Download size={16} aria-hidden="true" />
       </button>
+    </div>
+  );
+}
+
+export function SaveGeneratedAsset({ kind, url, name, duration, tags }) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const [error, setError] = useState('');
+  const isVideo = kind === 'video';
+
+  async function save() {
+    if (saving || saved) return;
+    setSaving(true);
+    setError('');
+    try {
+      const asset = { name: name.trim().slice(0, 100), description: name.trim(), duration, tags };
+      const result = await saveTeachingMaterial(kind, { ...asset, url });
+      if (!result.data?.id) throw new Error(t('common.operationFailed'));
+      setSaved(result.data.id);
+    } catch (err) {
+      setError(err.message || t('common.operationFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      {saved
+        ? <Link to={(isVideo ? '/video-materials' : '/voices') + '?work=' + saved} data-wb-button="secondary">{t(isVideo ? 'sidebar.videoLibrary' : 'sidebar.audioLibrary')}</Link>
+        : <button type="button" data-wb-button="secondary" disabled={saving} onClick={save}>{t(saving ? 'common.saving' : 'teachingAsset.save')}</button>}
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

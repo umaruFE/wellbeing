@@ -379,3 +379,31 @@ test('packaged: nested opaque classrooms inherit the launching account scope and
   assert.ok(instances[1].context.localStorage.length > 0);
   assert.equal(instances[1].context.sessionStorage.getItem('temporary'), 'classroom-only');
 });
+
+test('classroom: only the teacher may award a point after a drawing, while a timeout can close an unanswered round', () => {
+  const source = readFileSync(new URL('classroom-v1.7.2.html', publicRoot), 'utf8');
+  const calls = [];
+  let ink = 0, elapsed = 6000;
+  const side = {done:false, success:false, input:{ isDrawing:()=>false, getStrokeCount:()=>ink }};
+  const context = vm.createContext({
+    duel:{ phase:'playing', sides:[side, side] }, DUEL_ROUND_MS:60000,
+    paintDuel() {}, duelElapsed:()=>elapsed, completeDuelSide:(...args)=>calls.push(args),
+    practiceCanGuess:()=>ink>0, activeBuddy:()=>'buddy', friendSeesIt:buddy=>calls.push([buddy]),
+  });
+  for (const name of ['confirmPracticeAnswer', 'confirmTeamAnswer', 'tickDuel']) {
+    const fn = source.match(new RegExp('^function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?^\\}', 'm'));
+    assert.ok(fn, name);
+    vm.runInContext(fn[0], context);
+  }
+  context.confirmPracticeAnswer();
+  context.confirmTeamAnswer(0);
+  ink = 1;
+  context.tickDuel();
+  assert.deepEqual(calls, []);
+  context.confirmPracticeAnswer();
+  context.confirmTeamAnswer(0);
+  assert.deepEqual(calls, [['buddy'],[0,true]]);
+  elapsed=60000;
+  context.tickDuel();
+  assert.deepEqual(calls.slice(2), [[0,false,60000],[1,false,60000]]);
+});

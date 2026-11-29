@@ -1,9 +1,33 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { workbenchCdnAssets } from './dev/workbench-cdn-assets.mjs'
+// In development, /api is proxied to Next. Serve only the shared classroom models as Vite modules.
+const courseModels = new Map(['course-teaching.mjs', 'course-lesson.mjs'].map(name => [
+  name, fileURLToPath(new URL('./api/src/lib/course/' + name, import.meta.url)),
+]))
+const courseModelId = '\0wellbeing-course/'
+const classroomModels = {
+  name: 'wellbeing-classroom-models',
+  apply: 'serve',
+  enforce: 'pre',
+  resolveId(source) {
+    const name = source.split('/').pop()
+    if (source.startsWith('.') && courseModels.has(name)) return courseModelId + name
+  },
+  load(id) {
+    if (!id.startsWith(courseModelId)) return
+    const file = courseModels.get(id.slice(courseModelId.length))
+    this.addWatchFile(file)
+    return readFileSync(file, 'utf8')
+  },
+}
+
 export default defineConfig({
   plugins: [
+    classroomModels,
     react(),
     workbenchCdnAssets(),
     VitePWA({

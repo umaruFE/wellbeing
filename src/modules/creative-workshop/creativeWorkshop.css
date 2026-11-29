@@ -95,6 +95,15 @@
 }
 
 .cw-path-card { min-height: 215px; }
+.cw-path-card > .cw-work-cover,
+.work-card > .cw-work-cover {
+  width: calc(100% + 2 * var(--wb-space-5));
+  aspect-ratio: 16 / 9;
+  margin: calc(-1 * var(--wb-space-5)) calc(-1 * var(--wb-space-5)) var(--wb-space-4);
+  border-radius: var(--wb-card-radius) var(--wb-card-radius) 0 0;
+  overflow: hidden;
+}
+.cw-material-image { object-fit: cover; }
 .cw-path-card:hover,
 .cw-path-card:focus-within { box-shadow: var(--wb-shadow-hover); }
 
@@ -125,7 +134,7 @@
   line-height: 1.6;
 }
 
-.cw-path-action { margin-block-start: auto; }
+.cw-path-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wb-space-2, 8px); margin-block-start: auto; }
 
 .cw-draft-form { display: grid; gap: var(--wb-space-4); }
 .cw-draft-form label {

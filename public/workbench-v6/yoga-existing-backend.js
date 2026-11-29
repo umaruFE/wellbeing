@@ -216,7 +216,11 @@
     }
     const storage={getItem:key=>key===L.KEY?value:null,setItem:(key,raw)=>{if(key!==L.KEY)throw Error('后台课程存储键无效。');set(raw);}};
     window.addEventListener('online',flush);
-    return {storage,load,flush,generate,background,voice,reloadLatest,get readOnly(){return readOnly;},
+    function recordIdForWork(work) {
+      for(const [id,row] of known) if(String(row.id)===work)return id;
+      return null;
+    }
+    return {storage,load,flush,generate,background,voice,reloadLatest,recordIdForWork,get readOnly(){return readOnly;},
       get dirty(){return pending.size>0;},get status(){return status;},get error(){return lastError;},get unavailable(){return unavailable;}};
   }
 

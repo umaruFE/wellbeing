@@ -62,7 +62,7 @@ function applySlideBackground(slide, imageUrl, sourceLayerId = null) {
 }
 
 export function PptCoursewareView({
-  onNext,
+  onOpenLesson,
   courseMeta,
   initialCourseData,
   pendingTaskAsset,
@@ -71,7 +71,7 @@ export function PptCoursewareView({
   saveStatus = 'saved',
   saveText = '',
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const hasInitialPptContent = React.useMemo(() => hasGeneratedPptContent(initialCourseData), [initialCourseData]);
   const [mode, setMode] = React.useState(() => (hasInitialPptContent ? 'editor' : 'template'));
   const [canCancelTemplatePicker, setCanCancelTemplatePicker] = React.useState(false);
@@ -104,7 +104,7 @@ export function PptCoursewareView({
       .filter((phase) => phase.key !== 'cover')
       .flatMap((phase) => phase.steps || [])
       .reduce((sum, step) => sum + (Number(step.slideCount) || 0), 0);
-    return summed > 0 ? summed : contentStepCount * 2;
+    return Math.min(40, Math.max(contentStepCount + 1, summed || contentStepCount * 2));
   }, [course, contentStepCount]);
   const [slideTotal, setSlideTotal] = React.useState(recommendedSlideTotal);
 
@@ -672,6 +672,13 @@ export function PptCoursewareView({
     updateLayerById,
   ]);
 
+  if (mode === 'template' && !contentStepCount) return (
+    <div className="wb-library-empty">
+      <p>{t('ppt.lessonNeeded')}</p>
+      <button type="button" data-wb-button="primary" onClick={onOpenLesson}>{t('workflow.steps.lesson')}</button>
+    </div>
+  );
+
   if (mode === 'template') {
     const stepCount = contentStepCount;
 
@@ -695,8 +702,8 @@ export function PptCoursewareView({
                   <button
                     type="button"
                     className="ppt-slide-stepper-btn"
-                    onClick={() => setSlideTotal((value) => Math.max(stepCount, value - 1))}
-                    disabled={slideTotal <= stepCount}
+                    onClick={() => setSlideTotal((value) => Math.max(stepCount + 1, value - 1))}
+                    disabled={slideTotal <= stepCount + 1 || isGeneratingCourseware}
                     aria-label={t('ppt.decreaseSlideCount')}
                   >
                     <Minus size={16} />
@@ -705,7 +712,8 @@ export function PptCoursewareView({
                   <button
                     type="button"
                     className="ppt-slide-stepper-btn"
-                    onClick={() => setSlideTotal((value) => value + 1)}
+                    onClick={() => setSlideTotal((value) => Math.min(40, value + 1))}
+                    disabled={slideTotal >= 40 || isGeneratingCourseware}
                     aria-label={t('ppt.increaseSlideCount')}
                   >
                     <Plus size={16} />
@@ -723,6 +731,9 @@ export function PptCoursewareView({
                 <button
                   type="button"
                   key={template.id}
+                  aria-label={i18n.language?.startsWith('en') ? template.nameEn : template.name}
+                  aria-pressed={active}
+                  disabled={isGeneratingCourseware}
                   className={`ppt-template-card ${active ? 'active' : ''}`}
                   onClick={() => setSelectedTemplateId(template.id)}
                   style={{
@@ -823,7 +834,6 @@ export function PptCoursewareView({
         onToggleLayerHidden={toggleLayerHidden}
         onDuplicateLayer={duplicateLayer}
         onDeleteLayer={deleteLayer}
-        onNext={onNext}
         assetPanelType={assetPanelType}
         onCloseAssetPanel={() => setAssetPanelType(null)}
         onInsertGeneratedAsset={insertGeneratedAsset}

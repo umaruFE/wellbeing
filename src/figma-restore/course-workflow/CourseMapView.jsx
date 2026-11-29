@@ -16,8 +16,8 @@ import {
   Target,
   Users,
 } from 'lucide-react';
+import { lessonText } from './lesson-design/lessonDesignUtils';
 import { buildCourseMap } from './workflowData';
-import apiService from '../../services/api';
 
 const { TextArea } = Input;
 
@@ -28,13 +28,6 @@ const languageSkillOptionValues = ['听力理解', '口语表达', '阅读理解
 const pathOptionValues = ['艺术表达', '体感探索', '音乐律动', 'AI 自动匹配'];
 const atmosphereOptionValues = ['神秘探险感', '戏剧表演感', '温馨治愈感', '团队协作感', 'AI 自动匹配'];
 const AUTO_MATCH_VALUES = new Set(['AI 自动匹配', 'AI Auto Match']);
-const fallbackRegenTipKeys = [
-  'workflow.map.regenTip1',
-  'workflow.map.regenTip2',
-  'workflow.map.regenTip3',
-  'workflow.map.regenTip4',
-];
-
 const journeyItems = [
   { title: 'Engage', titleKey: 'lesson.phaseEngage', color: '#ff705f', key: 'engage' },
   { title: 'Empower', titleKey: 'lesson.phaseEmpower', color: '#3b82f6', key: 'empower' },
@@ -152,11 +145,6 @@ function primaryExperiencePath(paths) {
   return toArray(paths).find(Boolean) || '';
 }
 
-function formatExperiencePaths(paths, fallback = '') {
-  const list = normalizeExperiencePaths({ experiencePaths: paths }, fallback);
-  return list.join('、');
-}
-
 function formatExperiencePathLabels(paths, isEn, fallback = '') {
   const labels = {
     art: isEn ? 'Artistic Expression' : '艺术表达',
@@ -262,47 +250,6 @@ function normalizeTagField(value, form, field) {
   form.setFieldsValue({ [field]: next });
 }
 
-function compactText(value, max = 34) {
-  const text = String(value || '').replace(/\s+/g, '').replace(/[。；;]+$/g, '');
-  if (!text) return '';
-  return text.length > max ? `${text.slice(0, max)}...` : text;
-}
-
-function pickListText(value, fallback = '核心表达', separator = ', ') {
-  const list = toArray(value).map((item) => String(item || '').trim()).filter(Boolean);
-  if (!list.length) return fallback;
-  return list.slice(0, 3).join(separator);
-}
-
-function buildFallbackJourney(course, map, taskName, isEn) {
-  const story = compactText(course.storyContext || map.storyline || taskName, 32);
-  const outcome = compactText(course.keyOutcome || map.keyOutcome || (isEn ? `Complete a creative piece around "${taskName}"` : `围绕"${taskName}"完成创意作品`), 32);
-  const growth = compactText(map.growth || course.specialRequirements || (isEn ? 'Expression, collaboration and creative problem-solving' : '表达、协作与创造性解决问题'), 30);
-  const toolkit = compactText(map.toolkit, 36);
-  const vocab = pickListText(course.vocabularies, toolkit || 'Key vocabulary and sentence patterns', ', ');
-  const grammar = pickListText(course.grammars, 'Core sentences', '\n');
-  const skills = pickListText(course.languageSkills, isEn ? 'Listening and speaking' : '听说表达', isEn ? ', ' : '、');
-  const path = formatExperiencePaths(normalizeExperiencePaths(course, map.path), isEn ? 'Artistic Expression' : '艺术表达');
-  const normalizedAtmosphere = normalizeAtmosphere(course.atmosphere);
-  const atmosphere = normalizedAtmosphere && !AUTO_MATCH_VALUES.has(normalizedAtmosphere) ? normalizedAtmosphere : '';
-
-  if (isEn) {
-    return {
-      engage: `${atmosphere ? `Start with ${atmosphere}, ` : ''}students enter the "${taskName}" scenario, observe ${story || 'task clues'}, and raise the real question to solve.`,
-      empower: `Build a language toolkit around "${vocab}" and "${grammar}", through ${skills} demonstration and quick practice so students can speak for the task right away.`,
-      execute: `Teams follow the "${path}" path to ${outcome}, using target language repeatedly during creation, rehearsal, and peer feedback.`,
-      elevate: `Present ${outcome}, reflect on ${growth} through peer feedback, and transfer today's expressions to new life or learning contexts.`,
-    };
-  }
-
-  return {
-    engage: `${atmosphere ? `以${atmosphere}开启，` : ''}学生进入"${taskName}"情境，观察${story || '任务线索'}，提出本节课要破解的真实问题。`,
-    empower: `围绕“${vocab}”和“${grammar}”搭建语言工具箱，通过${skills}示范与短练，让学生马上能为任务开口表达。`,
-    execute: `小组沿着“${path}”路径完成${outcome}，在创作、排练或展示准备中反复使用目标语言并互相调整。`,
-    elevate: `展示${outcome}，用同伴反馈回看${growth}，把本节课的表达方法迁移到新的生活或学习场景。`,
-  };
-}
-
 function hasCompleteJourney(journey) {
   return Boolean(journey?.engage && journey?.empower && journey?.execute && journey?.elevate);
 }
@@ -314,14 +261,12 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
   const outputLanguage = isChinese ? 'Chinese' : 'English';
   const [editForm] = Form.useForm();
   const [mapEditForm] = Form.useForm();
-  const [regenForm] = Form.useForm();
   const [editOpen, setEditOpen] = React.useState(false);
   const [mapEditOpen, setMapEditOpen] = React.useState(false);
-  const [regenOpen, setRegenOpen] = React.useState(false);
-  const [regenerating, setRegenerating] = React.useState(false);
   const [regenImage, setRegenImage] = React.useState(false);
+  const [coverError, setCoverError] = React.useState('');
   const [regenTips, setRegenTips] = React.useState([]);
-  const fallbackRegenTips = React.useMemo(() => fallbackRegenTipKeys.map((key) => t(key)), [t]);
+  const [tipsError, setTipsError] = React.useState('');
   const [loadingRegenTips, setLoadingRegenTips] = React.useState(false);
   const [storylineOpen, setStorylineOpen] = React.useState(false);
   const [mapContentModal, setMapContentModal] = React.useState(null);
@@ -380,14 +325,8 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
     isEn,
     map.path
   );
-  const fallbackJourney = buildFallbackJourney(course, map, taskName, isEn);
   const savedJourney = course.journey || course.courseData?.journey || course.courseOverview?.journey || {};
-  const journey = {
-    engage: savedJourney.engage || fallbackJourney.engage,
-    empower: savedJourney.empower || fallbackJourney.empower,
-    execute: savedJourney.execute || fallbackJourney.execute,
-    elevate: savedJourney.elevate || fallbackJourney.elevate,
-  };
+  const journey = Object.fromEntries(journeyItems.map(({ key }) => [key, lessonText(savedJourney[key]).trim()]));
 
   const openMapContent = React.useCallback((title, content) => {
     setMapContentModal({ title, content: String(content || '') });
@@ -434,12 +373,15 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
   };
 
   const openMapEdit = () => {
+    const overview = normalizeOverview(course.courseOverview);
     mapEditForm.setFieldsValue({
       courseTitle: map.title,
       storyline: map.storyline,
-      toolkit: map.toolkit,
+      vocabulary: overview.languageGoals?.vocabulary ?? toArray(course.vocabularies).join(', '),
+      grammar: overview.languageGoals?.grammar ?? toArray(course.grammars).join('\n'),
       keyOutcome: map.keyOutcome,
-      growth: map.growth,
+      selGoals: overview.selGoals || '',
+      permaGoals: overview.permaGoals || '',
       experience: map.experience,
     });
     setMapEditOpen(true);
@@ -454,12 +396,12 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
       overallContext: values.storyline || '',
       languageGoals: {
         ...(normalizeOverview(course.courseOverview || courseData.courseOverview).languageGoals || {}),
-        vocabulary: values.toolkit || '',
-        grammar: '',
+        vocabulary: values.vocabulary || '',
+        grammar: values.grammar || '',
       },
       finalTask: values.keyOutcome || '',
-      selGoals: values.growth || '',
-      permaGoals: '',
+      selGoals: values.selGoals || '',
+      permaGoals: values.permaGoals || '',
       experience: values.experience || '',
     };
 
@@ -476,9 +418,7 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
       },
     };
 
-    onCourseChange?.(nextCourse, { saveNow: true });
-    setMapEditOpen(false);
-    message.success(t('workflow.toolbar.saved'));
+    if (await onCourseChange?.(nextCourse, { saveNow: true })) setMapEditOpen(false);
   };
 
   React.useEffect(() => {
@@ -559,12 +499,14 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
       });
       const result = await response.json();
 
-      if (result.success && result.data) {
-        overview = result.data.courseOverview || result.data;
-        themeImageUrl = result.data.themeImageUrl || null;
+      if (!response.ok || !result.success || !result.data?.courseOverview) {
+        throw new Error(result.error || t('uiMessages.courseOverviewFailed'));
       }
+      overview = result.data.courseOverview;
+      themeImageUrl = result.data.themeImageUrl || null;
     } catch (err) {
-      console.error('生成课程概览失败:', err);
+      message.error(err?.message || t('uiMessages.courseOverviewFailed'));
+      return;
     } finally {
       setRegenImage(false);
     }
@@ -577,14 +519,17 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
       title: courseTitle,
       courseTitle,
       theme,
-      courseOverview: overview ? { text: JSON.stringify(overview) } : course.courseOverview,
+      courseOverview: overview,
       themeImageUrl: themeImageUrl || course.themeImageUrl,
       age: values.age,
+      rawAge: values.age,
       duration: values.duration,
+      rawDuration: values.duration,
       classSize: values.classSize,
+      rawClassSize: values.classSize,
       vocabularies,
       grammars,
-      languageSkills: values.languageSkills || ['听力理解', '口语表达'],
+      languageSkills: values.languageSkills || [],
       taskName: values.taskName,
       storyContext: values.storyContext,
       keyOutcome: values.keyOutcome,
@@ -603,6 +548,10 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
         ...(course.courseData || {}),
         courseOverview: overview || course.courseData?.courseOverview,
         themeImageUrl: themeImageUrl || course.themeImageUrl,
+        age: values.age, duration: values.duration, classSize: values.classSize,
+        vocabularies, grammars, languageSkills: nextCourseBase.languageSkills,
+        taskName: values.taskName, storyContext: values.storyContext, keyOutcome: values.keyOutcome,
+        specialRequirements: values.specialRequirements, atmosphere: values.atmosphere,
         experiencePaths: nextCourseBase.experiencePaths,
         experiencePath: nextCourseBase.experiencePath,
         ...(nextJourney ? { journey: nextJourney } : {}),
@@ -613,6 +562,7 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
   };
 
   const handleRegenImage = async () => {
+    setCoverError('');
     setRegenImage(true);
     try {
       const token = localStorage.getItem('token');
@@ -623,7 +573,6 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          courseId: course.id,
           themeImagePrompt,
           language: aiLanguage,
           outputLanguage,
@@ -631,34 +580,35 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
       });
       const result = await response.json();
 
-      if (result.success && result.themeImageUrl) {
-        const nextCourse = {
-          ...course,
-          themeImageUrl: result.themeImageUrl,
-          courseData: {
-            ...(course.courseData || course.course_data || {}),
-            courseOverview: course.courseData?.courseOverview || course.course_data?.courseOverview || course.courseOverview || null,
-            themeImageUrl: result.themeImageUrl,
-          },
-        };
-        onCourseChange?.(nextCourse, { saveNow: true });
-        message.success(t('workflow.toolbar.saved'));
+      if (!response.ok || !result.success || !result.themeImageUrl) {
+        throw new Error(result.error || t('courseOverview.regenerateFailed'));
       }
+      const nextCourse = {
+        ...course,
+        themeImageUrl: result.themeImageUrl,
+        courseData: {
+          ...(course.courseData || course.course_data || {}),
+          courseOverview: course.courseData?.courseOverview || course.course_data?.courseOverview || course.courseOverview || null,
+          themeImageUrl: result.themeImageUrl,
+        },
+      };
+      if (await onCourseChange?.(nextCourse, { saveNow: true })) message.success(t('workflow.toolbar.saved'));
     } catch (err) {
-      console.error('重新生成图片失败:', err);
-      message.error(err?.message || t('workflow.toolbar.error'));
+      setCoverError(err?.message || t('courseOverview.regenerateFailed'));
     } finally {
       setRegenImage(false);
     }
   };
 
   const fillRegenTip = (tip) => {
-    const current = regenForm.getFieldValue('request')?.trim();
-    regenForm.setFieldValue('request', current ? `${current}；${tip}` : tip);
+    const current = editForm.getFieldValue('specialRequirements')?.trim();
+    editForm.setFieldValue('specialRequirements', current ? `${current}\n${tip}` : tip);
   };
 
   const loadRegenTips = async () => {
     const user = getUser();
+    if (loadingRegenTips) return;
+    setTipsError('');
     setLoadingRegenTips(true);
 
     try {
@@ -694,115 +644,10 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
 
       setRegenTips(tips);
     } catch (err) {
-      console.warn('生成课程地图调整建议失败，使用默认建议:', err);
-      setRegenTips(fallbackRegenTips);
+      setRegenTips([]);
+      setTipsError(err.message || t('courseOverview.regenerateFailed'));
     } finally {
       setLoadingRegenTips(false);
-    }
-  };
-
-  const openRegen = () => {
-    setRegenOpen(true);
-    loadRegenTips();
-  };
-
-  const submitRegen = async () => {
-    const values = await regenForm.validateFields();
-    const request = values.request?.trim();
-    const user = getUser();
-
-    setRegenOpen(false);
-    setRegenerating(true);
-
-    try {
-      const response = await fetch('/api/ai/generate-course-overview', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          courseTitle: course.courseTitle || course.title || map.title,
-          age: course.age || map.age,
-          duration: course.duration || map.duration,
-          scale: course.classSize || map.classSize,
-          vocabulary: toArray(course.vocabularies),
-          grammar: toArray(course.grammars),
-          skills: toArray(course.languageSkills),
-          paths: normalizeExperiencePaths(course),
-          theme: course.theme || course.taskName || map.path,
-          taskName: course.taskName || course.theme || '',
-          storyContext: course.storyContext || map.storyline,
-          keyOutcome: course.keyOutcome || map.keyOutcome,
-          atmosphere: course.atmosphere || '',
-          requirements: course.specialRequirements || '',
-          attachments: toArray(course.attachments),
-          adjustments: request || '',
-          language: aiLanguage,
-          outputLanguage,
-          existingOverview: course.courseOverview || null,
-          userId: user?.id || course.userId || null,
-          organizationId: user?.organizationId || user?.organization_id || course.organizationId || null,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success || !result.data?.courseOverview) {
-        throw new Error(result.error || t('uiMessages.courseOverviewFailed'));
-      }
-
-      const overview = result.data.courseOverview;
-      const themeImageUrl = result.data.themeImageUrl || course.themeImageUrl || null;
-      const nextCourseBase = {
-        ...course,
-        title: overview.courseTitle || course.title,
-        courseTitle: overview.courseTitle || course.courseTitle,
-        theme: overview.theme || course.theme,
-        courseOverview: overview,
-        courseData: {
-          ...(course.courseData || {}),
-          courseOverview: overview,
-          themeImageUrl,
-        },
-        themeImageUrl,
-      };
-      const nextJourney = hasCompleteJourney(overview?.journey) ? overview.journey : null;
-      const nextCourse = {
-        ...nextCourseBase,
-        ...(nextJourney ? { journey: nextJourney } : {}),
-        courseData: {
-          ...(nextCourseBase.courseData || {}),
-          ...(nextJourney ? { journey: nextJourney } : {}),
-        },
-      };
-
-      onCourseChange?.(nextCourse);
-
-      if (course.id && !String(course.id).startsWith('created-')) {
-        try {
-          await apiService.updateCourse(course.id, {
-            title: nextCourse.title,
-            description: overview.overallContext || course.description || '',
-            theme: nextCourse.theme,
-            ageGroup: nextCourse.age,
-            duration: nextCourse.duration,
-            unit: nextCourse.classSize,
-            courseData: nextCourse.courseData,
-          });
-        } catch (err) {
-          console.warn('保存重新生成课程概览失败:', err);
-        }
-      }
-
-      message.success(t('uiMessages.courseMapRegenerated'));
-      regenForm.resetFields();
-    } catch (err) {
-      console.error('重新生成课程概览失败:', err);
-      message.error(err?.message || t('uiMessages.courseOverviewFailed'));
-      onCourseChange?.({
-        ...course,
-        storyContext: request ? `${map.storyline} 根据调整需求：${request}` : map.storyline,
-      });
-    } finally {
-      setRegenerating(false);
     }
   };
 
@@ -822,12 +667,6 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
         </div>
       </div>
 
-      {regenerating ? (
-        <div className="overview-regen-loading">
-          <div className="spinner" />
-          <span>{t('workflow.map.regenerating')}</span>
-        </div>
-      ) : (
         <div className="course-map-v2">
           <section className="course-map-v2-card">
             <div className="course-map-v2-tag">{displayPath || map.path}</div>
@@ -848,20 +687,21 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
                 type="button"
                 className="course-map-v2-core-text"
                 title={map.storyline}
+                disabled={!map.storyline}
                 onClick={() => setStorylineOpen(true)}
               >
-                {map.storyline}
+                {map.storyline || t('course.notSet')}
               </button>
             </div>
 
             <div className="course-map-v2-cover">
               <div className="overview-hero-img">
-                <img
+                {map.themeImageUrl ? <img
                   className="course-map-theme-image"
-                  src={map.themeImageUrl || '/assets/empty/3a4db69c7cdec2529d41fe498ca0887f.jpg'}
+                  src={map.themeImageUrl}
                   alt={map.title}
-                  onError={(e) => { e.target.src = '/assets/empty/3a4db69c7cdec2529d41fe498ca0887f.jpg'; }}
-                />
+                  onError={event => { event.currentTarget.alt = t('pictureBook.illustrationUnavailable'); }}
+                /> : <span className="course-map-empty-cover">{t('courseOverview.noCover')}</span>}
                 <div className="course-map-v2-cover-actions">
                   <Button
                     icon={<RefreshCw size={16} />}
@@ -873,6 +713,7 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
                   </Button>
                 </div>
               </div>
+              {coverError && <p className="course-map-cover-error" role="alert">{coverError}</p>}
             </div>
           </section>
 
@@ -911,12 +752,13 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
                           type="button"
                           className="course-map-v2-journey-text"
                           title={journey[item.key]}
+                          disabled={!journey[item.key]}
                           onClick={() => openMapContent(
                             `${t(item.titleKey, item.title)}${isChinese ? ' · Class Journey' : ''}`,
                             journey[item.key],
                           )}
                         >
-                          {journey[item.key]}
+                          {journey[item.key] || t('course.notSet')}
                         </button>
                       </div>
                     </div>
@@ -926,7 +768,6 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
             </div>
           </section>
         </div>
-      )}
 
       {storylineOpen && (
         <div className="modal-overlay overview-modal-overlay" onMouseDown={(event) => event.target === event.currentTarget && setStorylineOpen(false)}>
@@ -962,47 +803,6 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
         </div>
       )}
 
-      {regenOpen && (
-        <div className="modal-overlay overview-modal-overlay" onMouseDown={(event) => event.target === event.currentTarget && setRegenOpen(false)}>
-          <div className="modal overview-regen-modal">
-            <div className="modal-hd">
-              <div className="modal-t">{t('workflow.map.regenModalTitle')}</div>
-              <DialogCloseButton onClick={() => setRegenOpen(false)} />
-            </div>
-            <div className="modal-body">
-              <Form form={regenForm} layout="vertical" className="overview-ant-form">
-                <Form.Item label={t('workflow.map.regenQuestion')} name="request">
-                  <TextArea
-                    className="fi textarea"
-                    rows={5}
-                    placeholder={t('workflow.map.regenPlaceholder')}
-                  />
-                </Form.Item>
-              </Form>
-              <div className="regen-tips">
-                <span className="regen-tip-label">{t('workflow.map.regenTips')}</span>
-                {loadingRegenTips ? (
-                  <span className="regen-tip-chip">{t('lesson.generating')}</span>
-                ) : (
-                  regenTips.map((tip) => (
-                    <button type="button" className="regen-tip-chip" key={tip} onClick={() => fillRegenTip(tip)}>
-                      {tip}
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-            <div className="modal-ft">
-              <button type="button" data-wb-button="secondary" onClick={() => setRegenOpen(false)}>{t('common.cancel')}</button>
-              <button type="button" data-wb-button="primary" onClick={submitRegen}>
-                <RefreshCw size={14} />
-                {t('workflow.map.regenerate')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {mapEditOpen && (
         <div className="modal-overlay overview-modal-overlay" onMouseDown={(event) => event.target === event.currentTarget && setMapEditOpen(false)}>
           <div className="modal overview-adjust-modal">
@@ -1026,13 +826,19 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
                   <Form.Item label={t('workflow.map.storyline')} name="storyline">
                     <TextArea className="fi textarea" rows={4} />
                   </Form.Item>
-                  <Form.Item label={t('workflow.map.languageToolkit')} name="toolkit">
+                  <Form.Item label={t('courseOverview.vocabulary')} name="vocabulary">
+                    <TextArea className="fi textarea" rows={2} />
+                  </Form.Item>
+                  <Form.Item label={t('courseOverview.grammar')} name="grammar">
                     <TextArea className="fi textarea" rows={4} />
                   </Form.Item>
                   <Form.Item label={t('workflow.map.keyOutcome')} name="keyOutcome">
                     <TextArea className="fi textarea" rows={3} />
                   </Form.Item>
-                  <Form.Item label={t('workflow.map.growthCompass')} name="growth">
+                  <Form.Item label={t('courseOverview.selGoals')} name="selGoals">
+                    <TextArea className="fi textarea" rows={3} />
+                  </Form.Item>
+                  <Form.Item label={t('courseOverview.permaGoals')} name="permaGoals">
                     <TextArea className="fi textarea" rows={3} />
                   </Form.Item>
                   <Form.Item label={t('workflow.map.howWeLearn')} name="experience">
@@ -1149,6 +955,13 @@ export function CourseMapView({ course, onCourseChange, onNext }) {
                       placeholder={t('createCourse.requirementsPlaceholder')}
                     />
                   </Form.Item>
+                  <div className="regen-tips">
+                    <Button loading={loadingRegenTips} onClick={loadRegenTips}>{t('workflow.map.suggestChanges')}</Button>
+                    {tipsError && <span role="alert">{tipsError}</span>}
+                    {regenTips.map(tip => (
+                      <button type="button" className="regen-tip-chip" key={tip} onClick={() => fillRegenTip(tip)}>{tip}</button>
+                    ))}
+                  </div>
                   <Form.Item name="attachments" valuePropName="fileList" getValueFromEvent={(event) => event?.fileList || []}>
                     <Upload beforeUpload={() => false} multiple>
                       <button type="button" data-wb-button="secondary">
@@ -1189,6 +1002,7 @@ function ModalSection({ title, desc, children }) {
 }
 
 function CourseGoal({ icon: Icon, title, en, showEn, tone, children, onOpen }) {
+  const { t } = useTranslation();
   const fullTitle = [title, showEn ? en : ''].filter(Boolean).join(' ');
   const content = String(children || '');
   const contentLines = content.split(/\n+/).map((line) => line.trim()).filter(Boolean);
@@ -1205,13 +1019,14 @@ function CourseGoal({ icon: Icon, title, en, showEn, tone, children, onOpen }) {
         type="button"
         className="course-map-v2-text"
         title={content}
+        disabled={!content}
         onClick={() => onOpen?.(fullTitle, content)}
       >
         {contentLines.length > 1
           ? contentLines.map((line, index) => (
             <span className="course-map-v2-text-line" key={`${line}-${index}`}>{line}</span>
           ))
-          : children}
+          : children || t('course.notSet')}
       </button>
     </article>
   );

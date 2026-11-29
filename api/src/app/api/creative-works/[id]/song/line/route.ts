@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { generateMusicLyricLine, MusicResult } from '@/lib/experience/generator';
 
 export const runtime = 'nodejs';
@@ -46,13 +47,17 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       lyrics,
       targetPatterns: Array.isArray(existing.targetPatterns) ? existing.targetPatterns.map(String) : [],
     });
-    lyrics[index] = { ...lyrics[index], text };
-    const nextResult = { ...existing, lyrics };
-    await db.query(
-      `UPDATE creative_works SET result = $1::jsonb, updated_at = NOW() WHERE id = $2 AND user_id = $3`,
-      [JSON.stringify(nextResult), numericId, userId]
-    );
-    return NextResponse.json({ data: { index, line: lyrics[index], lyrics } });
+    const original = lyrics[index];
+    const line = { ...original, text };
+    const { rows: saved } = await withAuthorWorkWrite(client => client.query(
+      `UPDATE creative_works
+       SET result = jsonb_set(result, ARRAY['lyrics', $3::text], $4::jsonb), updated_at = NOW()
+       WHERE id = $1 AND user_id = $2 AND result #> ARRAY['lyrics', $3::text] = $5::jsonb
+       RETURNING result->'lyrics' AS lyrics`,
+      [numericId, userId, index, JSON.stringify(line), JSON.stringify(original)]
+    ));
+    if (!saved.length) return NextResponse.json({ error: '这行歌词已更新，请按当前内容再生成。' }, { status: 409 });
+    return NextResponse.json({ data: { index, line, lyrics: saved[0].lyrics } });
   } catch (error) {
     console.error('[creative-works/song/line] failed:', error);
     return NextResponse.json({ error: (error as Error).message || '单行歌词生成失败，请重试' }, { status: 502 });

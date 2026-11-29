@@ -2,13 +2,16 @@ import React from 'react';
 import { parseJsonSafely } from '../../utils/responseUtils';
 import { Button, Drawer, message } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, CircleAlert, Clock3, Download, ListTodo, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, Clock3, Download, ListTodo, Loader2, MonitorPlay, Save } from 'lucide-react';
 import pptxgen from 'pptxgenjs';
 import apiService from '../../services/api';
 import { getDisplayCourseTitle } from '../courseImages';
 import { TaskCenter } from '../TaskCenter';
 import { AuthoringSteps } from '../../components/AuthoringSteps';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { hasGeneratedPptContent } from './ppt/pptData';
+import { CourseClassroom } from './CourseClassroom';
+import { courseTeachingPages } from '../../../api/src/lib/course/course-teaching.mjs';
 import { CourseMapView } from './CourseMapView';
 import { resolveLessonPhases } from './lesson-design/lessonDesignUtils';
 import { LessonPlanView } from './LessonPlanView';
@@ -18,26 +21,9 @@ import { phaseTemplates, readingTemplates, workflowSteps } from './workflowData'
 import '../Header.css';
 import './CourseWorkflow.css';
 
-function hasMeaningfulPptContent(data) {
-  let source = data;
-  if (typeof source === 'string') {
-    try {
-      source = JSON.parse(source);
-    } catch {
-      return false;
-    }
-  }
-  if (!Array.isArray(source)) return false;
-  return source.some((phase) => (phase.steps || []).some((step) => (
-    Array.isArray(step.slides) && step.slides.some((slide) => (
-      (Array.isArray(slide.layers) && slide.layers.length > 0)
-      || Boolean(slide.backgroundImage || slide.background_image)
-    ))
-  )));
-}
-
 export function CourseWorkflow({ initialCourse, onBack }) {
   const { t } = useTranslation();
+  const [teaching, setTeaching] = React.useState(false);
   const [current, setCurrent] = React.useState(0);
   const [course, setCourse] = React.useState(initialCourse || {});
   const initialLessonPhases = React.useMemo(
@@ -49,7 +35,7 @@ export function CourseWorkflow({ initialCourse, onBack }) {
   const initialPptData = React.useMemo(
     () => {
       const canvasData = course?.canvasData || course?.canvas_data || null;
-      return hasMeaningfulPptContent(canvasData) ? canvasData : null;
+      return hasGeneratedPptContent(canvasData) ? canvasData : null;
     },
     [course?.canvasData, course?.canvas_data]
   );
@@ -60,6 +46,7 @@ export function CourseWorkflow({ initialCourse, onBack }) {
   const [pptSaveError, setPptSaveError] = React.useState('');
   const latestPptCanvasRef = React.useRef(initialPptData);
   const latestCourseRef = React.useRef(initialCourse || {});
+  const courseSaveQueueRef = React.useRef(Promise.resolve());
   const courseSaveSequenceRef = React.useRef(0);
   const courseDirtyVersionRef = React.useRef(0);
   const pptSaveSequenceRef = React.useRef(0);
@@ -164,8 +151,9 @@ export function CourseWorkflow({ initialCourse, onBack }) {
     pptSaveQueueRef.current = queuedSave;
     try {
       await queuedSave;
+      return true;
     } catch {
-      // The queued operation has already updated the visible save error state.
+      return false;
     }
   }, [course?.id, getDraftSaveKey, t]);
 
@@ -178,7 +166,7 @@ export function CourseWorkflow({ initialCourse, onBack }) {
     setCourseSaveStatus('saving');
     setCourseSaveError('');
 
-    try {
+    const persist = async () => {
       const courseId = data?.id;
       const isPersistedCourse = courseId && !String(courseId).startsWith('created-');
       const courseData = {
@@ -197,24 +185,30 @@ export function CourseWorkflow({ initialCourse, onBack }) {
           title: data.courseTitle || data.title,
           description: data.storyContext || data.description || '',
           theme: data.theme || data.taskName || '',
-          ageGroup: data.age,
-          duration: data.duration,
-          unit: data.classSize,
+          ageGroup: data.rawAge || data.age,
+          duration: data.rawDuration || data.duration,
+          unit: data.rawClassSize || data.classSize,
           courseData,
         });
       } else {
         localStorage.setItem(getCourseDraftSaveKey(), JSON.stringify(data));
       }
-
+    };
+    const pending = courseSaveQueueRef.current.then(persist, persist);
+    courseSaveQueueRef.current = pending;
+    try {
+      await pending;
       if (courseSaveSequenceRef.current === saveId && courseDirtyVersionRef.current === savingVersion) {
         setCourseSaveStatus('saved');
       }
+      return true;
     } catch (error) {
       console.error('保存课程地图失败:', error);
       if (courseSaveSequenceRef.current === saveId) {
         setCourseSaveStatus('error');
-          setCourseSaveError(error?.message || t('workflow.toolbar.error'));
+        setCourseSaveError(error?.message || t('workflow.toolbar.error'));
       }
+      return false;
     }
   }, [getCourseDraftSaveKey, t]);
 
@@ -226,7 +220,7 @@ export function CourseWorkflow({ initialCourse, onBack }) {
     setCourseSaveStatus('dirty');
     setCourseSaveError('');
     if (meta.saveNow) {
-      saveCourseMap(nextCourse);
+      return saveCourseMap(nextCourse);
     }
   }, [saveCourseMap]);
 
@@ -296,10 +290,11 @@ export function CourseWorkflow({ initialCourse, onBack }) {
 
     setPublishing(true);
     try {
-      await Promise.all([
+      const written = await Promise.all([
         saveCourseMap(latestCourseRef.current),
-        latestPptCanvasRef.current ? savePptCanvas(latestPptCanvasRef.current) : Promise.resolve(),
+        latestPptCanvasRef.current ? savePptCanvas(latestPptCanvasRef.current) : Promise.resolve(true),
       ]);
+      if (!written.every(Boolean)) throw new Error(t('workflow.toolbar.error'));
       await apiService.updateCourse(courseId, { status: 'published', isPublic: true });
       setCourse((currentCourse) => ({
         ...currentCourse,
@@ -487,6 +482,14 @@ export function CourseWorkflow({ initialCourse, onBack }) {
     }
   }, [t]);
 
+  const teachingPages = React.useMemo(() => courseTeachingPages({
+    ...course, canvasData: pptCanvasData ?? course.canvasData,
+  }, phases), [course, pptCanvasData, phases]);
+
+  if (teaching) return (
+    <CourseClassroom course={course} pages={teachingPages} onExit={() => setTeaching(false)} />
+  );
+
   const content = [
     <CourseMapView
       key="map"
@@ -504,7 +507,7 @@ export function CourseWorkflow({ initialCourse, onBack }) {
     />,
     <PptCoursewareView
       key="ppt"
-      onNext={() => setCurrent(3)}
+      onOpenLesson={() => setCurrent(1)}
       courseMeta={course}
       initialCourseData={pptCanvasData || phases}
       onCourseChange={handlePptCanvasChange}
@@ -548,6 +551,14 @@ export function CourseWorkflow({ initialCourse, onBack }) {
               loading={activeSaveStatus === 'saving'} onClick={handleToolbarSave}
             >
               <span className="fr-wf-action-label">{t('workflow.toolbar.save')}</span>
+            </Button>
+            <Button
+              data-wb-button="secondary" data-wb-size="sm" className="fr-wf-utility"
+              icon={<MonitorPlay size={16} aria-hidden="true" />}
+              aria-label={t('pictureBook.startTeaching')} title={t('pictureBook.startTeaching')}
+              disabled={!teachingPages.length} onClick={() => setTeaching(true)}
+            >
+              <span className="fr-wf-action-label">{t('pictureBook.startTeaching')}</span>
             </Button>
             {workflowSteps[current].key === 'ppt' && (
               <Button

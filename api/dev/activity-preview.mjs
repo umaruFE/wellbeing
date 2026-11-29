@@ -29,6 +29,7 @@ Object.assign(process.env, {
   JWT_SECRET: sessionSecret,
   WELLBEING_PREVIEW_ACTIVITY_WRITES: 'true',
   WELLBEING_PREVIEW_YOGA_WRITES: 'true',
+  WELLBEING_PREVIEW_AUTHOR_WRITES: 'true',
   WELLBEING_PREVIEW_FAVORITE_WRITES: 'true',
 });
 
@@ -39,6 +40,17 @@ const activityPaths = new Set([
 ]);
 const generationPaths = new Set([
   '/api/ai/generate-speaking-language',
+  '/api/ai/generate-word-emojis',
+  '/api/ai/generate-course-overview',
+  '/api/ai/generate-course-overview-adjustment-tips',
+  '/api/ai/regenerate-theme-image',
+  '/api/ai/generate-course-idea',
+  '/api/ai/polish-course-content',
+  '/api/ai/generate-course-journey',
+  '/api/ai/generate-ppt-content',
+  '/api/ai/generate-song-writing',
+  '/api/ai/generate-song-writing-line',
+  '/api/rag/generate',
   '/api/ai/generate-classification',
   '/api/ai/generate-step',
   '/api/ai/generate-course',
@@ -108,12 +120,17 @@ async function dispatch(request, response) {
   const caseRequest = (method === 'GET' || method === 'POST') && /^\/api\/workbench-cases\/[a-z-]+$/.test(url);
   const caseList = method === 'GET' && url === '/api/workbench-cases';
   const favoriteRequest = url === '/api/lesson-step-favorites' && ['GET', 'PUT', 'DELETE'].includes(method);
-  // The creative-works handlers check the actual module and owner before enabling a yoga write.
-  const yogaLibrary = method === 'GET' && url === '/api/creative-works?moduleId=interactive-yoga';
-  const yogaCreate = method === 'POST' && url === '/api/creative-works';
-  const yogaUpdate = method === 'PUT' && /^\/api\/creative-works\/[1-9]\d*$/.test(url);
-  const yogaGeneration = method === 'POST' && /^\/api\/creative-works\/[1-9]\d*\/(plan|design)$/.test(url);
-  if (activityWrite || generationRequest || caseRequest || caseList || favoriteRequest || yogaLibrary || yogaCreate || yogaUpdate || yogaGeneration) {
+  const path = new URL(url, 'http://localhost').pathname;
+  const coverRequest = path === '/api/activity-covers' && ['GET','POST'].includes(method);
+  const workList = method === 'GET' && ['/api/creative-works', '/api/song-writing-works', '/api/picture-books'].includes(path);
+  const createWork = method === 'POST' && ['/api/creative-works','/api/song-writing-works','/api/picture-books','/api/courses'].includes(path);
+  const updateWork = method === 'PUT' && (/^\/api\/(creative-works|song-writing-works|picture-books)\/[1-9]\d*$/.test(path)
+    || /^\/api\/courses\/[0-9a-f-]{36}$/i.test(path));
+  const courseCopy = method === 'POST' && /^\/api\/courses\/[0-9a-f-]{36}\/copy$/i.test(path);
+  const workGeneration = method === 'POST' && /^\/api\/creative-works\/[1-9]\d*\/(plan|design|song|song\/line|music|exercises)$/.test(path);
+  const personalMedia = ['GET', 'POST'].includes(method) && /^\/api\/teaching-assets\/(image|audio|video)$/.test(path);
+  const musicProgress = method === 'GET' && /^\/api\/creative-works\/[1-9]\d*\/music$/.test(path);
+  if (coverRequest || activityWrite || generationRequest || caseRequest || caseList || favoriteRequest || workList || createWork || updateWork || courseCopy || workGeneration || musicProgress || personalMedia) {
     const user = await signedInUser(request.headers.authorization);
     if (!user) return reply(response, 401, '请重新登录后继续。');
     // The newly signed token is used only inside this loopback worker.

@@ -88,6 +88,19 @@
     { id: 'bright', name: '活力带读', description: '明快、有节奏', rate: 0.95, pitch: 1.18 },
     { id: 'calm', name: '舒缓引导', description: '平稳、慢速', rate: 0.72, pitch: 0.9 }
   ].map(Object.freeze));
+  function teacherNarrates(course, page) {
+    return course?.settings.teacherNarration === true && (page.assets.voice !== 'ready'
+      || page.assetSources?.voice !== sourceStamp(course, page, 'voice') || !safeMediaUrl(page.voiceUrl));
+  }
+  function selectTeacherNarration(state, enabled) {
+    requireEditable(state);
+    if (state.job || state.candidate) fail('请先完成或取消当前任务。');
+    const result = clone(state);
+    result.settings.teacherNarration = result.draft.settings.teacherNarration = enabled;
+    result.draft.revision = nextRevision(state);
+    delete result.undo;
+    return result;
+  }
   function selectVoice(state, id) {
     const draft = requireEditable(state);
     if (state.job || state.candidate) fail('请先完成或取消当前任务，再更换音色。');
@@ -187,6 +200,7 @@
   function normalizeSettings(input, backend = false) {
     const result = { ...clone(DEFAULT_SETTINGS), ...clone(input || {}) };
     if (result.templateId !== undefined && result.templateId !== WONDER_TEMPLATE_ID) fail('课程模板版本无效。');
+    if (result.teacherNarration !== undefined && typeof result.teacherNarration !== 'boolean') fail('讲解方式无效。');
     if (result.voiceId !== undefined && !VOICES.some(voice => voice.id === result.voiceId)) fail('请选择有效的配音音色。');
     if(result.musicId!==undefined&&result.musicId!=='local'&&!MUSIC_TRACKS.some(track=>track.id===result.musicId))fail('请选择有效的背景音乐。');
     if(result.musicUpload!==undefined&&!validMusicUpload(result.musicUpload)||result.musicId==='local'&&!validMusicUpload(result.musicUpload))fail('上传音乐记录不完整，请重新上传。');
@@ -710,7 +724,7 @@
     for (const page of draft.pages) {
       let ready = true;
       for (const kind of KINDS) {
-        if (page.assets[kind] === 'na') continue;
+        if (page.assets[kind] === 'na' || (kind === 'voice' && teacherNarrates(draft, page))) continue;
         if (page.assets[kind] === 'missing') { result.missing.push({ pageId: page.id, kind }); ready = false; }
         else if (page.assets[kind] !== 'ready' || !page.assetSources || page.assetSources[kind] !== sourceStamp(draft, page, kind)) { result.stale.push({ pageId: page.id, kind }); ready = false; }
       }
@@ -810,7 +824,7 @@
     // prevent a hidden nested undo/state graph from being restored or retained.
     const courseFields = ['title', 'settings', 'themeKey', 'pages', 'revision', 'confirmed', 'locked', 'demo', ...(isWonderCourse(before) ? ['templateId'] : []), ...(before.backend===true?['backend']:[])];
     const pageFields = ['id', 'kind', ...FIELD_NAMES, 'assets', 'assetSources', ...(isWonderCourse(before) ? ['wonder'] : [])];
-    const settingsExact=value=>exact(value,[...Object.keys(DEFAULT_SETTINGS),...['languageGoals','voiceId','musicId','musicVolume','musicUpload','templateId'].filter(key=>Object.prototype.hasOwnProperty.call(value||{},key))]);
+    const settingsExact=value=>exact(value,[...Object.keys(DEFAULT_SETTINGS),...['languageGoals','voiceId','teacherNarration','musicId','musicVolume','musicUpload','templateId'].filter(key=>Object.prototype.hasOwnProperty.call(value||{},key))]);
     if (!exact(before, courseFields) || !settingsExact(undo.before.settings) || !settingsExact(before.settings) || !Array.isArray(before.pages) || before.pages.some(page => !exact(page, [...pageFields,...['backendPose','backendType','backgroundUrl','voiceUrl','motionRef'].filter(field=>Object.prototype.hasOwnProperty.call(page,field))]) || !exact(page.assets, KINDS) || !exact(page.assetSources, KINDS))) fail('保存的撤销快照结构不完整。');
     validateCourse(before);
     if (before.locked || before.revision >= undo.appliedRevision || !equal(undo.before.settings, before.settings) || !equal(before.pages.map(page => [page.id, page.kind]), state.draft.pages.map(page => [page.id, page.kind]))) fail('保存的撤销快照与当前课程不一致。');
@@ -875,5 +889,5 @@
       fail('保存的数据结构不完整或格式无效，请保留原数据后重新开始。');
     }
   }
-  return { MUSIC_TRACKS, musicOptions, selectMusic, VOICES, selectVoice, languageGoals:LanguageGoals.read, mergeLanguageGoals:LanguageGoals.merge, clone, get ACTIONS() { return allActions(); }, CHARACTERS, WONDER_TEMPLATE_ID, createState, createWonderState, getAvailableActions, getAvailableCharacters, generateCourse, useBackendCourse, proposeBackendChange, actionForPose, pageAction, installMotionLibrary, motionClip, clipForPage, actionsForCharacter, get supportedMotionPoses() { return backendActions.map(action => action.pose); }, attachBackendMotion, safeMediaUrl, proposeChange, applyCandidate, editContent, applyBackgroundCandidate, canUndo, undoLastChange, discardCandidate, confirmContent, startAssets, finishAssets, cancelJob, publish, forkDraft, restoreVersion, readiness, validateState };
+  return { MUSIC_TRACKS, musicOptions, selectMusic, VOICES, selectVoice, selectTeacherNarration, teacherNarrates, languageGoals:LanguageGoals.read, mergeLanguageGoals:LanguageGoals.merge, clone, get ACTIONS() { return allActions(); }, CHARACTERS, WONDER_TEMPLATE_ID, createState, createWonderState, getAvailableActions, getAvailableCharacters, generateCourse, useBackendCourse, proposeBackendChange, actionForPose, pageAction, installMotionLibrary, motionClip, clipForPage, actionsForCharacter, get supportedMotionPoses() { return backendActions.map(action => action.pose); }, attachBackendMotion, safeMediaUrl, proposeChange, applyCandidate, editContent, applyBackgroundCandidate, canUndo, undoLastChange, discardCandidate, confirmContent, startAssets, finishAssets, cancelJob, publish, forkDraft, restoreVersion, readiness, validateState };
 });

@@ -1,3 +1,4 @@
+import ActivityCover from '../../components/ActivityCover';
 import { MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,18 +13,32 @@ function formatMediaTime(value) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-function VideoArt({ asset, playing, onToggle, t }) {
-  return (
-    <div className={`fr-vid-frame tone-${asset.tone}`}>
-      <MetadataTag className="fr-vid-source-tag">{asset.source}</MetadataTag>
+export function VideoArt({ asset, playing, onToggle, t }) {
+  const backdrop = (
+    <>
       <span className="fr-vid-moon" />
       <span className="fr-vid-line line-a" />
       <span className="fr-vid-line line-b" />
       <span className="fr-vid-line line-c" />
-      <button className="fr-vid-play" type="button" onClick={onToggle} aria-label={playing ? t('videoLib.pause') : t('videoLib.play')}>
-        {playing ? <Pause size={30} fill="currentColor" /> : <Play size={34} fill="currentColor" />}
-      </button>
-      <span className="fr-vid-duration">{asset.duration}</span>
+    </>
+  );
+  return (
+    <div className={`fr-vid-frame tone-${asset.tone}`}>
+      {asset.objectUrl && playing ? (
+        <video className="fr-vid-real" src={asset.objectUrl} autoPlay controls />
+      ) : (
+        <>
+          <MetadataTag className="fr-vid-source-tag">{asset.source}</MetadataTag>
+          {asset.raw?.workId != null || asset.thumbnailUrl ? (
+            <ActivityCover className="fr-vid-cover" module="teaching-video" workId={asset.raw?.workId}
+              title={asset.name} description={asset.raw?.description} imageUrl={asset.thumbnailUrl}>{backdrop}</ActivityCover>
+          ) : backdrop}
+          <button className="fr-vid-play" type="button" onClick={onToggle} aria-label={playing ? t('videoLib.pause') : t('videoLib.play')}>
+            {playing ? <Pause size={30} fill="currentColor" /> : <Play size={34} fill="currentColor" />}
+          </button>
+          <span className="fr-vid-duration">{asset.duration}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -127,6 +142,7 @@ export function VideoPreviewModal({ asset, open, onClose, onViewTask }) {
               ref={videoRef}
               className="fr-vid-preview-video"
               src={asset.objectUrl}
+              poster={asset.thumbnailUrl}
               controls
               onLoadedMetadata={updateProgress}
               onTimeUpdate={updateProgress}

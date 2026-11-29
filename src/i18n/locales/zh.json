@@ -355,6 +355,7 @@
       "regenModalTitle": "重新生成课程地图",
       "regenQuestion": "请告诉我们，您希望如何调整？",
       "regenPlaceholder": "例如：\n希望在 Execute 创作运用阶段能有一个小组竞赛游戏，让产出更有挑战性。\n\n情境可以更科幻一些，比如在外星球完成这个任务。",
+      "suggestChanges": "生成调整建议",
       "regenTips": "AI 生成调整需求参考：",
       "editModalTitle": "编辑课程地图生成输入",
       "editModalSubtitle": "与新建课程保持同一套信息结构；保存后会重新生成课程地图中的故事线、语言工具箱、课堂旅程与成长体验。",
@@ -384,6 +385,7 @@
     }
   },
   "ppt": {
+    "lessonNeeded": "请先在教案设计中添加或生成活动环节，再生成课件。",
     "courseOutline": "课程大纲",
     "currentStep": "当前环节：",
     "notSelected": "未选择",
@@ -1067,13 +1069,31 @@
             "action": "查看案例"
           },
           {
-            "title": "音频素材",
-            "description": "生成课堂配音与音效",
+            "title": "课堂配音",
+            "description": "将讲解文字转成语音",
             "action": "生成音频"
+          },
+          {
+            "title": "背景音乐",
+            "description": "根据课堂氛围生成配乐",
+            "action": "生成音乐"
+          },
+          {
+            "title": "分镜视频",
+            "description": "将故事分镜制作成视频",
+            "action": "生成视频"
           }
         ]
       }
     }
+  },
+  "teachingAsset": {
+    "unavailable": "当前账号中找不到这份素材。",
+    "libraryError": "素材库加载失败。",
+    "save": "保存到素材库",
+    "translation": "中文释义",
+    "pronunciation": "音标",
+    "serviceError": "图片生成服务暂未完成任务。已保留填写内容，请稍后重试。"
   },
   "taskCenter": {
     "title": "后台任务",
@@ -3478,7 +3498,19 @@
   "videoLibraryUi": {
     "77836d3a99": "更多操作"
   },
+  "journey": {
+    "openAsset": "查看素材",
+    "activities": "活动来源",
+    "tasks": "课堂任务（每行一项）",
+    "confirmEdition": "确认授课版",
+    "publishCase": "发布为案例",
+    "published": "已发布",
+    "emptyClass": "尚无已保存的课堂内容。",
+    "copyTitle": "{{title}}（同款）",
+    "required": "请填写作品名称和教学目标。"
+  },
   "myWorksUi": {
+    "teachingEdition": "授课版",
     "confirmDeleteWork": "确定删除作品「{{title}}」吗？",
     "noWorks": "暂无作品",
     "noMatchingWorks": "未找到匹配的作品",

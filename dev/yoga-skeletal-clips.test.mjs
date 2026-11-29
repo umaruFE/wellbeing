@@ -14,11 +14,12 @@ const close=(a,b,description)=>assert.ok(Math.abs(a-b)<1e-5,description+' ('+a+'
 const points=f=>[f.root,...[...f.arms,...f.legs].flatMap(l=>[l.a,l.b,l.c])];
 
 test('each authored character-motion combination preserves bind lengths and closes its loop',()=>{
-  for(const id of ids) for(const {id:motion} of rig.motions) {
+  for(const id of ids) for(const {id:motion,durationMs} of rig.motions) {
+    const count=Math.round(durationMs * 25 / 1000);
     const tag=id+' '+motion,start=rig.sample(id,motion,0);
     let last=points(start),maxTravel=0;
-    for(let i=1;i<=120;i++) {
-      const f=rig.sample(id,motion,i/120),current=points(f);
+    for(let i=1;i<=count;i++) {
+      const f=rig.sample(id,motion,i/count),current=points(f);
       for(const [limbs,lengths] of [[f.arms,f.skin.armLengths],[f.legs,f.skin.legLengths]]) {
         for(const joint of limbs) {
           close(distance(joint.a,joint.b),lengths[0],tag+' upper');
@@ -61,4 +62,32 @@ test('all ten course motion names are actual backend pose keys; the guide and su
   assert.equal(poses.length,10);
   for(const {pose} of poses) assert.ok(source.includes("en: '"+pose+"'"),pose);
   assert.equal(new Set(rig.motions.map(m=>m.id)).size,12);
+});
+
+test('the hips shift before tree lift, and shoulders lead forearms into the rising salute',()=>{
+  const heading=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI;
+  for(const id of ids) {
+    const start=rig.sample(id,'tree',0),load=rig.sample(id,'tree',.10),held=rig.sample(id,'tree',.55);
+    assert.ok(start.root[0]-load.root[0]>1,id+' anticipates weight transfer');
+    close(distance(start.legs[1].c,load.legs[1].c),0,id+' keeps the free foot down until loaded');
+    assert.ok(start.legs[1].c[1]-held.legs[1].c[1]>8,id+' then lifts the foot');
+    const arm=rig.sample(id,'upward-salute',.23).arms[1];
+    assert.ok(heading(arm.a,arm.b)-heading(arm.b,arm.c)>15,id+' unfolds rather than lifting a rigid arm');
+  }
+});
+
+test('the chest continues breathing in the hold; the skin, shoulders and hips stay bound',()=>{
+  const duration=id=>rig.motions.find(m=>m.id===id).durationMs;
+  assert.ok(duration('savasana')>duration('tree') && duration('tree')>duration('guide'));
+  for(const {id:motion} of rig.motions) for(const id of ids) {
+    const inhale=rig.sample(id,motion,.48),exhale=rig.sample(id,motion,.69);
+    assert.ok(inhale.scaleY-exhale.scaleY>.009,id+' '+motion+' breathes through the hold');
+    const project=([x,y])=>{
+      const angle=inhale.angle*Math.PI/180;
+      return [inhale.root[0]+x*inhale.scaleX*Math.cos(angle)-y*inhale.scaleY*Math.sin(angle),
+        inhale.root[1]+x*inhale.scaleX*Math.sin(angle)+y*inhale.scaleY*Math.cos(angle)];
+    };
+    inhale.arms.forEach((arm,i)=>close(distance(project(inhale.skin.shoulders[i]),arm.a),0,'shoulder'));
+    if(motion!=='side-bend') inhale.legs.forEach((leg,i)=>close(distance(project(inhale.skin.hips[i]),leg.a),0,'hip'));
+  }
 });

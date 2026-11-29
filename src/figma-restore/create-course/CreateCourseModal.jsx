@@ -15,7 +15,7 @@ import {
 import './CreateCourseModal.css';
 
 const stepFields = [
-  ['age', 'duration', 'classSize'],
+  ['age', 'duration', 'classSize', 'vocabularies', 'grammars'],
   ['taskName', 'storyContext', 'keyOutcome'],
   ['experiencePaths'],
   [],
@@ -436,9 +436,6 @@ export function CreateCourseModal({ open, onCancel, onSubmit }) {
       closable={!submitting}
       keyboard={!submitting}
       maskClosable={false}
-      afterOpenChange={(visible) => {
-        if (visible) resetFlow();
-      }}
     >
       <ol className="fr-create-steps">
         {createCourseSteps.map((step, index) => (

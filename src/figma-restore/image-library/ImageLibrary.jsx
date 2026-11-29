@@ -1,3 +1,4 @@
+import { getTeachingMaterials, useMaterialDeepLink } from '../../modules/material-management/teachingAssets';
 import { LibraryFilterSelect, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { PageLoading } from '../../components/PageLoading';
 import { MaterialLibraryFeedback } from '../../modules/material-management/MaterialLibraryControls';
 import { BookOpen, Eye, Image, Monitor, MoreVertical, Plus, Trash2, Upload as UploadIcon, X } from 'lucide-react';
 import { Button, Dropdown, Modal, Select, Upload, message } from 'antd';
-import apiService from '../../services/api';
 import './ImageLibrary.css';
 import { AssetPreviewModal } from './AssetPreviewModal';
 import { TaskDetailModal } from '../TaskDetailModal';
@@ -269,6 +269,7 @@ export function ImageLibrary({ variant, onInsertTaskAsset } = {}) {
   const [source, setSource] = React.useState('');
   const [type, setType] = React.useState('');
   const [previewAsset, setPreviewAsset] = React.useState(null);
+  const deepLink = useMaterialDeepLink(assets, setPreviewAsset, loading || loadError);
   const [insertAsset, setInsertAsset] = React.useState(null);
   const [deleteAsset, setDeleteAsset] = React.useState(null);
   const [taskDetail, setTaskDetail] = React.useState(null);
@@ -291,7 +292,7 @@ export function ImageLibrary({ variant, onInsertTaskAsset } = {}) {
     let alive = true;
     setLoading(true);
     setLoadError(false);
-    apiService.getPptImages({ limit: 200 })
+    getTeachingMaterials('image', 100)
       .then((result) => {
         if (!alive) return;
         setAssets((result.data || []).map(item => normalizeImageAsset(item, t)));
@@ -475,10 +476,11 @@ export function ImageLibrary({ variant, onInsertTaskAsset } = {}) {
         </section>
       </div>
 
+      {deepLink.missing && <p role="alert">{t('teachingAsset.unavailable')}</p>}
       <AssetPreviewModal
         asset={previewAsset}
         open={Boolean(previewAsset)}
-        onClose={() => setPreviewAsset(null)}
+        onClose={deepLink.close}
         onViewTask={(asset) => {
           setTaskDetail(createImageTaskDetail(asset, t));
           setPreviewAsset(null);

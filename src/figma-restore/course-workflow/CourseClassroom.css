@@ -1,0 +1,21 @@
+.fr-classroom {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; background: var(--wb-background, #f5f5f3); color: var(--wb-ink);
+}
+.fr-class-toolbar, .fr-class-controls {
+  display: flex; align-items: center; gap: 16px; padding: 12px clamp(12px, 3vw, 36px);
+  background: var(--wb-surface, white);
+}
+.fr-class-toolbar { border-bottom: 1px solid var(--wb-border-soft); }
+.fr-class-toolbar h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; }
+.fr-class-stage { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 16px; }
+.fr-class-slide, .fr-class-notes { width: min(100%, calc((100dvh - 156px) * 940 / 529)); background: white; }
+.fr-class-slide { aspect-ratio: 940 / 529; position: relative; overflow: hidden; }
+.fr-class-slide-content { position: absolute; inset: 0 auto auto 0; transform-origin: top left; overflow: hidden; }
+.fr-class-notes { max-width: 1000px; border-radius: var(--wb-control-radius); padding: clamp(20px, 5vw, 64px); }
+.fr-class-notes h2 { margin: 0 0 1em; font-size: clamp(1.5rem, 3vw, 2.6rem); }
+.fr-class-notes h3 { margin: 1.2em 0 .4em; font-size: 1.1em; }
+.fr-class-notes p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: clamp(1.05rem, 1.75vw, 1.6rem); }
+.fr-class-controls { justify-content: center; font-variant-numeric: tabular-nums; border-top: 1px solid var(--wb-border-soft); }
+.fr-class-loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--wb-surface, white); }
+.fr-class-media-error { position: absolute; bottom: 8px; left: 8px; padding: 4px 8px; border-radius: var(--wb-control-radius); background: var(--wb-surface, white); color: var(--wb-ink); }

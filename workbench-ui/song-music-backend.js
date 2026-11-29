@@ -30,11 +30,17 @@
     let pending = new Set();
     let sync;
     let failure = '';
-    if (!api.readOnly) try {
-      const saved = JSON.parse(localStorage.getItem(marker) || '{}');
-      ids = new Map(list(saved.ids));
-      pending = new Set(list(saved.pending));
-    } catch { /* the stored activity itself remains readable */ }
+    let readOnly = api.readOnly;
+    let pendingLoaded = false;
+    function restorePending(){
+      if(readOnly || pendingLoaded)return;
+      pendingLoaded=true;
+      try {
+        const saved = JSON.parse(localStorage.getItem(marker) || '{}');
+        ids = new Map(list(saved.ids));
+        pending = new Set(list(saved.pending));
+      } catch { /* the stored activity itself remains readable */ }
+    }
 
     function remember() {
       localStorage.setItem(marker, JSON.stringify({ ids: [...ids], pending: [...pending] }));
@@ -48,6 +54,8 @@
 
     async function getRows() {
       const result = await api.request(listUrl, { timeout: 20000 });
+      readOnly = api.readOnly && result.canWrite !== true;
+      restorePending();
       if (!Array.isArray(result.data)) throw Error('后台返回的活动列表无效。');
       return result.data.filter(row => !row.parameters?.workbenchMusicCandidate);
     }
@@ -55,7 +63,7 @@
     async function load(local) {
       const server = await getRows();
       const active = new Set();
-      const localById = new Map(api.readOnly ? [] : local.map(item => [idFor(item), item]));
+      const localById = new Map(readOnly ? [] : local.map(item => [idFor(item), item]));
       const remote = [];
       for (const row of server) {
         const id = rowId(row);
@@ -73,7 +81,7 @@
           if (value) remote.push(value);
         }
       }
-      if (api.readOnly) return remote;
+      if (readOnly) return remote;
       const merged = remote.concat(local.filter(item => !active.has(idFor(item)) && (!ids.has(idFor(item)) || pending.has(idFor(item)))));
       remember();
       return merged;
@@ -122,7 +130,7 @@
     }
 
     function queue(draft) {
-      if (api.readOnly) throw Error('当前连接只读后台，无法保存活动。');
+      if (readOnly) throw Error('当前连接只读后台，无法保存活动。');
       pending.add(idFor(draft));
       remember();
       failure = '';
@@ -130,7 +138,7 @@
     }
 
     function flush(readDraft) {
-      if (api.readOnly) return Promise.resolve(true);
+      if (readOnly) return Promise.resolve(true);
       if (sync) return sync;
       sync = Promise.resolve().then(async () => {
         while (pending.size) {
@@ -168,7 +176,11 @@
       return save(draft);
     }
 
-    return { load, queue, flush, remove, idForDraft, get pending() { return pending.size > 0; }, get error() { return failure; } };
+    function idForWork(work) {
+      for (const id of known) if (ids.get(id) === work) return id;
+      return null;
+    }
+    return { load, queue, flush, remove, idForDraft, idForWork, serverId: id => ids.get(id), get readOnly(){ return readOnly; }, get pending() { return pending.size > 0; }, get error() { return failure; } };
   }
 
   function songInput(draft, model) {
@@ -232,8 +244,9 @@
     if (model.melodies.some(melody => melody.id === form.melody)) draft.melodyId = form.melody;
     if (plainLines(value.lines).length) draft = applySongResult(model, draft, { ...value, title: value.title || draft.title });
     for (const [index, line] of draft.lines.entries()) {
-      line.instruments = list(work.arrangement?.[index]).map(item => item.id || item)
+      const instruments = list(work.arrangement?.[index]).map(item => item?.id || item)
         .filter(item => model.instruments.some(instrument => instrument.id === item));
+      line.instruments = [...new Set(instruments)];
     }
     return draft;
   }
@@ -356,6 +369,7 @@
 
   const sourceTracks = new Map();
   const songAudioSource = (id, mode) => sourceTracks.get(id)?.[mode];
+  const originalLyrics = id => sourceTracks.get(id)?.lyrics || [];
   async function loadMelodies(model, audio) {
     const entries = await songLibrary();
     for (const item of entries) {
@@ -363,7 +377,7 @@
       if (!melody || sourceTracks.has(melody.id)) continue;
       const vocal = resourceUrl(item.vocal_url), accompaniment = resourceUrl(item.instrumental_url);
       if (!vocal && !accompaniment) continue;
-      sourceTracks.set(melody.id, { vocal, accompaniment, duration: melody.duration });
+      sourceTracks.set(melody.id, { vocal, accompaniment, duration: melody.duration, lyrics: libraryLines(item.lyrics).map(line => line.text) });
     }
     const duration = audio.duration;
     const lineRange = audio.lineRange;
@@ -448,15 +462,18 @@
     };
   }
 
-  function libraryMusic(model, draft, entry) {
-    const raw = entry.lyrics;
+  function libraryLines(raw) {
     const time = text => { const match = /^([0-9]{1,2}):([0-9]{2})(?:[.:]([0-9]{1,3}))?$/.exec(text); return match ? 60 * Number(match[1]) + Number(match[2]) + Number('0.' + (match[3] || '0')) : null; };
-    const lines = (Array.isArray(raw) ? raw : String(raw || '').split(/\r?\n/)).flatMap((value, index) => {
+    return (Array.isArray(raw) ? raw : String(raw || '').split(/\r?\n/)).flatMap((value, index) => {
       const text = clean(value?.text || value);
       const mark = /^(?:\[([\d:.]+)\]|(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})\s+)(.*)$/.exec(text);
       return mark ? [{ text: mark[4].trim(), start: time(mark[1] || mark[2]) ?? index * 3, end: time(mark[3]) ?? undefined }]
         : text ? [{ text, start: Number.isFinite(value?.start) ? value.start : index * 3, end: value?.end }] : [];
     });
+  }
+
+  function libraryMusic(model, draft, entry) {
+    const lines = libraryLines(entry.lyrics);
     const song = musicDraft(model, draft, draft.activityId, entry.name, lines, {
       vocal: entry.vocal_url, backing: entry.instrumental_url, actualDuration: Number(entry.duration) || (lines.at(-1)?.start || 0) + 3,
     });
@@ -526,7 +543,7 @@
     return next;
   }
 
-  root.WBSongMusicBackend = { createCollection, hydrateSong, hydrateMusic, composeSong, rewriteSong, songLibrary, loadMelodies,
+  root.WBSongMusicBackend = { createCollection, hydrateSong, hydrateMusic, composeSong, rewriteSong, songLibrary, loadMelodies, originalLyrics,
     songAudioSource, audioPlayer, libraryMusic,
     musicParameters, musicDraft, createMusicCandidate, musicListeningQuestion, resourceUrl };
 })(window);

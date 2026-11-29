@@ -305,7 +305,7 @@ function normalizeFromObject(courseData) {
 export function buildInitialPptCourse(initialCourseData) {
   if (typeof initialCourseData === 'string') {
     try {
-      return normalizeFromObject(JSON.parse(initialCourseData));
+      return buildInitialPptCourse(JSON.parse(initialCourseData));
     } catch {
       return normalizeFromObject(null);
     }

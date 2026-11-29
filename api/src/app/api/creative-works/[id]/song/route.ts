@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { authenticate } from '@/lib/auth';
 import { generateMusicSong, MusicResult } from '@/lib/experience/generator';
 
@@ -55,10 +56,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       audio: { vocal: '', backing: '', segments: [], segmentFailures: [], alignmentStatus: 'pending' },
     };
 
-    await db.query(
-      `UPDATE creative_works SET result = $1::jsonb, title = $2, updated_at = NOW() WHERE id = $3`,
-      [JSON.stringify(nextResult), nextResult.title, numericId]
-    );
+    await withAuthorWorkWrite(client => client.query(
+      `UPDATE creative_works SET result = $1::jsonb, title = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4`,
+      [JSON.stringify(nextResult), nextResult.title, numericId, userId]
+    ));
 
     return NextResponse.json({ data: { title: nextResult.title, song } });
   } catch (error) {

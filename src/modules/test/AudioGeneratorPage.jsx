@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'antd';
 import { PageLoading } from '../../components/PageLoading';
-import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout } from './GeneratorPageLayout';
+import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout, SaveGeneratedAsset } from './GeneratorPageLayout';
 import { Music, Wand2, PenLine, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { AUDIO_STYLES } from '../../constants/aiOptions';
@@ -46,7 +46,7 @@ export const AudioGeneratorPage = () => {
         },
         body: JSON.stringify({
           prompt: prompt.trim(),
-          count: 4,
+          count: 1,
           o3ics: selectedStyle.tags,
           duration,
           user_id: userId,
@@ -62,7 +62,7 @@ export const AudioGeneratorPage = () => {
       const data = await res.json();
       const executionId = data.executionId;
 
-      setResult({ id: `audio-${Date.now()}`, executionId, url: null, status: 'pending' });
+      setResult({ id: `audio-${Date.now()}`, executionId, name: prompt.trim(), duration, url: null, status: 'pending' });
       setIsGenerating(false);
       setIsPolling(true);
 
@@ -207,6 +207,7 @@ export const AudioGeneratorPage = () => {
                 </div>
               </div>
               <GeneratedAudioActions playing={isPlaying} onPlay={togglePlay} onDownload={() => handleDownload(result.url)} />
+              <SaveGeneratedAsset key={result.url} kind="audio" url={result.url} name={result.name} duration={`${result.duration}s`} tags={['AI生成', '背景音乐']} />
             </div>
           ) : (
             null

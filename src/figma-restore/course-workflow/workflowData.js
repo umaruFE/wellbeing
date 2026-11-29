@@ -1,3 +1,5 @@
+import { lessonText } from './lesson-design/lessonDesignUtils';
+
 export const workflowSteps = [
   { key: 'map', title: '课程地图' },
   { key: 'lesson', title: '教案设计' },
@@ -85,7 +87,7 @@ function translatePath(pathValue, isEn) {
     '音乐律动': isEn ? 'Musical Rhythm' : '音乐律动',
     'AI 自动匹配': isEn ? 'AI Auto Match' : 'AI 自动匹配',
   };
-  return pathMap[pathValue] || (isEn ? 'Artistic Expression' : '艺术表达');
+  return pathMap[pathValue] || pathValue || '';
 }
 
 function translateLanguageSkill(skill, isEn) {
@@ -106,7 +108,7 @@ function translateLanguageSkill(skill, isEn) {
 
 function translateLanguageSkills(skills, isEn) {
   if (!skills || !Array.isArray(skills)) {
-    return isEn ? ['Listening', 'Speaking'] : ['听力理解', '口语表达'];
+    return [];
   }
   return skills.map(skill => translateLanguageSkill(skill, isEn));
 }
@@ -120,7 +122,7 @@ function translateAge(ageValue, isEn) {
     '9-12': '9-12',
     '9-12岁': '9-12',
   };
-  return ageMap[ageValue] || '7-9';
+  return ageMap[ageValue] || ageValue || '—';
 }
 
 function translateDuration(durationValue, isEn) {
@@ -135,7 +137,7 @@ function translateDuration(durationValue, isEn) {
     '120分钟': '120 min',
     '120 min': '120 min',
   };
-  return durationMap[durationValue] || '60 min';
+  return durationMap[durationValue] || durationValue || '—';
 }
 
 function translateClassSize(classSizeValue, isEn) {
@@ -149,7 +151,7 @@ function translateClassSize(classSizeValue, isEn) {
     '≥16': '>=16',
     '≥ 16人': '>=16',
   };
-  return sizeMap[classSizeValue] || '9-15';
+  return sizeMap[classSizeValue] || classSizeValue || '—';
 }
 
 export function buildCourseMap(course = {}) {
@@ -178,12 +180,11 @@ export function buildCourseMap(course = {}) {
     }
   }
   const isEn = (course.language === 'en' || course.outputLanguage === 'English');
-  const title = overview.courseTitle || course.courseTitle || course.title || (isEn ? 'New Course' : 'New Course');
-  const taskName = course.taskName || course.theme || 'Scenario Task';
-  const rawPath = course.experiencePath || overview.theme;
+  const title = course.courseTitle || course.title || overview.courseTitle || '';
+  const rawPath = course.experiencePath;
   const path = translatePath(rawPath, isEn);
-  const vocabularies = course.vocabularies || [];
-  const grammars = course.grammars || [];
+  const vocabularies = lessonText(course.vocabularies).trim().split(/\n+/).filter(Boolean);
+  const grammars = lessonText(course.grammars).trim();
   const languageSkills = translateLanguageSkills(course.languageSkills, isEn);
 
   return {
@@ -192,26 +193,20 @@ export function buildCourseMap(course = {}) {
     age: translateAge(course.age, isEn),
     duration: translateDuration(course.duration, isEn),
     classSize: translateClassSize(course.classSize, isEn),
-    storyline: overview.overallContext || course.storyContext || (isEn
-      ? `Kids enter the "${taskName}" scenario, completing challenges through observation, communication and collaboration.`
-      : `孩子们进入"${taskName}"的任务情境，通过观察、交流与合作创作完成挑战。`),
+    storyline: lessonText(overview.overallContext).trim() || lessonText(course.storyContext).trim(),
     toolkit: overview.languageGoals
       ? [
-          overview.languageGoals.vocabulary || '',
-          overview.languageGoals.grammar || '',
+          lessonText(overview.languageGoals.vocabulary).trim(),
+          lessonText(overview.languageGoals.grammar).trim(),
         ].filter(Boolean).join('\n')
       : [
           vocabularies.length ? `Core Vocabulary: ${vocabularies.join(', ')}` : '',
-          grammars.length ? `Core Sentence:\n${grammars.join('\n')}` : '',
+          grammars ? `Core Sentence:\n${grammars}` : '',
           languageSkills.length ? (isEn ? `Skill Focus: ${languageSkills.join(', ')}` : `能力侧重：${languageSkills.join('、')}`) : '',
-        ].filter(Boolean).join('\n') || 'Integrate target vocabulary, core sentence patterns and authentic expression tasks.',
-    keyOutcome: overview.finalTask || course.keyOutcome || (isEn
-      ? `Each group completes a creative piece around "${taskName}" and presents it using target language.`
-      : `每个小组完成一份围绕"${taskName}"的创意作品，并用目标语言展示。`),
-    growth: [overview.selGoals, overview.permaGoals].filter(Boolean).join('\n') || (isEn
-      ? `Develop expression, collaboration and creative problem-solving in "${taskName}".`
-      : `在"${taskName}"中发展表达、协作和创造性解决问题能力。`),
-    experience: overview.experience || overview.experiencePath || `Explore, express and create outputs through ${path}.`,
+        ].filter(Boolean).join('\n'),
+    keyOutcome: lessonText(overview.finalTask).trim() || lessonText(course.keyOutcome).trim(),
+    growth: [overview.selGoals, overview.permaGoals].map(lessonText).filter(Boolean).join('\n'),
+    experience: lessonText(overview.experience || overview.experiencePath || path).trim(),
     themeImageUrl: course.themeImageUrl || course.courseData?.themeImageUrl || course.course_data?.themeImageUrl || null,
     themeImagePrompt: overview.themeImagePrompt || null,
   };

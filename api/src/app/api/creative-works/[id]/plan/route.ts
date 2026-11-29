@@ -1,6 +1,7 @@
 import { generationParams } from '@/lib/yoga-motions';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { withYogaWorkWrite } from '@/lib/yoga-work-write';
 import { authenticate } from '@/lib/auth';
 import { generateYogaPlan, renderYogaHtml, YogaPlan, YogaResult } from '@/lib/experience/generator';
 
@@ -48,10 +49,11 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       ? renderYogaHtml({ title: nextResult.title, pages: existing.pages }, work.title)
       : null;
 
-    await db.query(
-      `UPDATE creative_works SET result = $1::jsonb, html = COALESCE($2, html), updated_at = NOW() WHERE id = $3`,
-      [JSON.stringify(nextResult), html, numericId]
-    );
+    const saved = await withYogaWorkWrite(client => client.query(
+      `UPDATE creative_works SET result = $1::jsonb, html = COALESCE($2, html), updated_at = NOW() WHERE id = $3 AND user_id = $4 AND result IS NOT DISTINCT FROM $5::jsonb`,
+      [JSON.stringify(nextResult), html, numericId, userId, work.result == null ? null : JSON.stringify(work.result)]
+    ));
+    if (!saved.rowCount) return NextResponse.json({ error: '课程已更新，请按当前内容再生成。' }, { status: 409 });
 
     return NextResponse.json({ data: { title: nextResult.title, plan } });
   } catch (error) {

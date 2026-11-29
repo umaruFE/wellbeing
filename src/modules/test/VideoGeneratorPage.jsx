@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'antd';
 import { PageLoading } from '../../components/PageLoading';
-import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout } from './GeneratorPageLayout';
+import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout, SaveGeneratedAsset } from './GeneratorPageLayout';
 import { Video } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import VideoStoryboardModal from '../../components/VideoStoryboardModal';
@@ -40,7 +40,7 @@ export const VideoGeneratorPage = () => {
       ).join('\n');
       setStoryboardPrompts(prompts);
     }
-    setVideoResult({ title: data.title, count: data.scenes?.length || 0, duration: data.duration });
+    setVideoResult({ url: data.videoUrl, title: data.title, count: data.scenes?.length || 0, duration: data.duration });
     setShowModal(false);
   };
 
@@ -65,7 +65,7 @@ export const VideoGeneratorPage = () => {
         },
         body: JSON.stringify({
           storyboard_prompts: storyboardPrompts.trim(),
-          count: 4,
+          count: 1,
           o3ics: selectedStyle.tags,
           duration,
           workflow: 'gene-music',
@@ -82,7 +82,7 @@ export const VideoGeneratorPage = () => {
       const data = await res.json();
       const executionId = data.executionId;
 
-      setAudioResult({ id: `audio-${Date.now()}`, executionId, url: null, status: 'pending' });
+      setAudioResult({ id: `audio-${Date.now()}`, executionId, name: storyboardPrompts.trim(), duration, url: null, status: 'pending' });
       setIsGeneratingAudio(false);
       setIsPollingAudio(true);
 
@@ -156,7 +156,10 @@ export const VideoGeneratorPage = () => {
             type="success"
             showIcon
             message={t('videoStoryboard.completed')}
-            description={<>{videoResult.title && <p>{videoResult.title}</p>}{t('testVideoUi.resultSummary', videoResult)}</>}
+            description={<>{videoResult.title && <p>{videoResult.title}</p>}{t('testVideoUi.resultSummary', videoResult)}{videoResult.url && <>
+              <video controls preload="metadata" src={videoResult.url} className="mt-3 w-full" />
+              <SaveGeneratedAsset key={videoResult.url} kind="video" url={videoResult.url} name={videoResult.title || t('sidebar.videoLibrary')} tags={['AI生成', '分镜视频']} />
+            </>}</>}
           />
         )}
         <h2 className="wb-section-title">{t('testAudioUi.15683f6cd3')}</h2>
@@ -221,6 +224,7 @@ export const VideoGeneratorPage = () => {
                 {t(`assetGenerator.styleOption.${selectedStyle.id}`)} · {duration}<LocalizedText id="videoWizard.eb6aaba1a1" />
               </p>
               <GeneratedAudioActions playing={isPlayingAudio} onPlay={toggleAudioPlay} onDownload={() => handleAudioDownload(audioResult.url)} />
+              <SaveGeneratedAsset key={audioResult.url} kind="audio" url={audioResult.url} name={audioResult.name} duration={`${audioResult.duration}s`} tags={['AI生成', '背景音乐']} />
             </div>
           )}
         </div>

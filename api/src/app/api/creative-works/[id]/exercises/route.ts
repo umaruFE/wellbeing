@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { authenticate } from '@/lib/auth';
 import { generateMusicExercises, MusicResult } from '@/lib/experience/generator';
 
@@ -74,10 +75,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       : exercises;
     if (preview) return NextResponse.json({ data: generated });
     const nextResult: Partial<MusicResult> = { ...existing, ...generated };
-    await db.query(
-      `UPDATE creative_works SET result = $1::jsonb, updated_at = NOW() WHERE id = $2`,
-      [JSON.stringify(nextResult), numericId]
-    );
+    await withAuthorWorkWrite(client => client.query(
+      `UPDATE creative_works SET result = $1::jsonb, updated_at = NOW() WHERE id = $2 AND user_id = $3`,
+      [JSON.stringify(nextResult), numericId, userId]
+    ));
 
     return NextResponse.json({ data: generated });
   } catch (error) {

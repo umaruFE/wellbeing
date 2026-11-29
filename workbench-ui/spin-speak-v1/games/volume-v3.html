@@ -7,10 +7,9 @@
   <link rel="stylesheet" href="../volume-v3.css?v=23">
   <script src="../game-lifecycle.js?v=1"></script>
   <script src="../session.js?v=9"></script>
-  <script defer src="../volume-v3.js?v=23"></script>
 </head>
 <body data-game="volume">
-  <main id="stage" data-broadcast="ready">
+  <main id="stage" data-broadcast="loading">
     <svg class="recording-art" width="0" height="0" aria-hidden="true" focusable="false">
       <symbol id="recording-mic-art" viewBox="0 0 68 84" stroke="#522665" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M13 39v5a21 21 0 0 0 42 0v-5M34 65v12M22 78h24" fill="none"/>
@@ -170,7 +169,7 @@
         <h1>Volume Challenge</h1>
         <p>Draw a level, then read the whole text in that voice.</p>
       </div>
-      <button type="button" class="iconbtn" id="helpBtn" aria-label="查看玩法">?</button>
+      <button type="button" class="iconbtn" id="helpBtn" disabled aria-label="查看玩法">?</button>
     </header>
 
     <div class="monitor-content">
@@ -207,24 +206,34 @@
     <div class="picks" id="picks" aria-label="Voice levels"></div>
 
     <div class="actions">
-      <button type="button" class="drawbtn" id="drawBtn">DRAW A LEVEL</button>
+      <button type="button" class="drawbtn" id="drawBtn" disabled>LOADING…</button>
       <button type="button" class="big" id="recBtn" disabled>START RECORDING</button>
       <button type="button" class="big" id="doneBtn" disabled>COMPLETE</button>
       <div class="tip" id="tip" role="status">
         <svg class="live-mic" aria-hidden="true" focusable="false"><use href="#recording-mic-art"/></svg>
-        <span id="tip-copy">Draw your voice level.</span>
+        <span id="tip-copy">Loading the studio…</span>
       </div>
     </div>
 
     <div class="notes" id="notes" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
       <div class="card" lang="zh-CN">
         <h3 id="help-title">音量挑战 · 怎么玩</h3>
-        <p>先点 <b>DRAW A LEVEL</b>，抽取轻声（SOFT）、正常音量（MEDIUM）或响亮（LOUD）。</p>
-        <p>点 <b>START RECORDING</b> 并允许使用麦克风。右侧麦克风会转向你，出题板开始 3、2、1 倒计时。题目重新出现、红色录音提示亮起时开始朗读。观察当前音量是否进入目标区间，以及最近 3 秒的音量曲线。</p>
+        <p>先点 <b>DRAW A LEVEL</b>，抽取轻声（SOFT）、正常音量（MEDIUM）或响亮（LOUD）。学生朗读后，老师可以直接点 <b>COMPLETE</b> 完成本轮。</p>
+        <p>如需查看音量，点 <b>START RECORDING</b> 并允许使用麦克风。右侧麦克风会转向你，出题板开始 3、2、1 倒计时。题目重新出现、红色录音提示亮起时开始朗读。观察当前音量是否进入目标区间，以及最近 3 秒的音量曲线。</p>
         <p>读完点 <b>STOP RECORDING</b>，再点 <b>COMPLETE</b> 结束本轮。音量条显示麦克风的相对输入强度。</p>
         <button type="button" class="close" id="closeNotes">知道了</button>
       </div>
     </div>
   </main>
+  <script src="../volume-v3.js?v=24"></script>
+  <script>
+    if (document.getElementById('stage').dataset.broadcast === 'loading') {
+      document.getElementById('tip-copy').textContent = 'The studio could not load. Press RETRY.';
+      const retry = document.getElementById('drawBtn');
+      retry.textContent = 'RETRY';
+      retry.onclick = () => location.reload();
+      retry.disabled = false;
+    }
+  </script>
 </body>
 </html>

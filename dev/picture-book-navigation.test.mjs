@@ -71,7 +71,8 @@ test('saveBook creates a draft and returns true after the API succeeds', async (
   assert.equal(fixture.requests[0].path, '/api/picture-books');
   assert.equal(fixture.requests[0].method, 'POST');
   assert.equal(fixture.requests[0].body.bookData.step, 2);
-  assert.equal(fixture.requests[0].body.coverUrl, 'local-cover.png');
+  assert.equal(fixture.requests[0].body.bookData.pages[0].imageUrl, 'local-cover.png');
+  assert.ok(!Object.hasOwn(fixture.requests[0].body, 'coverUrl'), 'a page illustration must not replace the generated cover');
   assert.equal(fixture.editingBookIdRef.current, 'created-book');
   assert.deepEqual(fixture.createdIds, ['created-book']);
   assert.deepEqual(fixture.saving, [true, false]);

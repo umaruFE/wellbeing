@@ -209,7 +209,7 @@ body{
       <ol>
         <li><span class="n">1</span><div>学生点左边的机器抽一个动作（cooking / watching films …），再点右边抽一个角色（a dragon / a pirate / a penguin …），像拉老虎机一样随机停住。</div></li>
         <li><span class="n">2</span><div>用拼好的答句完整回答，比如：<b>“We like having a picnic with a penguin.”</b> 组合越离谱越好笑，读的时候也可以加上表情和动作。想说别的组合就再点机器重抽（老师也可以按 <b>R</b> 两台一起重抽）。</div></li>
-        <li><span class="n">3</span><div>老师判两件事：<b>句型对不对</b>（We like <b>+ doing</b> with + a/an + 角色）；<b>词说得对不对</b>（动作和角色的词、冠词 a/an 有没有说准）。可以就点 <b>✓ COMPLETE</b> 过关；不行就重抽一组再说一遍。</div></li>
+        <li><span class="n">3</span><div>老师判两件事：<b>句型对不对</b>（We like <b>+ doing / to do</b> with + a/an + 角色）；<b>词说得对不对</b>（动作和角色的词、冠词 a/an 有没有说准）。可以就点 <b>✓ COMPLETE</b> 过关；不行就重抽一组再说一遍。</div></li>
       </ol>
 
       <button class="close" id="closeNotes">知道了</button>
@@ -326,7 +326,7 @@ el.done.onclick=function(){
   if(el.done.disabled) return;
   finished=true;
   el.done.className="big go ready"; el.done.textContent="↺ PLAY AGAIN";
-  setTip('🏆 Done — <b>We like '+st.a[0]+' with '+st.b[0]+'.</b><br>Press PLAY AGAIN for a new round.');
+  setTip('🏆 Done — <b>We like '+SS_ESCAPE(st.a[0])+' with '+SS_ESCAPE(st.b[0])+'.</b><br>Press PLAY AGAIN for a new round.');
 };
 document.addEventListener("keydown",function(e){
   if(e.metaKey||e.ctrlKey||e.altKey) return;

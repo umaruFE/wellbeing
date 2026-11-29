@@ -1,11 +1,13 @@
 import {
   BookOpen, Brain, Dumbbell, FileImage, Gamepad2, Headphones,
   MessageCircle, Mic2, Music, Palette, PenLine, Puzzle, Sparkles,
-  Star, Theater, Volume2,
+  Star, Theater, Video, Volume2,
 } from 'lucide-react';
 
 const workStatusKeys = {
   draft: 'myWorksUi.statusDraft',
+  published: 'journey.published',
+  teaching: 'myWorksUi.teachingEdition',
   done: 'myWorksUi.statusDone',
   generating: 'common.generating',
   failed: 'common.failed',
@@ -13,7 +15,7 @@ const workStatusKeys = {
 
 export const workStatusKey = (status) => Object.hasOwn(workStatusKeys, status) ? workStatusKeys[status] : workStatusKeys.draft;
 
-const workStatusTones = { done: 'ready', failed: 'failed', generating: 'processing', draft: 'draft' };
+const workStatusTones = { published: 'ready', done: 'ready', teaching: 'ready', failed: 'failed', generating: 'processing', draft: 'draft' };
 export const workStatusTone = (status) => Object.hasOwn(workStatusTones, status) ? workStatusTones[status] : 'draft';
 
 export const WORKSHOP_MODULES = {
@@ -72,10 +74,12 @@ export const WORKSHOP_MODULES = {
     eyebrow: '创作工坊 · 模块 6', title: '教学素材', icon: FileImage, accent: '#cf5846',
     description: '使用针对幸福力英语教学优化的模板和工作流生成课堂素材。',
     paths: [
-      { title: 'Flash Card', description: '生成统一风格词汇卡', icon: FileImage, path: '/test/ip-scene', action: '开始生成' },
-      { title: '四格漫画', description: '把语言点转化成短故事', icon: Palette, path: '/picture-books', action: '开始创作' },
-      { title: '体式引导图', description: '生成动作清晰的体式素材', icon: Dumbbell, path: '/workshop/interactive-yoga', action: '查看案例' },
-      { title: '音频素材', description: '生成课堂配音与音效', icon: Volume2, path: '/test/audio-generator', action: '生成音频' },
+      { title: 'Flash Card', description: '生成统一风格词汇卡', icon: FileImage, path: '/workshop/teaching-materials/flashcards', action: '开始生成' },
+      { title: '四格漫画', description: '把语言点转化成短故事', icon: Palette, path: '/workshop/teaching-materials/comic', action: '开始创作' },
+      { title: '体式引导图', description: '生成动作清晰的体式素材', icon: Dumbbell, path: '/workshop/teaching-materials/pose-guide', action: '查看案例' },
+      { title: '课堂配音', description: '将讲解文字转成语音', icon: Volume2, path: '/test/voice-generator', action: '生成音频' },
+      { title: '背景音乐', description: '根据课堂氛围生成配乐', icon: Music, path: '/audio-generator' },
+      { title: '分镜视频', description: '将故事分镜制作成视频', icon: Video, path: '/test/video-generator' },
     ],
   },
 };

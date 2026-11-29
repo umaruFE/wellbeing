@@ -8,7 +8,7 @@ const modelSource = readFileSync(new URL('model.js', sourceRoot), 'utf8');
 const appSource = readFileSync(new URL('app.js', sourceRoot), 'utf8');
 const artSource = readFileSync(new URL('../public/workbench-v6/spin-speak-v1/art.js', import.meta.url), 'utf8');
 
-async function openActivityLibrary({ readOnly, storedActivity = false, rejectWrites = false }) {
+async function openActivityLibrary({ readOnly, storedActivity = false, rejectWrites = false, prepare, flush, request, search = '', items = [] }) {
   const listeners = new Map();
   const writes = [];
   const title = { matches: () => true };
@@ -35,7 +35,10 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
     ['#storage-warning', warning],
     ['#toast', { classList: { add() {}, remove() {} } }],
   ]);
+  const sessionStorage = new Map();
   const context = vm.createContext({
+    sessionStorage: { setItem: (key, value) => sessionStorage.set(key,value), removeItem: key => sessionStorage.delete(key) },
+    AbortController, URLSearchParams, location: { search }, scrollTo() {},
     document: {
       querySelector: selector => nodes.get(selector),
       querySelectorAll: () => [],
@@ -53,20 +56,27 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
     ...context.SpeakModel.initial(), id: 'stored-draft',
     title: '后台口语草稿', input: 'We speak English.',
   };
-  let snapshot = storedActivity ? JSON.stringify({ draft: saved, items: [] }) : null;
+  if(prepare) prepare(saved,context.SpeakModel);
+  let dirty=false;
+  let snapshot = storedActivity ? JSON.stringify({ draft: saved, items }) : null;
   context.WBWorkbenchApi = {
-    readOnly,
+    readOnly, request,
     activityStore: () => ({
       readOnly,
       load: async () => {},
       importLocal() {},
-      flush: async () => true,
+      get dirty(){return dirty;},
+      flush: async () => {
+        const ok=flush ? await flush() : true;
+        if(ok) dirty=false;
+        return ok;
+      },
       storage: {
         getItem: () => snapshot,
         setItem(_key, value) {
           writes.push(JSON.parse(value));
           if (readOnly || rejectWrites) throw Error('Storage is not writable');
-          snapshot = value;
+          snapshot = value; dirty=true;
         },
       },
     }),
@@ -75,6 +85,7 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
   await new Promise(resolve => setImmediate(resolve));
   return {
     app, title, checkbox, warning, writes,
+    snapshot: () => JSON.parse(snapshot),
     canLeave: () => context.WBPrepareModuleSwitch(),
     control: action => app.actions.find(button => button.dataset.action === action),
     click: (action, attrs = {}) => listeners.get('click')({
@@ -122,4 +133,98 @@ test('a real save failure in an editable activity still protects the draft on na
   assert.match(page.app.innerHTML, /speak-authoring/);
   assert.equal(page.writes.length, 1);
   assert.equal(await page.canLeave(), false);
+});
+
+test('a My Works link opens the selected saved activity and keeps the current draft', async () => {
+  const page = await openActivityLibrary({
+    readOnly: false, storedActivity: true, search: '?work=older-item',
+    items: [{ id: 'older-item', title: '另一份备课', input: 'I have a library card.', step: 1 }],
+  });
+  assert.match(page.app.innerHTML, /另一份备课/);
+  assert.doesNotMatch(page.app.innerHTML, /后台口语草稿/);
+  assert.equal(await page.canLeave(), true);
+  const snapshot = page.snapshot();
+  assert.equal(snapshot.draft.id, 'older-item');
+  assert.ok(snapshot.items.some(item => item.id === 'stored-draft' && item.title === '后台口语草稿'));
+});
+
+test('an unavailable My Works link returns to the personal library without writing', async () => {
+  const page = await openActivityLibrary({
+    readOnly: true, storedActivity: true, search: '?work=missing-item&action=teach',
+  });
+  assert.match(page.app.innerHTML, /后台口语草稿/);
+  assert.doesNotMatch(page.app.innerHTML, /speak-authoring/);
+  assert.deepEqual(page.writes, []);
+});
+
+function reviewedDraft(draft, model) {
+  const pack=model.buildLanguage('Do you have a card?\nYes, I do.');
+  Object.assign(draft,{
+    game:'energy',pack,confirmed:true,reviewed:true,step:5,previewEdited:true,
+    preview:{question:'Do you have a card?',answers:[{label:'READY',text:'I use my library card.'}]}
+  });
+}
+
+test('a kept preview survives returning to the activity picker and switching activities', async () => {
+  const page=await openActivityLibrary({readOnly:false,storedActivity:true,prepare:reviewedDraft});
+  await page.click('resume');
+  await page.click('step',{step:'3'});
+  await page.click('choose',{game:'energy'});
+  await page.click('generate-preview');
+  assert.equal(page.snapshot().draft.preview.answers[0].text,'I use my library card.');
+  await page.click('back');
+  await page.click('choose',{game:'tempo'});
+  await page.click('choose',{game:'energy'});
+  await page.click('generate-preview');
+  assert.equal(page.snapshot().draft.step,4);
+  assert.equal(page.snapshot().draft.preview.answers[0].text,'I use my library card.');
+});
+
+test('pending or failed publication cannot start a class; retry reuses the same version', async () => {
+  let acknowledge;
+  const page=await openActivityLibrary({
+    readOnly:false,storedActivity:true,prepare:reviewedDraft,
+    flush:()=>new Promise(resolve=>{acknowledge=resolve;})
+  });
+  await page.click('resume');
+  const first=page.click('publish');
+  assert.match(page.app.innerHTML,/正在保存授课版/);
+  assert.equal(page.control('teach-current'),undefined);
+  await page.click('publish');
+  const snapshot=page.snapshot().draft;
+  acknowledge(false);await first;
+  assert.match(page.app.innerHTML,/授课版尚未同步到后台/);
+  assert.ok(page.control('retry-release'));
+  assert.equal(page.control('teach-current'),undefined);
+  const retry=page.click('retry-release');
+  acknowledge(true);await retry;
+  assert.deepEqual(page.snapshot().draft.history,snapshot.history);
+  assert.equal(snapshot.history.length,1);
+  assert.ok(page.control('teach-current'));
+});
+
+test('changing activity during energy preparation discards a late response', async () => {
+  let finish, requestSignal;
+  const page=await openActivityLibrary({
+    readOnly:false,storedActivity:true,
+    prepare(draft,model){
+      reviewedDraft(draft,model);
+      Object.assign(draft,{step:3,preview:null,reviewed:false});
+    },
+    request:(_url,options)=>{
+      requestSignal=options.signal;
+      return new Promise(done=>{finish=done;});
+    }
+  });
+  await page.click('resume');
+  const loading=page.click('generate-preview');
+  assert.match(page.app.innerHTML,/正在生成本课的情绪答句/);
+  await page.click('choose',{game:'role'});
+  assert.ok(requestSignal.aborted);
+  finish({data:{question:'Do you have a card?',answers:[]}});
+  await loading;
+  assert.equal(page.snapshot().draft.game,'role');
+  assert.equal(page.snapshot().draft.step,3);
+  assert.equal(page.snapshot().draft.preview,null);
+  assert.doesNotMatch(page.app.innerHTML,/正在生成本课的情绪答句|后台未返回完整的情绪答句/);
 });

@@ -131,6 +131,81 @@
     throw new Error('配图生成尚未完成，请稍后重试。');
   }
 
+  // A card can disappear while a cover is rendering (search, tabs or navigation).
+  // Bind each subscription to its element, and leave the original card usable.
+  function cover(moduleId, id, scope) {
+    if (offline || !id) return '';
+    const escape = value => String(value).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+    return `<wb-activity-cover data-module="${escape(moduleId)}" data-wb-cover-id="${escape(id)}" data-wb-cover-kind="${escape(scope)}"></wb-activity-cover>`;
+  }
+  if (!offline && window.customElements && !window.customElements.get('wb-activity-cover')) {
+    class ActivityCover extends HTMLElement {
+      connectedCallback() {
+        if (this.observer || this.controller) return;
+        this.style.display = 'contents';
+        if (typeof IntersectionObserver === 'undefined') { this.subscribe(); return; }
+        this.observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting)) {
+            this.observer.disconnect();
+            this.subscribe();
+          }
+        }, { rootMargin: '150px' });
+        this.observer.observe(this.parentElement);
+      }
+      disconnectedCallback() {
+        this.observer?.disconnect();
+        this.observer = null;
+        this.controller?.abort();
+        this.controller = null;
+        this.retryButton?.remove();
+      }
+      async subscribe(retry = false) {
+        this.controller?.abort();
+        this.retryButton?.remove();
+        const controller = this.controller = new AbortController();
+        try {
+          const { watchActivityCover } = await import('/activity-cover-client.mjs');
+          if (controller.signal.aborted) return;
+          const target = { moduleId: this.dataset.module, id: this.dataset.wbCoverId, scope: this.dataset.wbCoverKind };
+          await watchActivityCover(target, result => {
+            if (controller.signal.aborted) return;
+            if (result.status === 'ready' && mediaUrl(result.url)) this.showImage(result.url, controller.signal);
+            if (result.status === 'failed') this.showRetry();
+          }, { request, signal: controller.signal, retry });
+        } catch {
+          if (!controller.signal.aborted) this.showRetry();
+        }
+      }
+      showImage(url, signal) {
+        const image = new Image();
+        image.alt = '';
+        image.dataset.wbGeneratedCover = '';
+        image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;z-index:3;pointer-events:none;border-radius:inherit';
+        image.onload = () => {
+          if (signal.aborted || !this.isConnected) return;
+          if (getComputedStyle(this.parentElement).position === 'static') this.parentElement.style.position = 'relative';
+          this.replaceChildren(image);
+        };
+        image.onerror = () => { if (!signal.aborted) this.showRetry(); };
+        image.src = url;
+      }
+      showRetry() {
+        if (!this.isConnected || this.retryButton?.isConnected) return;
+        const actions = this.closest('article')?.querySelector('.lh-card-actions,.wb-case-actions');
+        if (!actions) return;
+        const button = this.retryButton = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-wb-button', 'secondary');
+        button.textContent = '重试生成封面';
+        button.onclick = () => this.subscribe(true);
+        actions.append(button);
+      }
+    }
+    window.customElements.define('wb-activity-cover', ActivityCover);
+  }
+
   function activityStore(moduleId, key, onStateChange = () => {}) {
     if (offline) return null;
     const scopedPreviewWrite = readOnlyPreview && previewWriteModules.has(moduleId);
@@ -277,5 +352,5 @@
     };
   }
 
-  window.WBWorkbenchApi = { offline, readOnly: readOnlyPreview, request, upload, generateImage, activityStore, caseLibrary };
+  window.WBWorkbenchApi = { offline, readOnly: readOnlyPreview, request, upload, generateImage, activityStore, caseLibrary, cover };
 })();

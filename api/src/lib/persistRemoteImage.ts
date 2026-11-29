@@ -58,7 +58,7 @@ function isN8nImageUrl(value: string) {
     const url = new URL(value);
     const n8nHost = new URL(N8N_API_BASE_URL).host;
     return url.host === n8nHost
-      && url.pathname === '/webhook/files'
+      && ['/webhook/files', '/webhook/ai-comfyui-view'].includes(url.pathname)
       && isImageMediaUrl(value);
   } catch {
     return false;

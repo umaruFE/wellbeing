@@ -422,7 +422,7 @@
       SS_LIFECYCLE.clearInterval(roll);
       cards.forEach(card => card.classList.remove('roll'));
       selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
-      showPhase('selected', 'Press START RECORDING when you’re ready.');
+      showPhase('selected', 'Read aloud, then press COMPLETE. You can also record to check your level.');
     }, 740);
   }
 
@@ -509,8 +509,8 @@
     } catch (error) {
       if (capture !== current) return;
       const message = error.name === 'NotAllowedError'
-        ? 'Microphone access was denied. Allow access and try again.'
-        : 'Microphone unavailable. Check your microphone and try again.';
+        ? 'Microphone access was denied. Read aloud and press COMPLETE, or allow access to try again.'
+        : 'Microphone unavailable. Read aloud and press COMPLETE, or reconnect and try again.';
       stopRecording(message);
     }
   }
@@ -532,6 +532,7 @@
     }
   };
 
+  $('helpBtn').disabled = false;
   $('helpBtn').onclick = () => {
     notes.hidden = false;
     $('closeNotes').focus();

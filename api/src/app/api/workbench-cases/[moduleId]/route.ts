@@ -1,3 +1,4 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       return NextResponse.json({ error: '案例编号冲突，请联系平台管理员。' }, { status: 409, headers });
     }
     await connection.query('COMMIT');
+    scheduleActivityCover(moduleId, id, 'case', user.id);
     return NextResponse.json({ data: payload }, { status: 201, headers });
   } catch (error) {
     await connection?.query('ROLLBACK').catch(() => {});

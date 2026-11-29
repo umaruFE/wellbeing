@@ -203,7 +203,8 @@ test('the first explicit save after choosing a case creates a new book for the c
   assert.equal(request.body.status, 'draft');
   assert.equal(request.body.bookData.step, 0);
   assert.equal(request.body.bookData.pages.length, 4);
-  assert.equal(request.body.coverUrl, original.cover_url);
+  assert.ok(!Object.hasOwn(request.body, 'coverUrl'), 'the copy requests a cover for its own content');
+  assert.equal(request.body.bookData.pages[0].imageUrl, original.book_data.pages[0].imageUrl);
   assert.equal(Object.hasOwn(request.body, 'id'), false);
   assert.equal(h.editingBookIdRef.current, 'new-case-copy');
   assert.equal(h.state.editingBookId, 'new-case-copy');

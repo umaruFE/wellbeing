@@ -24,6 +24,15 @@ export function IntegratedModuleHost() {
   const [scope, setScope] = useState('');
   const [scopeError, setScopeError] = useState(false);
   const [visited, setVisited] = useState(() => active ? [active] : []);
+  const [workLaunches, setWorkLaunches] = useState({});
+  const params = new URLSearchParams(location.search);
+  // Keep the iframe URL stable when navigating away. An explicit work link
+  // opens a fresh account-scoped snapshot even if this module was visited.
+  if (active && params.get('work') && workLaunches[active]?.key !== location.key) {
+    const target = new URLSearchParams({ work: params.get('work') });
+    if (params.get('action') === 'teach') target.set('action', 'teach');
+    setWorkLaunches({ ...workLaunches, [active]: { key: location.key, search: '&' + target.toString() } });
+  }
   const [status, setStatus] = useState({});
   const [attempt, setAttempt] = useState({});
   const [notice, setNotice] = useState('');
@@ -42,7 +51,8 @@ export function IntegratedModuleHost() {
   }, [identity]);
 
   const blocker = useBlocker(useCallback(({ nextLocation }) => (
-    !!active && active !== moduleAtPath(nextLocation.pathname)
+    !!active && (active !== moduleAtPath(nextLocation.pathname)
+      || new URLSearchParams(nextLocation.search).has('work'))
   ), [active]));
 
   const proceed = useCallback(() => {
@@ -115,6 +125,7 @@ export function IntegratedModuleHost() {
     // Retain the old window for cleanup after React starts removing its DOM.
     if (!node || frames.current[id] === node) return;
     frames.current[id] = node;
+    setStatus(previous => ({ ...previous, [id]: 'loading' }));
     clearTimeout(timers.current[id]);
     timers.current[id] = setTimeout(() => setStatus(previous => ({ ...previous, [id]: 'error' })), 20000);
   };
@@ -158,9 +169,9 @@ export function IntegratedModuleHost() {
       {scope && visited.filter(id => mayOpenModule(id, user?.role)).map(id => (
         <div key={id} className="integrated-module-pane" hidden={active !== id}>
           <iframe
-            key={`${id}-${attempt[id] || 0}`}
+            key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
-            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}`}
+            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${workLaunches[id]?.search || ''}`}
             title={INTEGRATED_MODULES[id].title}
             allow="fullscreen"
             onLoad={() => loaded(id)}

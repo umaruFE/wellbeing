@@ -1,16 +1,16 @@
+import { getTeachingMaterials } from '../../../../modules/material-management/teachingAssets';
 import { LocalizedText } from '../../../../i18n/LocalizedText.jsx';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CirclePlus, Music, Play, Search, X } from 'lucide-react';
-import { Button, Input, Modal, Pagination, Select, Tag, message } from 'antd';
+import { Button, Input, Modal, Pagination, Select, Tag } from 'antd';
 import { AssetPreviewModal } from '../../../image-library/AssetPreviewModal';
-import { IMAGE_ASSETS, createImageTaskDetail } from '../../../image-library/ImageLibrary';
+import { createImageTaskDetail } from '../../../image-library/ImageLibrary';
 import { AudioPreviewModal } from '../../../audio-library/AudioPreviewModal';
-import { AUDIO_ASSETS, createAudioTaskDetail } from '../../../audio-library/AudioLibrary';
+import { createAudioTaskDetail } from '../../../audio-library/AudioLibrary';
 import { VideoPreviewModal } from '../../../video-library/VideoPreviewModal';
-import { VIDEO_ASSETS, createVideoTaskDetail } from '../../../video-library/VideoLibrary';
+import { createVideoTaskDetail } from '../../../video-library/VideoLibrary';
 import { TaskDetailModal, createCanvasAssetPayload } from '../../../TaskDetailModal';
-import apiService from '../../../../utils/apiService';
 
 const getModalTitleByType = (t) => ({
   image: t('pptPickerUi.titleImage'),
@@ -24,11 +24,7 @@ const getSearchPlaceholderByType = (t) => ({
   audio: t('pptPickerUi.searchAudio'),
 });
 
-const assetSource = {
-  image: IMAGE_ASSETS,
-  video: VIDEO_ASSETS,
-  audio: AUDIO_ASSETS,
-};
+const emptyAssets = [];
 
 const taskFactory = {
   image: createImageTaskDetail,
@@ -107,7 +103,6 @@ function getDateLine(type, asset) {
 }
 
 function DetailModal({ type, asset, onClose, onViewTask }) {
-  const [audioProgress] = React.useState({ assetId: null, current: 0, duration: 0 });
 
   if (type === 'video') {
     return (
@@ -126,9 +121,6 @@ function DetailModal({ type, asset, onClose, onViewTask }) {
         asset={asset}
         open={Boolean(asset)}
         onClose={onClose}
-        playing={false}
-        onTogglePlay={() => {}}
-        progress={audioProgress}
         onViewTask={onViewTask}
       />
     );
@@ -148,9 +140,9 @@ export function PptLibraryPickerModal({ type, open, onClose, onInsert }) {
   const { t } = useTranslation();
   const modalTitleByType = getModalTitleByType(t);
   const searchPlaceholderByType = getSearchPlaceholderByType(t);
-  const fallbackAssets = assetSource[type] || assetSource.image;
   const [libraryAssets, setLibraryAssets] = React.useState([]);
-  const assets = libraryAssets;
+  const [loadedKind, setLoadedKind] = React.useState(null);
+  const assets = type === loadedKind ? libraryAssets : emptyAssets;
   const [search, setSearch] = React.useState('');
   const [source, setSource] = React.useState('');
   const [assetType, setAssetType] = React.useState('');
@@ -159,6 +151,8 @@ export function PptLibraryPickerModal({ type, open, onClose, onInsert }) {
   const [taskDetail, setTaskDetail] = React.useState(null);
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
+  const [loadAttempt, setLoadAttempt] = React.useState(0);
 
   const normalizePptImage = React.useCallback((item) => {
     const tags = Array.isArray(item.tags) ? item.tags : [];
@@ -240,33 +234,38 @@ export function PptLibraryPickerModal({ type, open, onClose, onInsert }) {
     };
   }, []);
 
-  const loadLibraryAssets = React.useCallback(async () => {
+  const loadLibraryAssets = React.useCallback(async (signal) => {
     setLoading(true);
+    setLoadedKind(null);
+    setLoadError(false);
     try {
-      const endpoint = type === 'video'
-        ? '/api/videos?limit=100'
-        : type === 'audio'
-          ? '/api/voices?limit=100'
-          : '/api/ppt-images?limit=100';
-      const result = await apiService.get(endpoint);
+      const result = await getTeachingMaterials(type, 100, signal);
+      if (signal.aborted) return;
       const rows = Array.isArray(result.data) ? result.data : [];
       const normalize = type === 'video'
         ? normalizeVideoAsset
         : type === 'audio'
           ? normalizeAudioAsset
           : normalizePptImage;
+      setLoadedKind(type);
       setLibraryAssets(rows.map(normalize).filter((asset) => asset.previewUrl || asset.audioUrl || asset.videoUrl || asset.objectUrl));
     } catch (error) {
+      if (signal.aborted) return;
+      setLoadError(true);
       console.error('[PptLibraryPickerModal] 素材库加载失败:', error);
       setLibraryAssets([]);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [normalizeAudioAsset, normalizePptImage, normalizeVideoAsset, type]);
 
   React.useEffect(() => {
-    if (!open) return;
-    loadLibraryAssets();
+    if (!open) {
+      setLoadedKind(null);
+      return;
+    }
+    const controller = new AbortController();
+    loadLibraryAssets(controller.signal);
     setSearch('');
     setSource('');
     setAssetType('');
@@ -274,7 +273,8 @@ export function PptLibraryPickerModal({ type, open, onClose, onInsert }) {
     setDetailAsset(null);
     setTaskDetail(null);
     setPage(1);
-  }, [fallbackAssets, loadLibraryAssets, open, type]);
+    return () => controller.abort();
+  }, [loadAttempt, loadLibraryAssets, open]);
 
   const filteredAssets = React.useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -391,7 +391,12 @@ export function PptLibraryPickerModal({ type, open, onClose, onInsert }) {
             })}
           </div>
 
-          {filteredAssets.length === 0 ? (
+          {loadError ? (
+            <div className="ppt-library-empty">
+              <p role="alert">{t('teachingAsset.libraryError')}</p>
+              <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t('common.retry')}</Button>
+            </div>
+          ) : filteredAssets.length === 0 ? (
             <div className="ppt-library-empty">{loading ? t('pptPickerUi.loadingLibrary') : t('pptPickerUi.noMatch')}</div>
           ) : null}
 

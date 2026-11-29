@@ -25,8 +25,8 @@ function validUuid(value?: string | null) {
   return value && uuidRegex.test(value) ? value : null;
 }
 
-export async function ensureGenerationTasksTable() {
-  await db.query(`
+export async function ensureGenerationTasksTable(client: {query(sql: string): Promise<unknown>} = db) {
+  await client.query(`
     CREATE TABLE IF NOT EXISTS generation_tasks (
       id uuid PRIMARY KEY,
       user_id uuid NULL,
@@ -57,6 +57,7 @@ export async function ensureGenerationTasksTable() {
 }
 
 export async function createGenerationTask(input: CreateGenerationTaskInput) {
+  if (input.provider === 'activity-cover') throw Error('请通过活动封面服务创建任务。');
   await ensureGenerationTasksTable();
 
   const status = input.status || (input.externalTaskId ? 'running' : 'queued');
@@ -239,7 +240,7 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
     : ['succeeded', 'failed', 'cancelled'];
 
   const params: any[] = [statuses];
-  let where = 'status = ANY($1)';
+  let where = "status = ANY($1) AND provider IS DISTINCT FROM 'activity-cover'";
   if (validUuid(userId)) {
     params.push(userId);
     where += ` AND user_id = $${params.length}`;
@@ -267,7 +268,7 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
 
 export async function getGenerationTask(id: string) {
   const { rows } = await db.query(
-    "SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session FROM generation_tasks WHERE id = $1",
+    "SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session FROM generation_tasks WHERE id = $1 AND provider IS DISTINCT FROM 'activity-cover'",
     [id],
   );
   if (!rows.length) return null;
@@ -286,7 +287,7 @@ export async function cancelGenerationTask(id: string, userId?: string | null) {
   const { rows } = await db.query(`
     UPDATE generation_tasks
     SET status = 'cancelled', progress = 100, finished_at = now(), updated_at = now()
-    WHERE id = $1 ${userFilter} AND status IN ('queued','running')
+    WHERE id = $1 ${userFilter} AND provider IS DISTINCT FROM 'activity-cover' AND status IN ('queued','running')
     RETURNING *
   `, params);
   return rows[0] || null;

@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=819e8727a82424f4"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=2f78dff1d494124c"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=c8af8e786c613d3d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=d88e592ad834fa10"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -5102,7 +5102,7 @@ return {song,yoga,music,render,open};
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 </script>
-<script data-build-source="app.js">/* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
+<script data-build-source="app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 'use strict';
 const M=window.WB, L=window.WBLibrary, app=document.getElementById('app'), dialog=document.getElementById('dialog');
 const V=window.WBVersions;
@@ -5122,13 +5122,22 @@ function syncMusicBackend(){return musicBackend?.flush(pendingMusicDraft)??Promi
 async function startMusicBackend(){
  await caseLibrary?.load();
  try{
-  const readOnly=window.WBWorkbenchApi.readOnly;
-  if(libraryError&&!readOnly)throw Error(libraryError);
   const next=await musicBackend.load(works.items);
+  const readOnly=musicBackend.readOnly;
+  if(libraryError&&!readOnly)throw Error(libraryError);
   works=L.normalize({...works,items:next,lastId:next.some(item=>item.activityId===works.lastId)?works.lastId:next[0]?.activityId||null});
   if(!readOnly){localStorage.setItem(WORKS,JSON.stringify(works));await syncMusicBackend();}
- }catch(e){libraryError=e.message;if(window.WBWorkbenchApi.readOnly)works=L.normalize({...works,items:[],lastId:null});}
- render();
+ }catch(e){libraryError=e.message;if(musicBackend.readOnly)works=L.normalize({...works,items:[],lastId:null});}
+ render();if(!libraryError)openRequestedWork();
+}
+function openRequestedWork(){
+ const params=new URLSearchParams(location.search),work=params.get('work');
+ if(!work)return;
+ const id=musicBackend.idForWork(work),item=works.items.find(item=>item.activityId===id);
+ if(!item){toast('该作品已不存在或当前账号无法访问。');return;}
+ if(params.get('action')!=='teach'){openActivity(item);return;}
+ if(item._publication?.draft)launch(item._publication.draft,'授课版 V'+item._publication.version);
+ else toast('请先确认授课版。');
 }
 let remoteSongJob=null,remoteQuestionJob=null,backingPlayer=null,backingSource='',backingOwner=null;
 function sourceForCurrentTrack(){return d.backendAudio&&d.media?.[track]?.src;}
@@ -5491,7 +5500,7 @@ function queueAutoSave(){if(classroom||view==='library')return;clearTimeout(auto
 function showSaveConflict(){modal('活动已在其他窗口更新',`<p>${E(libraryError)}</p><p>另存副本会保留当前修改；载入最新版本会替换本页尚未保存的修改。</p>`,B('继续编辑','close')+B('载入最新版本','save-conflict-load')+B('另存为副本','save-conflict-copy','primary'));}
 function showVersionHistory(){const versions=[...(d._history||[]),...(d._publication?[d._publication]:[])].reverse();modal('版本历史',versions.map(p=>`<p><strong>授课版 V${p.version}${p.version===d._publication?.version?' · 当前授课版':''}</strong> · ${window.WBPlatform.formatTime?.(p.createdAt)||savedTime(p.createdAt)} ${B('预览此版本','version-preview','small',`data-version="${p.version}"`)}</p>`).join(''),B('返回','close'));}
 function save(next,completion=null,automatic=false){
-  if(musicBackend&&window.WBWorkbenchApi.readOnly){if(!automatic)toast('当前连接只读后台，无法保存活动。');return false;}
+  if(musicBackend&&musicBackend.readOnly){if(!automatic)toast('当前连接只读后台，无法保存活动。');return false;}
   clearTimeout(autoSaveTimer);retrySaveNext=next||null;retrySaveStatus=completion;
   if(completion==='ready'&&(!chosenSong||M.validate(d))){toast('请先完成备课内容核对。');return false;}
   try{
@@ -5596,11 +5605,11 @@ function homeCover(meta){
 function entryAttrs(meta){return `data-entry="${E(meta.id)}" data-source="${meta.source}"`;}
 function personalEntryActions(data,attrs,small=false){
   const ready=!!data._publication,changed=ready&&V.hasChanges(data),size=small?' small':'';
-  const edit=B(window.WBWorkbenchApi?.readOnly?'查看备课':'继续备课','entry-edit',(!ready||changed?'primary':'secondary')+size,attrs);
+  const edit=B(musicBackend?.readOnly?'查看备课':'继续备课','entry-edit',(!ready||changed?'primary':'secondary')+size,attrs);
   const teach=ready?B(changed?'使用授课版 V'+data._publication.version+'授课':'开始授课','entry-teach',(changed?'secondary':'primary')+size,attrs):'';
   return (ready&&!changed?teach+edit:edit+teach)+(ready&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary'+size,attrs):'');
 }
-function homeCard(data,source,id){const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);return `<article class="home-card lh-card${source==='library'?' wb-case-card':''}" aria-label="${E(meta.title)} · ${E(meta.kindName)}"><button type="button" class="home-cover-button lh-cover${source==='library'?' wb-case-cover':''}" data-action="${source==='library'?'entry-preview':'entry-edit'}" ${attrs} aria-label="${source==='library'?'预览':'编辑'}${E(meta.title)}">${homeCover(meta)}</button><div class="home-card-body lh-card-body${source==='library'?' wb-case-body':''}"><div class="home-card-state lh-card-state"><span class="entry-status lh-status ${source==='library'?'sample':meta.ready?'ready':'draft'}">${source==='library'?'演示案例':meta.ready?'授课版 V'+data._publication.version:'修改草稿'}</span>${source==='mine'?`<small>${savedTime(data.savedAt)}</small>`:B('详情','entry-detail','flat small lh-detail',attrs)}</div><h3 class="lh-card-heading${source==='library'?' wb-case-title':''}">${B(E(meta.title),source==='library'?'entry-preview':'entry-edit','home-card-title lh-card-title',attrs)}</h3><p class="home-song lh-card-subtitle">♫ ${E(meta.song)}</p><div class="home-audience lh-metadata"><span>${E(meta.age)}</span><span>${E(meta.level.replace('：单词与短句',''))}</span></div><p class="home-goal lh-card-description">${E(meta.goal)}</p>${M.selectedStageIds(data).length>1?`<div class="home-stage-dots" aria-label="包含 ${M.selectedStageIds(data).length} 种活动">${M.selectedStageIds(data).map(S).map(s=>`<span title="${s.name}">${s.glyph}<small>${s.name==='魔法歌词跟唱'?'魔法跟唱':s.name}</small></span>`).join('')}</div>`:''}${source==='mine'?`<div class="lh-card-extra">${meta.ready&&V.hasChanges(data)?'<small>有修改草稿</small>':''}${B('查看详情','entry-detail','flat small lh-detail',attrs)}</div>`:''}<div class="home-card-actions lh-card-actions${source==='library'?' wb-case-actions':''}">${source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"'):personalEntryActions(data,attrs,true)+B('⋯','entry-more','flat small entry-more lh-more',attrs+` aria-label="${E(meta.title)}的更多操作"`)}</div></div></article>`;}
+function homeCard(data,source,id){const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);return `<article class="home-card lh-card${source==='library'?' wb-case-card':''}" aria-label="${E(meta.title)} · ${E(meta.kindName)}"><button type="button" class="home-cover-button lh-cover${source==='library'?' wb-case-cover':''}" data-action="${source==='library'?'entry-preview':'entry-edit'}" ${attrs} aria-label="${source==='library'?'预览':'编辑'}${E(meta.title)}">${homeCover(meta)}${window.WBWorkbenchApi?.cover?.('music',source==='library'?id:musicBackend?.serverId(id),source==='library'?'case':'work')||''}</button><div class="home-card-body lh-card-body${source==='library'?' wb-case-body':''}"><div class="home-card-state lh-card-state"><span class="entry-status lh-status ${source==='library'?'sample':meta.ready?'ready':'draft'}">${source==='library'?'演示案例':meta.ready?'授课版 V'+data._publication.version:'修改草稿'}</span>${source==='mine'?`<small>${savedTime(data.savedAt)}</small>`:B('详情','entry-detail','flat small lh-detail',attrs)}</div><h3 class="lh-card-heading${source==='library'?' wb-case-title':''}">${B(E(meta.title),source==='library'?'entry-preview':'entry-edit','home-card-title lh-card-title',attrs)}</h3><p class="home-song lh-card-subtitle">♫ ${E(meta.song)}</p><div class="home-audience lh-metadata"><span>${E(meta.age)}</span><span>${E(meta.level.replace('：单词与短句',''))}</span></div><p class="home-goal lh-card-description">${E(meta.goal)}</p>${M.selectedStageIds(data).length>1?`<div class="home-stage-dots" aria-label="包含 ${M.selectedStageIds(data).length} 种活动">${M.selectedStageIds(data).map(S).map(s=>`<span title="${s.name}">${s.glyph}<small>${s.name==='魔法歌词跟唱'?'魔法跟唱':s.name}</small></span>`).join('')}</div>`:''}${source==='mine'?`<div class="lh-card-extra">${meta.ready&&V.hasChanges(data)?'<small>有修改草稿</small>':''}${B('查看详情','entry-detail','flat small lh-detail',attrs)}</div>`:''}<div class="home-card-actions lh-card-actions${source==='library'?' wb-case-actions':''}">${source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"'):personalEntryActions(data,attrs,true)+B('⋯','entry-more','flat small entry-more lh-more',attrs+` aria-label="${E(meta.title)}的更多操作"`)}</div></div></article>`;}
 function homeStatusFilters(){const ready=works.items.filter(item=>item._publication).length;return `<div class="lh-filters" role="group" aria-label="活动状态">${[['all','全部',works.items.length],['draft','修改草稿',works.items.filter(V.hasChanges).length],['ready','可授课',ready]].map(([status,label,count])=>B(`${label} <span>${count}</span>`,'home-status',homeStatus===status?'active':'',`data-wb-filter data-status="${status}" aria-pressed="${homeStatus===status}"`)).join('')}</div>`;}
 function musicLibraryResults(){
   const entries=homeTab==='mine'?[...works.items].sort((a,b)=>(b.savedAt||'').localeCompare(a.savedAt||'')).map(data=>({data,id:data.activityId,source:'mine'})):caseEntries().map(p=>({data:templateDraft(p.id),id:p.id,source:'library'}));
@@ -5614,7 +5623,7 @@ function library(){
   return `<div class="music-home library-home"><header class="lh-header wb-library-header"><div class="row"><h1>星光音乐棚</h1>${B('玩法说明','home-guide','quiet small','aria-haspopup="dialog"')}</div><div class="lh-header-actions">${B('新建活动','new','primary','data-wb-create data-icon="plus"')}</div></header>${libraryError?'<p class="home-storage-warning" role="alert">本地活动记录暂时无法读取，请保留当前浏览器数据。仍可预览活动库，保存时会再次尝试。</p>':''}
   <div class="lh-library-head wb-library-tools"><div class="lh-tabs wb-library-tabs" role="tablist" aria-label="活动来源">${B(`案例库 <span>${caseEntries().length}</span>`,'home-tab',homeTab==='library'?'active':'',`data-tab="library" role="tab" id="library-tab-library" aria-controls="activity-library-results" aria-selected="${homeTab==='library'}" tabindex="${homeTab==='library'?0:-1}"`)}${B(`我制作的 <span>${works.items.length}</span>`,'home-tab',homeTab==='mine'?'active':'',`data-tab="mine" role="tab" id="library-tab-mine" aria-controls="activity-library-results" aria-selected="${homeTab==='mine'}" tabindex="${homeTab==='mine'?0:-1}"`)}</div><label class="lh-search wb-library-search">${window.WBUI?.icon('search')??''}<input type="search" placeholder="搜索活动" aria-label="搜索活动" data-input="search" value="${E(query)}"></label></div>
   ${homeTab==='mine'?`<div class="lh-filterbar">${homeStatusFilters()}</div>`:''}<div class="lh-filterbar"><div class="lh-filters" role="group" aria-label="活动玩法">${[{id:'all',name:'全部玩法'},...M.stages,{id:'full',name:'完整四关'}].map(s=>B(s.name,'filter',filter===s.id?'active':'',`data-wb-filter data-filter="${s.id}" aria-pressed="${filter===s.id}"`)).join('')}</div>${B(`筛选${homeFilters.age||homeFilters.level?' · 已选':''}`,'home-filters','small','data-wb-button="secondary" data-wb-size="sm" aria-haspopup="dialog"')}</div>${homeFilters.age||homeFilters.level?`<div class="home-applied"><span>${E([homeFilters.age,homeFilters.level].filter(Boolean).join(' · '))}</span>${B('清除筛选','home-clear','small flat')}</div>`:''}
-  <section id="activity-library-results" role="tabpanel" aria-labelledby="library-tab-${homeTab}">${musicLibraryResults()}</section>${homeTab==='library'?'<p class="home-footnote">整曲播放与录制为演示，逐句试听需要对应歌曲的原唱音频。</p>':''}</div>`;
+  <section id="activity-library-results" role="tabpanel" aria-labelledby="library-tab-${homeTab}">${musicLibraryResults()}</section>${homeTab==='library'&&!musicBackend?'<p class="home-footnote">整曲播放与录制为演示，逐句试听需要对应歌曲的原唱音频。</p>':''}</div>`;
 }
 function openEntryDetail(id,source){const data=entryData(id,source);if(!data)return;const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);modal(E(meta.title),`${homeCover(meta)}<p>${E(meta.goal)}</p>${source!=='library'&&V.summary(data)?`<p class="notice">${E(V.summary(data))}</p>`:''}`,source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"'):personalEntryActions(data,attrs));}
 function openActivity(data,copying=false){
@@ -6483,7 +6492,9 @@ function enterClass(data,preview=false,label=null,options={}){
 function switchPreviewActivity(id){if(!M.selectedStageIds(d).includes(id))return;rememberClassPosition();stage=id;complete=false;playing=false;stopQuestionAudio();const position=stagePositions[id]||{};playSeconds=position.playSeconds||0;moverClassRow=currentLyricIndex();qIndex=Math.min(position.qIndex||0,d.questions.length-1);restoreClassAnswer();revealed=!!position.revealed;magic=!!position.magic;performanceView='focus';moverClassView='score';moverScoreFollow=true;render();persistClassSession();}
 function startPreparationPreview(){const error=M.validate(d,{allowReview:true});if(error)return toast('请先补齐活动内容：'+error);enterClass(d,true);}
 function startStudentPreview(id,previewRow=null){if(!M.selectedStageIds(d).includes(id))return;if(previewRow!==null&&(id!=='mover'||!Number.isInteger(previewRow)||!d.lines[previewRow]))return;const candidate={...clone(d),mode:'single',stage:id,selectedStages:[id]};const error=M.validate(candidate);if(error){toast('请先核对内容：'+error);locateMusicIssue(M.navigationIssues(candidate)[0]?.id);return;}enterClass(candidate,true,null,previewRow===null?{}:{row:previewRow,trigger:'mover-line-preview'});}
-function launch(data,label='授课版'){
+async function launch(data,label='授课版'){
+ if(musicBackend?.pending && !await syncMusicBackend()){toast(musicBackend.error||'保存失败，请重试后开始授课。');return;}
+
   const error=M.validate(data);if(error)return toast(error);let session;try{session=readClassSessions()[M.classroomIdentity(data,label)];}catch(error){toast(error.message);return;}pendingClassLaunch={data:clone(data),label,session,returnTrigger:window.document?.activeElement?.dataset?.action};
   if(!session)return beginClassLaunch(false);
   const state=M.classroomProgress(data,session),position=state.complete?'本轮已完成':S(state.stage).name+' · '+(state.stage==='hunter'?`第 ${state.qIndex+1} 题`:`第 ${Math.max(0,data.lines.findLastIndex(l=>l.time<=state.playSeconds))+1} 句`);
@@ -6513,7 +6524,7 @@ case 'target-remove':{const key=el.dataset.key,field=creationTags[key],index=Num
 case 'target-cancel':cancelTargetEdit(el.dataset.key);break;
 case 'close-review':closeMusicReview();break;
 case 'close':{openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
-case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 制作同款 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿自动保存在当前浏览器。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
+case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 制作同款 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿会自动保存。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
 case 'notes':notesDialog();break;
 case 'save-notes':try{localStorage.setItem(NOTE,JSON.stringify(notes));dialog.close();toast('讨论记录已保存在当前浏览器',true);}catch{toast('无法保存本地记录');}break;
 case 'fail-save':failSave=true;notesDialogClose();notesDialog();break;
@@ -6542,7 +6553,7 @@ case 'entry-teach':{const data=entryData(el.dataset.entry,el.dataset.source);if(
 case 'entry-more':openEntryMore(el.dataset.entry);break;
 case 'entry-rename':{const data=entryData(el.dataset.entry,'mine');if(data){renameBaseline=clone(data);modal('重命名活动',`<label>活动名称<input id="activity-name" maxlength="60" value="${E(L.name(data,M))}" placeholder="输入便于查找的活动名称"></label><p class="notice">只修改活动名称，歌曲和内容保持不变。</p>`,B('取消','close')+B('保存名称','save-activity-name','primary',`data-entry="${E(data.activityId)}"`));}break;}
 case 'save-activity-name':{const name=document.getElementById('activity-name').value.trim();if(!name){toast('请填写活动名称');break;}try{const latest=L.load(localStorage,WORKS,KEY),item=latest.items.find(x=>x.activityId===el.dataset.entry);if(!item)throw Error('missing');const saved={...item,activityName:name,savedAt:new Date().toISOString()};works=L.persist(localStorage,WORKS,KEY,saved,{expected:renameBaseline});if(musicBackend){musicBackend.queue(saved);void syncMusicBackend();}if(d.activityId===saved.activityId){d=clone(saved);baseline=clone(saved);}dialog.close();render();toast('活动名称已保存',true);}catch(error){toast(error.code==='VERSION_CONFLICT'?'另一窗口已更新，请重新打开名称编辑。':error.message);}break;}
-case 'finish-preparation':if(view==='preview'&&save(null,'ready'))closeMusicReview();break;
+case 'finish-preparation':if(view==='preview'&&save(null,'ready'))void syncMusicBackend().then(ok=>{if(ok)closeMusicReview();else toast(musicBackend.error);});break;
 case 'publish-confirm':if(save(null,'ready'))dialog.close();break;
 case 'version-history':showVersionHistory();break;
 case 'version-preview':{const version=[...(d._history||[]),d._publication].find(p=>p?.version===Number(el.dataset.version));if(version){dialog.close();enterClass(version.draft,true,'授课版 V'+version.version+' 预览');}break;}

@@ -441,12 +441,110 @@ def compact_library_buttons(module, text):
     return text
 
 
+def activity_covers(module, text):
+    if "/* activity-library-covers */" in text:
+        return text
+    if module == "music":
+        text = replace(text, "${homeCover(meta)}</button>", """${homeCover(meta)}${window.WBWorkbenchApi?.cover?.('music',source==='library'?id:musicBackend?.serverId(id),source==='library'?'case':'work')||''}</button>""")
+    else:
+        pattern = r"(?m)^function cover\(type\)\{const words=type==='animals'.*$"
+        function = """function songLibraryCover(d,template){
+  if(template==='feelings'||template==='animals'){
+    return `<img src="/activity-covers/song-${template}.webp" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  }
+  const words=[...new Set([...(d.settings?.vocabulary||[]),...d.words.map(word=>word.text)].filter(Boolean))].slice(0,3);
+  const examples=words.map(word=>`<span class="tile">${illustration(word,word,true)}<small>${E(word)}</small></span>`).join('');
+  const fallback=`<div class="cover"><span class="note" aria-hidden="true">♫</span>${examples||`<strong>${E(d.settings?.theme||d.title||'')}</strong>`}</div>`;
+  const id=template||songBackend?.serverId(d.id);
+  return fallback+(window.WBWorkbenchApi?.cover?.('song',id,template?'case':'work')||'');
+}"""
+        text, count = re.subn(pattern, lambda _: function, text, count=1)
+        if count != 1:
+            raise ValueError("Missing original song cover renderer")
+        text = replace(text, "cover((template==='animals'||/动物/.test(d.settings.theme))?'animals':'feelings')", "songLibraryCover(d,template)")
+    return "/* activity-library-covers */" + text
+
+
+def targeted_work(module, text):
+    text = activity_covers(module, text)
+    manager = 'songBackend' if module == 'song' else 'musicBackend'
+    if 'const readOnly=window.WBWorkbenchApi.readOnly;' in text:
+        text = replace(text, '  const readOnly=window.WBWorkbenchApi.readOnly;\n', '')
+        # The list response advertises whether this authenticated session can save.
+        load = 'const next=await songBackend.load(items);' if module == 'song' else 'const next=await musicBackend.load(works.items);'
+        check = 'if(loaded.error&&!readOnly)throw Error(loaded.error);' if module == 'song' else 'if(libraryError&&!readOnly)throw Error(libraryError);'
+        text = replace(text, '  ' + check + '\n', '')
+        text = replace(text, load, load + '\n  const readOnly=' + manager + '.readOnly;\n  ' + check)
+    text = text.replace('\n  \n  \n  const next=await', '\n  const next=await')
+    text = text.replace('window.WBWorkbenchApi?.readOnly', manager + '?.readOnly')
+    if module == 'song':
+        text = text.replace('草稿自动保存在此浏览器，已确认的授课版独立保留。',
+                            '草稿自动保存，已确认的授课版独立保留。')
+        text = text.replace('小星星伴奏为合成旋律参考，其他一期曲目的伴奏与全部原曲示唱音频待接入。AI 生成和调整提供可编辑的本地示例，未接入真实 AI。',
+                            '可在曲库试听旋律，也可生成歌词。采用生成结果前，请先核对语言目标和节奏。')
+    elif module == 'music':
+        text = text.replace('修改草稿自动保存在当前浏览器。', '修改草稿会自动保存。')
+        text = text.replace("homeTab==='library'?'<p class=\"home-footnote\">整曲播放与录制为演示",
+                            "homeTab==='library'&&!musicBackend?'<p class=\"home-footnote\">整曲播放与录制为演示")
+    if module == 'song' and 'data-template="blank"' not in text:
+        text = replace(text, '<div class="template-chooser">', '''<div class="template-chooser"><article class="template-option"><h3>空白活动</h3><p>选择旋律，填写本课的词汇和句型。</p>${B('从空白开始','template-start','primary','data-template="blank"')}</article>''')
+        text = replace(text, 'const source=caseDraft(template);if(!source)return;', "const source=template==='blank'?M.emptyDraft():caseDraft(template);if(!source)return;")
+    if module == 'song' and 'name="initial-lyrics"' not in text:
+        text = replace(text, "${publicationNote()}${B('重试保存'", "${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存'")
+        text = replace(text, "else if(a==='generate')generate();", r"""else if(a==='initial-lyrics'){
+ const original=songServices?.originalLyrics(draft.melodyId)||[];
+ dialog('填写歌词',`<label for="initial-lyrics">每行一句歌词</label><textarea id="initial-lyrics" name="initial-lyrics" rows="8">${E(original.join('\n'))}</textarea><p class="hint">${original.length?'已带入所选旋律在曲库中的歌词，可按本课目标修改。':'可输入或粘贴本课要唱的歌词。'}</p>`,B('取消','close')+B('进入编词与排练','initial-lyrics-use','primary'));
+ $('#initial-lyrics')?.focus();
+}
+else if(a==='initial-lyrics-use'){
+ const lines=$('#initial-lyrics').value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(!lines.length){toast('请至少填写一句歌词。');$('#initial-lyrics').focus();return;}
+ const next=M.setSongLines(draft,lines.map(text=>({text})));next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
+ changed(next);ui.step=2;ui.row=0;ui.blankId=row()?.blanks[0]?.id;close();render();
+}
+else if(a==='generate')generate();""")
+    if module == 'music' and 'async function launch(data,' not in text:
+        text = replace(text, "function launch(data,label='授课版'){", '''async function launch(data,label='授课版'){
+ if(musicBackend?.pending && !await syncMusicBackend()){toast(musicBackend.error||'保存失败，请重试后开始授课。');return;}
+''')
+        text = replace(text, "if(view==='preview'&&save(null,'ready'))closeMusicReview();", "if(view==='preview'&&save(null,'ready'))void syncMusicBackend().then(ok=>{if(ok)closeMusicReview();else toast(musicBackend.error);});")
+    if 'function openRequestedWork()' in text:
+        return text
+
+    if module == 'song':
+        text = replace(text, 'if(readOnly){items=next;render();return;}', 'if(readOnly){items=next;render();openRequestedWork();return;}')
+        return replace(text, 'if(window.WBWorkbenchApi.readOnly)items=[];}\n render();\n}', """if(window.WBWorkbenchApi.readOnly)items=[];}
+ render();if(!storageError)openRequestedWork();
+}
+function openRequestedWork(){
+ const params=new URLSearchParams(location.search),work=params.get('work');
+ if(!work)return;
+ const draftId=songBackend.idForWork(work),item=items.find(item=>item.id===draftId);
+ if(!item){toast('该作品已不存在或当前账号无法访问。');return;}
+ if(params.get('action')!=='teach'){openDraft(item);return;}
+ if(item._publication?.draft?.lines?.length)void requestClassroom(item._publication.draft,'授课 · 已确认 V'+item._publication.version);
+ else toast('请先确认授课版。');
+}""")
+    return replace(text, 'if(window.WBWorkbenchApi.readOnly)works=L.normalize({...works,items:[],lastId:null});}\n render();\n}', """if(window.WBWorkbenchApi.readOnly)works=L.normalize({...works,items:[],lastId:null});}
+ render();if(!libraryError)openRequestedWork();
+}
+function openRequestedWork(){
+ const params=new URLSearchParams(location.search),work=params.get('work');
+ if(!work)return;
+ const id=musicBackend.idForWork(work),item=works.items.find(item=>item.activityId===id);
+ if(!item){toast('该作品已不存在或当前账号无法访问。');return;}
+ if(params.get('action')!=='teach'){openActivity(item);return;}
+ if(item._publication?.draft)launch(item._publication.draft,'授课版 V'+item._publication.version);
+ else toast('请先确认授课版。');
+}""")
+
+
 def patch(module, document):
     marker = '/* workbench-song-music-backend */'
     if module == 'song':
         if marker not in document:
             document = script(document, 'song/model.js', lambda body: replace(body, "(image.kind === 'upload' &&", "(image.kind === 'remote' && !!window.WBSongMusicBackend?.resourceUrl(image.value)) ||\n       (image.kind === 'upload' &&"))
-        return script(document, 'song/app.js', lambda body: compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body)))))))
+        return script(document, 'song/app.js', lambda body: targeted_work(module, compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body))))))).replace('window.WBWorkbenchApi.readOnly','songBackend.readOnly'))
     if module == 'music':
-        return script(document, 'app.js', lambda body: compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body))))))))
+        return script(document, 'app.js', lambda body: targeted_work(module, compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body)))))))).replace('window.WBWorkbenchApi.readOnly','musicBackend.readOnly'))
     raise ValueError(f"Unsupported song/music module: {module}")

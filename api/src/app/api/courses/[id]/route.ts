@@ -1,3 +1,6 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
+import { authenticate } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { persistComfyImagesInValue } from '@/lib/persistRemoteImage';
@@ -98,12 +101,12 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const user = authenticate(request).user;
+    if (!user) return NextResponse.json({ error: '请先登录。' }, { status: 401 });
     const { id } = params;
     const body = await request.json();
 
     const {
-      userId,
-      organizationId,
       title,
       description,
       ageGroup,
@@ -122,16 +125,6 @@ export async function PUT(
       updated_at: new Date().toISOString(),
     };
 
-    if (typeof userId !== 'undefined' && userId !== null) {
-      if (typeof userId === 'number') {
-        updateData.user_id = userId;
-      } else if (typeof userId === 'string' && !isNaN(Number(userId)) && userId !== '') {
-        updateData.user_id = Number(userId);
-      }
-    }
-    if (typeof organizationId !== 'undefined') {
-      updateData.organization_id = organizationId;
-    }
     if (typeof title !== 'undefined') updateData.title = title;
     if (typeof description !== 'undefined') updateData.description = description;
     if (typeof ageGroup !== 'undefined') updateData.age_group = ageGroup;
@@ -162,10 +155,10 @@ export async function PUT(
     const columns = Object.keys(updateData);
     const values = Object.values(updateData);
     const setClause = columns.map((column, index) => `${column} = $${index + 1}`).join(', ');
-    const result = await db.query(
-      `UPDATE courses SET ${setClause} WHERE id = $${values.length + 1} RETURNING *`,
-      [...values, id],
-    );
+    const result = await withAuthorWorkWrite(client => client.query(
+      `UPDATE courses SET ${setClause} WHERE id = $${values.length + 1} AND user_id = $${values.length + 2} RETURNING *`,
+      [...values, id, user.id],
+    ));
     const data = result.rows[0];
 
     if (!data) {
@@ -175,6 +168,7 @@ export async function PUT(
       );
     }
 
+    scheduleActivityCover('courses', id, data.is_public && data.status === 'published' ? 'case' : 'work', user.id);
     return NextResponse.json({ data });
   } catch (error) {
     console.error('Error updating course:', error);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { generateJsonWithDeepSeek } from '@/lib/n8n/deepseek';
 import { n8nClient } from '@/lib/n8n/client';
 import { getUploadProvider, uploadFile } from '@/lib/fileUpload';
 import { getPrompt } from '@/prompts/registry';
@@ -211,7 +212,21 @@ export async function POST(request: NextRequest) {
     console.log('[generate-course-overview] N8N 响应:', JSON.stringify(result, null, 2).substring(0, 500));
 
     const firstItem = Array.isArray(result) ? result[0] : result;
-    const courseOverview = firstItem?.data?.courseOverview || firstItem?.courseOverview || null;
+    let courseOverview = firstItem?.data?.courseOverview || firstItem?.courseOverview;
+    // The combined text-and-cover workflow can return an empty webhook when its GPU is offline.
+    if (!courseOverview && !firstItem) {
+      const generated = await generateJsonWithDeepSeek<{ courseOverview?: Record<string, any> }>(
+        await getPrompt('course.overview.text-only', { outputInstructionText, textlessRequirement }),
+        JSON.stringify({ ...n8nPayload, userId: undefined, organizationId: undefined }),
+      );
+      const candidate = generated?.courseOverview;
+      if (typeof candidate?.courseTitle === 'string' && candidate.courseTitle.trim()
+          && typeof candidate.overallContext === 'string' && candidate.overallContext.trim()
+          && ['engage', 'empower', 'execute', 'elevate'].every(key =>
+            typeof candidate.journey?.[key] === 'string' && candidate.journey[key].trim())) {
+        courseOverview = candidate;
+      }
+    }
     if (courseOverview?.themeImagePrompt) {
       courseOverview.themeImagePrompt = enforceTextlessCoverPrompt(courseOverview.themeImagePrompt);
     }

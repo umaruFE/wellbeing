@@ -23,7 +23,8 @@ function getTextContent(value) {
   return EMPTY_TEXT_PLACEHOLDERS.has(content.trim()) ? '' : content;
 }
 
-function LayerContent({
+export function LayerContent({
+  playback = false,
   layer,
   t,
   isEditing,
@@ -112,6 +113,7 @@ function LayerContent({
           className="ppt-video-layer"
           data-ppt-video-id={layer.id}
           src={resolvePptMediaUrl(layer.url)}
+          controls={playback}
           playsInline
           autoPlay={!!layer.autoplay}
           muted={!!layer.muted}

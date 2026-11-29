@@ -2,6 +2,7 @@ import { ensureMusicBacking, retryMusicBacking } from '@/lib/musicBacking';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { createHash } from 'crypto';
 import { playableMusicManifest, musicPublicOrigin } from '@/lib/musicPlayback';
 import { isMusicCdnUrl } from '@/lib/musicAudioUrls';
@@ -18,7 +19,7 @@ async function readWork(request: NextRequest, id: string) {
   const auth = authenticate(request);
   if (!auth.success || !auth.user) return { response: NextResponse.json({ error: '请先登录' }, { status: 401 }) };
   if (!/^\d+$/.test(id)) return { response: NextResponse.json({ error: '作品ID无效' }, { status: 400 }) };
-  const { rows } = await db.query('SELECT id, module_id, title, parameters, result FROM creative_works WHERE id=$1 AND user_id=$2', [Number(id), auth.user.id]);
+  const { rows } = await db.query('SELECT id, module_id, user_id, title, parameters, result FROM creative_works WHERE id=$1 AND user_id=$2', [Number(id), auth.user.id]);
   if (!rows[0] || rows[0].module_id !== 'music-star-quest') return { response: NextResponse.json({ error: '歌曲作品不存在' }, { status: 404 }) };
   return { work: rows[0] };
 }
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok || !data.executionId || !data.promptId) throw new Error('整曲流程未接受任务，请检查n8n执行记录与已发布版本');
     const task = { executionId: String(data.executionId), promptId: data.promptId, status: 'submitted', lyricsHash, requestedDuration: duration, requestedIntroSeconds: 8, submittedAt: new Date().toISOString() };
-    await db.query("UPDATE creative_works SET result=jsonb_set(COALESCE(result,'{}'::jsonb),'{audio}',$1::jsonb), updated_at=NOW() WHERE id=$2", [JSON.stringify({ ...(result.audio || {}), generationTask: task }), work.id]);
+    await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(COALESCE(result,'{}'::jsonb),'{audio}',$1::jsonb), updated_at=NOW() WHERE id=$2 AND user_id=$3", [JSON.stringify({ ...(result.audio || {}), generationTask: task }), work.id, work.user_id]));
     return NextResponse.json({ data: task }, { status: 202 });
   } catch (error) {
     const failure = error as Error;
@@ -113,7 +114,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       const backingJob = await ensureMusicBacking(source);
       if (backingJob.status === 'error') return NextResponse.json({ data: { status: 'error', phase: 'backing', executionId: task.executionId, error: backingJob.error + '；点击重新生成可重试伴奏' } });
       if (backingJob.status !== 'ready') {
-        if (!task.completedManifest) await db.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND result#>>'{audio,generationTask,executionId}'=$3 AND result->'lyrics'=$4::jsonb", [JSON.stringify({ ...task, backingSourceFilename: source, completedManifest: output }), work.id, task.executionId, JSON.stringify(work.result.lyrics)]);
+        if (!task.completedManifest) await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND result#>>'{audio,generationTask,executionId}'=$3 AND result->'lyrics'=$4::jsonb AND user_id=$5", [JSON.stringify({ ...task, backingSourceFilename: source, completedManifest: output }), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id]));
         return NextResponse.json({ data: { status: 'pending', phase: 'backing', executionId: task.executionId } });
       }
       if (Math.abs(backingJob.backing.actualDuration - manifest.actualDuration) > 0.01) throw new Error('伴奏与整曲时长不一致');
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       alignmentStatus: 'needs_review', timingSource: manifest.timingSource,
       generationTask: { ...completedTask, status: 'completed' }, requestedIntroSeconds: task.requestedIntroSeconds,
     };
-    const saved = await db.query("UPDATE creative_works SET result=jsonb_set(jsonb_set(result,'{lyrics}',$1::jsonb),'{audio}',$2::jsonb), updated_at=NOW() WHERE id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb RETURNING id", [JSON.stringify(task.status === 'completed' ? work.result.lyrics : manifest.lyrics), JSON.stringify(nextAudio), work.id, task.executionId, JSON.stringify(work.result.lyrics)]);
+    const saved = await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(jsonb_set(result,'{lyrics}',$1::jsonb),'{audio}',$2::jsonb), updated_at=NOW() WHERE id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb AND user_id=$6 RETURNING id", [JSON.stringify(task.status === 'completed' ? work.result.lyrics : manifest.lyrics), JSON.stringify(nextAudio), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id]));
     if (!saved.rows.length) return NextResponse.json({ error: '作品或歌词已变更，请重新打开作品' }, { status: 409 });
     return NextResponse.json({ data: { ...manifest, status: 'completed', executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, url, requestedDuration: task.requestedDuration, requestedIntroSeconds: task.requestedIntroSeconds, alignmentStatus: 'needs_review' } });
   } catch (error) {

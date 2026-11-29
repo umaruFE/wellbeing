@@ -11,6 +11,7 @@ import {
 import apiService from '../services/api';
 import { CreateCourseModal } from './create-course';
 import { formatCourseDuration, getCourseCoverUrl, getCourseData, getDisplayCourseTitle } from './courseImages';
+import { CourseArtwork } from './CourseArtwork';
 import './AdminDashboard.css';
 
 const RECENT_PAGE_SIZE = 9;
@@ -38,30 +39,9 @@ const StatusTag = ({ status }) => {
   );
 };
 
-const DEFAULT_COVER = '/assets/empty/3a4db69c7cdec2529d41fe498ca0887f.jpg';
-
-const CourseCoverImage = ({ course }) => {
-  const [errored, setErrored] = useState(false);
-  const src = course.thumbnail;
-
-  if (!src || errored) {
-    return <img src={DEFAULT_COVER} alt="" className="course-image" loading="lazy" />;
-  }
-
-  return (
-    <img
-      src={src}
-      alt=""
-      className="course-image"
-      loading="lazy"
-      onError={() => setErrored(true)}
-    />
-  );
-};
-
 const CourseCard = ({ course, onClick }) => (
   <button type="button" className="course-card" onClick={onClick}>
-    <CourseCoverImage course={course} />
+    <CourseArtwork interactive={false} course={course} className="course-image" />
     <span className="course-footer">
       <span className="course-footer-row">
         <span className="course-title">{course.title}</span>
@@ -355,6 +335,7 @@ export const AdminDashboard = () => {
       const mapped = list.map(course => {
         const courseData = getCourseData(course);
         const coverUrl = getCourseCoverUrl(course);
+        const dedicatedCover = getCourseCoverUrl(course, { dedicatedOnly: true });
         const title = getDisplayCourseTitle(course, t('dashboard.unnamedCourse'));
         return {
           id: course.id,
@@ -378,6 +359,9 @@ export const AdminDashboard = () => {
             : '--',
           status: course.status === 'published' ? 'published' : 'draft',
           thumbnail: coverUrl,
+          dedicatedCover,
+          ownerId: course.user_id,
+          publicCase: course.is_public === true && course.status === 'published',
           themeImageUrl: coverUrl,
           courseData,
           courseOverview: courseData?.courseOverview || null,

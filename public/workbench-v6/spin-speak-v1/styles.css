@@ -132,3 +132,20 @@ body:has(#player[open]){overflow:hidden}
 .avatar{background:var(--color-selected);border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font:var(--type-caption)}
 h1{font:var(--type-page);margin:0 0 8px}
 }
+
+.speak-line-picker,.speak-action-pool{margin-top:var(--space-4,16px)}
+.speak-line-picker select{width:100%;min-height:var(--control-height-md,40px);padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:inherit}
+dialog.speak-preview-window[open]{display:grid;gap:12px;position:static;width:100%;min-width:0;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;background:transparent;color:inherit}
+dialog.speak-preview-window:modal{position:fixed;inset:0;width:100%;height:100%;grid-template-rows:minmax(0,1fr) auto;gap:0;background:var(--color-surface)}
+.speak-preview-window:modal .preview-stage{aspect-ratio:auto;border:0;border-radius:0;min-height:0}
+.speak-preview-window:modal .preview-toolbar{padding:8px 16px}
+
+.speak-personal-cover {
+  position:relative; display:grid; place-items:center; aspect-ratio:16/9; overflow:hidden;
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0; padding:8%; box-sizing:border-box;
+  background:radial-gradient(ellipse at 100% 80%,#e9d3ec 0 23%,transparent 24%),linear-gradient(140deg,#f3e5d4,#f1e4fa);
+}
+.speak-personal-cover > span {
+  text-align:center; color:#50385f; font-weight:700; font-size:clamp(18px,2.2vw,29px); line-height:1.25;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;
+}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
-import { normalizePhaseDurations } from '@/lib/course-normalize';
+import { closeLessonContainers, normalizePhaseDurations } from '@/lib/course-normalize';
 import { getPrompt } from '@/prompts/registry';
 
 /**
@@ -316,7 +316,7 @@ export async function POST(request: NextRequest) {
               return `: "${escaped}"`;
             });
             
-            courseData = JSON.parse(fixedText);
+            courseData = JSON.parse(closeLessonContainers(fixedText));
             console.log('[generate-course] 修复后解析成功');
           } catch (e2: any) {
             console.error('[generate-course] 修复后仍然解析失败:', e2.message);
@@ -347,7 +347,11 @@ export async function POST(request: NextRequest) {
 
     console.log('[generate-course] 最终 courseData:', courseData ? '存在' : '不存在');
 
-    if (courseData) {
+    const phases = courseData?.courseData || courseData;
+    if (['engage', 'empower', 'execute', 'elevate'].every(key =>
+      Array.isArray(phases?.[key]?.steps) && phases[key].steps.length &&
+      phases[key].steps.every((step: any) => typeof step?.title === 'string' && step.title.trim())
+    )) {
       normalizePhaseDurations(courseData, duration);
       return NextResponse.json({
         success: true,

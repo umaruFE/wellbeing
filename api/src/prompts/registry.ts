@@ -14,6 +14,7 @@
  */
 
 import { loadPromptTemplate, loadPromptSection, renderTemplate } from '@/lib/prompt-library';
+import { coverDirections } from './activity-cover-templates';
 import { BUILTIN_PROMPTS } from './builtin';
 
 export type PromptVars = Record<string, string | number>;
@@ -40,15 +41,20 @@ export interface PromptMeta {
  *   frontend     → 前端组装后透传，去前端对应页面改
  */
 export const PROMPT_META: Record<string, PromptMeta> = {
+  ...Object.fromEntries(Object.entries(coverDirections).map(([id, [name]]) => [
+    'cover.' + id, { description: name + '主题封面', caller: 'activity-covers', kind: 'fragment', source: 'builtin' },
+  ])),
   // ── 已收编（builtin，Wiki 可覆盖）────────────────────────
   'ai.word-emojis': { description: '儿童英文词卡 emoji 匹配', caller: 'ai/generate-word-emojis', kind: 'pair', source: 'builtin' },
   'ai.speaking-language': { description: '口语翻翻乐的英文操练句与问答生成', caller: 'ai/generate-speaking-language', kind: 'pair', source: 'builtin' },
+  'ai.speaking-energy': { description: '围绕教师确认的问答生成情绪应答练习', caller: 'ai/generate-speaking-language(mode=energy)', kind: 'pair', source: 'builtin' },
   'picture-book-activity-plan': { description: '绘本活动计划生成（step 1）', caller: 'rag/generate', kind: 'pair', source: 'builtin' },
   'picture-book-design': { description: '绘本逐页设计生成（step 2）', caller: 'rag/generate', kind: 'pair', source: 'builtin' },
   'experience-yoga-plan': { description: '互动式情境瑜伽活动方案生成（工作室 step 2）', caller: 'creative-works/[id]/plan', kind: 'pair', source: 'builtin' },
   'experience-yoga-design': { description: '互动式情境瑜伽逐页设计生成（含体式与画面描述）', caller: 'creative-works/[id]/design', kind: 'pair', source: 'builtin' },
   'experience-music-song': { description: '星光录音棚歌曲创作（歌名+歌词时间轴+目标句型）', caller: 'creative-works/[id]/song', kind: 'pair', source: 'builtin' },
   'experience-music-exercises': { description: '星光录音棚第一关练习 + 四关教学方案生成（基于歌词）', caller: 'creative-works/[id]/exercises', kind: 'pair', source: 'builtin' },
+  'course.overview.text-only': { description: '封面服务不可用时生成课程文字概览', caller: 'ai/generate-course-overview', kind: 'fragment', source: 'builtin' },
   'course.theme-image-requirement': { description: '无文字封面插画要求', caller: 'ai/generate-course-overview', kind: 'fragment', source: 'builtin' },
   'course.overview.output-instruction.en': { description: '课程概览输出指令（英文）', caller: 'ai/generate-course-overview', kind: 'fragment', source: 'builtin' },
   'course.overview.output-instruction.zh': { description: '课程概览输出指令（中文）', caller: 'ai/generate-course-overview', kind: 'fragment', source: 'builtin' },

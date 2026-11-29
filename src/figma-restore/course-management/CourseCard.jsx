@@ -2,25 +2,7 @@ import { MetadataTag } from '../../components/LibraryControls';
 import React from 'react';
 import { Users, Clock, Award, CircleDot, CheckCircle2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-
-const DEFAULT_COVER = '/assets/empty/3a4db69c7cdec2529d41fe498ca0887f.jpg';
-
-function CourseManagementCover({ course }) {
-  const src = course.themeImageUrl || course.thumbnail;
-  const [failedSrc, setFailedSrc] = React.useState(null);
-
-  const visibleSrc = !src || failedSrc === src ? DEFAULT_COVER : src;
-
-  return (
-    <img
-      className="fr-cm-cover-image"
-      src={visibleSrc}
-      alt=""
-      loading="lazy"
-      onError={visibleSrc === DEFAULT_COVER ? undefined : () => setFailedSrc(src)}
-    />
-  );
-}
+import { CourseArtwork } from '../CourseArtwork';
 
 export function CourseCard({
   course,
@@ -33,7 +15,7 @@ export function CourseCard({
   return (
     <article className="fr-cm-card">
       <div className={`fr-cm-cover tone-${course.coverTone}`}>
-        <CourseManagementCover course={course} />
+        <CourseArtwork course={course} className="fr-cm-cover-image" />
       </div>
 
       <div className="fr-cm-card-body">

@@ -3,7 +3,7 @@ import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'antd';
 import { PageLoading } from '../../components/PageLoading';
-import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout } from './GeneratorPageLayout';
+import { GenerateButton, GeneratedAudioActions, GeneratorPageLayout, SaveGeneratedAsset } from './GeneratorPageLayout';
 import { Mic, Wand2, Play, Pause, Volume2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { VOICE_OPTIONS, SPEED_OPTIONS, EMOTION_OPTIONS } from '../../constants/aiOptions';
@@ -95,7 +95,7 @@ export const VoiceGeneratorPage = () => {
       const data = await res.json();
       const executionId = data.executionId;
 
-      setResult({ id: `voice-${Date.now()}`, executionId, url: null, status: 'pending' });
+      setResult({ id: `voice-${Date.now()}`, executionId, name: text.trim(), url: null, status: 'pending' });
       setIsGenerating(false);
       setIsPolling(true);
 
@@ -302,6 +302,7 @@ export const VoiceGeneratorPage = () => {
                 </div>
               </div>
               <GeneratedAudioActions playing={isPlaying} onPlay={togglePlay} onDownload={() => handleDownload(result.url)} />
+              <SaveGeneratedAsset key={result.url} kind="audio" url={result.url} name={result.name} tags={['AI生成', '课堂配音']} />
             </div>
           ) : (
             null

@@ -12,13 +12,19 @@ function loadRig() {
 }
 
 function bakeSvg(rig, characterId, motion, durationMs, count) {
+  const drawings = Array.from({length: count}, (_, index) => rig.renderFrame(characterId, motion.id, index / count));
+  const vectorShape = /<(?:path|ellipse|circle)\b[^<>]{95,}?\/>/g;
+  const uses = new Map();
+  for (const drawing of drawings) {
+    for (const [tag] of drawing.matchAll(vectorShape)) uses.set(tag, (uses.get(tag) || 0) + 1);
+  }
+  // Reuse the fixed artwork. Keep one-off expressions and joint positions in their own frame.
   const paths = new Map();
   const frames = [];
   const playback = [];
   for (let frame = 0; frame < count; frame++) {
-    const drawing = rig.renderFrame(characterId, motion.id, frame / count);
-    // Identical artwork (including each face and silhouette) is referenced across frames.
-    const markup = drawing.replace(/<(path|ellipse|circle)\b[^<>]{95,}?\/>/g, tag => {
+    const markup = drawings[frame].replace(vectorShape, tag => {
+      if (uses.get(tag) === 1) return tag;
       if (!paths.has(tag)) paths.set(tag, 'p' + paths.size);
       return '<use href="#' + paths.get(tag) + '"/>';
     });
@@ -48,7 +54,7 @@ if (require.main === module) {
       clips.push({characterId, poseId, ...fields, durationMs, frameCount, filename});
     }
   }
-  fs.writeFileSync(path.join(output, 'index.json'), JSON.stringify({version:1, clips}, null, 2));
+  fs.writeFileSync(path.join(output, 'index.json'), JSON.stringify({version:3, clips}, null, 2));
   console.log('Baked ' + clips.length + ' clips.');
 }
 module.exports = {bakeSvg, loadRig};

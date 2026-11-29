@@ -20,35 +20,66 @@ const parseResponse = async (response) => {
 };
 
 // 数据库行 → 页面字段（camelCase），保持原 localStorage 结构兼容
-const normalize = (row) => ({
-  id: row.id,
-  moduleId: row.module_id,
-  moduleName: row.module_name,
-  title: row.title,
-  parameters: row.parameters || {},
-  status: row.status,
-  hasHtml: Boolean(row.has_html),
-  result: row.result || null,
-  isSummary: Boolean(row.is_summary),
-  lyricCount: Number(row.lyric_count || 0),
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
+function normalize(row) {
+  const music = row.parameters?.workbench?._publication;
+  const yoga = row.parameters?.workbenchYoga?.state?.published;
+  const edition = row.result?.teachingEdition
+    || (music?.draft?.lines?.length ? music : null)
+    || (yoga?.course?.pages?.length ? yoga : null);
+  return {
+    id: row.id,
+    moduleId: row.module_id,
+    coverUrl: row.cover_url,
+    moduleName: row.module_name,
+    title: row.title,
+    parameters: row.parameters || {},
+    status: edition ? 'teaching' : row.status,
+    teachingVersion: Number(edition?.version) || 0,
+    canTeach: Boolean(edition),
+    hasHtml: Boolean(row.has_html),
+    result: row.result || null,
+    isSummary: Boolean(row.is_summary),
+    lyricCount: Number(row.lyric_count || 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
-export const getCreativeWorks = async (moduleId) => {
-  const query = moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : '';
+export const getCreativeWorks = async (moduleId, scope) => {
+  const query = moduleId ? `?moduleId=${encodeURIComponent(moduleId)}${scope ? '&scope=' + scope : ''}` : '';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {
     const response = await fetch(`/api/creative-works${query}`, { headers: authHeaders(), signal: controller.signal });
     const json = await parseResponse(response);
     if (!Array.isArray(json.data)) throw new Error('后台返回的作品列表无效');
-    return json.data.map(normalize);
+    return json.data.map(row => ({ ...normalize(row), canDelete: json.canDelete !== false }));
   } catch (error) {
     if (controller.signal.aborted) throw new Error('创作列表加载超时，请检查本地 API 和数据库连接后重试');
     throw error;
   } finally { clearTimeout(timeout); }
 };
+
+export const gameModules = ['spin-speak', 'doodle', 'move-match'];
+export const libraryModules = ['picture-books', 'song-writing', 'courses'];
+
+export async function getLibraryWorks(moduleId) {
+  const game = gameModules.includes(moduleId);
+  const url = game ? `/api/workbench-activities/${moduleId}?view=works` : `/api/my-works?source=${moduleId}`;
+  const response = await fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(20000) });
+  const { data } = await parseResponse(response);
+  if (!Array.isArray(data)) throw new Error('后台返回的作品列表无效');
+  return data.map(item => {
+    const version = Number(item.version) || 0;
+    const canTeach = game ? version > 0 : item.can_teach === true;
+    return {
+      id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title,
+      coverUrl: item.cover_url, parameters: { notes: item.excerpt }, canTeach,
+      status: version && canTeach ? 'teaching' : item.status === 'published' ? 'published' : 'draft',
+      teachingVersion: canTeach ? version : 0, createdAt: item.createdAt || item.created_at,
+    };
+  });
+}
 
 export const getCreativeWork = async (id) => {
   // Full audio belongs to the detail request, which may take longer than a list.

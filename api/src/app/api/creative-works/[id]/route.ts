@@ -1,3 +1,6 @@
+import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
+import { planningModules } from '@/lib/workshop-lessons';
+import { previewAuthorWrites, withAuthorWorkWrite } from '@/lib/author-work-write';
 import { playableMusicManifest, musicPublicOrigin, refreshMusicLyricUrls } from '@/lib/musicPlayback';
 import { assertMusicAudioUrls } from '@/lib/musicAudioUrls';
 import { NextRequest, NextResponse } from 'next/server';
@@ -75,8 +78,28 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
     if (!work) {
       return NextResponse.json({ error: '作品不存在' }, { status: 404 });
     }
-    if (previewYogaWrites() && work.module_id !== yogaModuleId) {
+    if (previewYogaWrites() && work.module_id !== yogaModuleId && !previewAuthorWrites()) {
       return NextResponse.json({ error: '当前模块未开放作品写入。' }, { status: 403 });
+    }
+
+    if (body.action === 'confirmTeaching' || body.action === 'publishCase') {
+      if (!planningModules.has(work.module_id) || !expectedUpdatedAt) return NextResponse.json({ error: '授课操作无效。' }, { status: 400 });
+      const publishing = body.action === 'publishCase';
+      if (publishing && authResult.user?.role !== 'super_admin') return NextResponse.json({ error: '只有管理员可以发布案例。' }, { status: 403 });
+      if (!work.title?.trim() || !work.parameters?.goals?.trim()) return NextResponse.json({ error: '请先保存作品名称和教学目标。' }, { status: 400 });
+      const previous = work.result?.teachingEdition;
+      if (publishing && !previous) return NextResponse.json({ error: '请先确认授课版。' }, { status: 400 });
+      const snapshot = publishing ? previous : {
+        title: work.title, parameters: work.parameters, version: Number(previous?.version || 0) + 1,
+      };
+      const { rows } = await withAuthorWorkWrite(client => client.query(
+        `UPDATE creative_works SET result=coalesce(result,'{}'::jsonb) || jsonb_build_object($3::text,$4::jsonb),
+           updated_at=GREATEST(clock_timestamp(),updated_at + interval '1 millisecond')
+         WHERE id=$1 AND user_id=$2 AND date_trunc('milliseconds',updated_at)=$5::timestamptz RETURNING id`,
+        [numericId,userId,publishing ? 'workshopCase' : 'teachingEdition',JSON.stringify(snapshot),expectedUpdatedAt]));
+      if (!rows.length) return NextResponse.json({error: '作品已更新，请重新打开后再确认。'}, {status:409});
+      if (publishing) scheduleActivityCover(work.module_id, numericId, 'case', userId);
+      return NextResponse.json({data:{id:numericId, version:snapshot.version}});
     }
 
     const parameters = (work.parameters && typeof work.parameters === 'object') ? { ...work.parameters } : {};
@@ -127,9 +150,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       ...(expectedUpdatedAt === undefined ? [] : [expectedUpdatedAt])];
     const { rows: updated } = work.module_id === yogaModuleId
       ? await withYogaWorkWrite(client => client.query(sql, values))
-      : await db.query(sql, values);
+      : await withAuthorWorkWrite(client => client.query(sql, values));
     if (!updated.length && expectedUpdatedAt !== undefined) return NextResponse.json({ error: '后台课程已更新，当前修改已保留。' }, { status: 409 });
 
+    if (!parameters.workbenchMusicCandidate) scheduleActivityCover(work.module_id, numericId, 'work', userId);
     return NextResponse.json({ data: updated[0] });
   } catch (error) {
     console.error('[creative-works] PUT failed:', error);

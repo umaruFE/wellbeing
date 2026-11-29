@@ -1,3 +1,4 @@
+import { saveTeachingMaterial } from '../../../../modules/material-management/teachingAssets';
 import { LocalizedText } from '../../../../i18n/LocalizedText.jsx';
 import React from 'react';
 import { Input, message } from 'antd';
@@ -166,7 +167,7 @@ const ipCharacters = [
 const imagePromptBuilders = {
   B1: (values) => `Create a beautiful PPT theme mood background image, textless, no text, no letters, no typography, no watermark, pure illustration. Scene: ${values.scene || 'children English classroom theme'}. Style: ${values.style || 'cute cartoon'}.`,
   B2: (values) => `生成PPT意境海报图，包含图文排版。场景：${values.scene || '课堂主题场景'}。叠加文字：${values.overlayText || '课程主题标题'}。风格：${values.style}。`,
-  B3: (values) => `批量生成统一版式的词汇闪卡。词汇：${(values.flashWords || []).join(', ') || values.words || 'apple, banana'}。${values.includeChinese !== false ? '包含中文释义。' : '不包含中文释义。'}${values.includePhonetic ? '包含音标。' : ''}`,
+  B3: (values) => `批量生成统一版式的词汇闪卡。词汇：${flashcardWords(values).join(', ')}。${values.includeChinese !== false ? '包含中文释义。' : '不包含中文释义。'}${values.includePhonetic ? '包含音标。' : ''}`,
   B4: (values) => `生成故事配图，预留${values.whitespace || '底部'}文字区域。故事场景：${values.storyScene || '儿童绘本故事场景'}。角色描述：${values.storyCharacter || '无指定角色'}。风格：${values.style}。`,
   B5: (values) => `生成活动氛围图。活动主题：${values.theme || '体能'}。活动标题：${values.activityTitle || '课堂活动'}。画面适合PPT课堂导入。风格：${values.style}。`,
   B6: (values) => `生成主题词图谱，场景词汇标注。场景：${values.topicScene || '课堂主题场景'}。标注词汇：${values.topicWords || '至少5个主题词汇'}。`,
@@ -177,16 +178,14 @@ const imagePromptBuilders = {
   B11: (values) => `生成动作示意图。IP角色：${values.character || 'Poppy'}。动作类型：${values.actionType || '瑜伽 / 姿势'}。动作：${(values.actions || [values.action]).filter(Boolean).join(', ')}。要求清晰展示动作姿态，适合TPR课堂。`,
 };
 
-function splitLines(text) {
-  return String(text || '').split(/\n|,|，/).map((item) => item.trim()).filter(Boolean);
+function flashcardWords(values) {
+  const typed = (values.flashDraft || '').split(/[,，\n]/).map((word) => word.trim()).filter(Boolean);
+  return [...new Set([...(values.flashWords || []), ...typed])];
 }
 
 function buildBatchItems(asset, values) {
-  if (asset.code === 'B3') {
-    const words = splitLines(values.words);
-    return words.length ? words : values.flashWords;
-  }
-  if (asset.code === 'B11') return values.actions?.length ? values.actions : [values.action].filter(Boolean);
+  if (asset.code === 'B3') return flashcardWords(values);
+  if (asset.code === 'B11') return values.actions;
   if (asset.code === 'B9') {
     return String(values.storybookContent || '')
       .split(/\r?\n+/)
@@ -900,7 +899,7 @@ function CharacterPicker({ value, onChange }) {
 
 function ActionSelector({ values, setValue }) {
   const { t } = useTranslation();
-  const selected = values.actions || ['Cobra', 'Dolphin pose', 'Mouse pose'];
+  const selected = values.actions || [];
   const [draft, setDraft] = React.useState('');
   const addAction = (action) => {
     const next = action.trim();
@@ -1015,16 +1014,17 @@ function ScenePromptBox({ value, onChange, assetCode }) {
 
 function FlashcardPreview({ word, includeChinese, includePhonetic }) {
   const { t } = useTranslation();
+  if (!word) return null;
   return (
     <div className="ppt-img-section">
       <div className="ppt-img-label">{t('assetPanel.iwEffectPreview')}</div>
       <div className="ppt-b3-preview-stage">
         <div className="ppt-b3-preview-card">
           <div><span>{t('assetPanel.iwAiIllustration')}</span></div>
-          <strong>{word || 'apple'}</strong>
+          <strong>{word}</strong>
           <i />
-          {includeChinese ? <span><LocalizedText id="imageWizardUi.b38d961e70" /></span> : null}
-          {includePhonetic ? <em>/ˈæpl/</em> : null}
+          {includeChinese ? <span>{t('teachingAsset.translation')}</span> : null}
+          {includePhonetic ? <em>{t('teachingAsset.pronunciation')}</em> : null}
         </div>
       </div>
     </div>
@@ -1033,12 +1033,12 @@ function FlashcardPreview({ word, includeChinese, includePhonetic }) {
 
 function FlashcardWordEditor({ values, setValue }) {
   const { t } = useTranslation();
-  const words = values.flashWords || ['apple', 'banana'];
-  const [draft, setDraft] = React.useState('');
+  const words = values.flashWords || [];
+  const draft = values.flashDraft || '';
+  const setDraft = (value) => setValue('flashDraft', value);
   const addWord = () => {
-    const word = draft.trim();
-    if (!word || words.includes(word)) return;
-    setValue('flashWords', [...words, word]);
+    if (!draft.trim()) return;
+    setValue('flashWords', flashcardWords(values));
     setDraft('');
   };
   const removeWord = (word) => setValue('flashWords', words.filter((item) => item !== word));
@@ -1059,7 +1059,7 @@ function FlashcardWordEditor({ values, setValue }) {
           placeholder={t('assetPanel.iwInputVocabHint')}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
               addWord();
             }
@@ -1074,7 +1074,7 @@ function FlashcardWordEditor({ values, setValue }) {
             <input type="checkbox" checked={!!values.includePhonetic} onChange={(event) => setValue('includePhonetic', event.target.checked)} />
             {t('assetPanel.iwIncludePhonetic')}
           </label>
-          <span>{words.length} {t('assetPanel.iwWordCount')}</span>
+          <span>{flashcardWords(values).length} {t('assetPanel.iwWordCount')}</span>
         </div>
       </div>
     </div>
@@ -1091,6 +1091,8 @@ function FocusedImageForm({ asset, values, setValue, onGenerate }) {
   const isKnowledgeImage = asset.code === 'B8';
   const isComicImage = asset.code === 'B10';
   const isActionImage = asset.code === 'B11';
+  const needsInput = (isFlashcard && !flashcardWords(values).length)
+    || (isActionImage && !values.actions?.length) || (isComicImage && !values.phrase?.trim());
   return (
     <div className="ppt-img-flow">
       <div className="ppt-img-flow-body">
@@ -1282,7 +1284,7 @@ function FocusedImageForm({ asset, values, setValue, onGenerate }) {
           <>
             <FlashcardWordEditor values={values} setValue={setValue} />
             <FlashcardPreview
-              word={(values.flashWords || ['apple'])[0]}
+              word={flashcardWords(values)[0]}
               includeChinese={values.includeChinese !== false}
               includePhonetic={!!values.includePhonetic}
             />
@@ -1306,7 +1308,7 @@ function FocusedImageForm({ asset, values, setValue, onGenerate }) {
         </div>
       </div>
       <div className="ppt-inline-footer ppt-img-footer">
-        <button type="button" className="ppt-primary-btn" onClick={onGenerate}>
+        <button type="button" className="ppt-primary-btn" disabled={needsInput} onClick={onGenerate}>
           <Sparkles size={14} />{t('assetPanel.iwGenerateImage')}
         </button>
       </div>
@@ -1763,7 +1765,7 @@ function ImageTypeContent({ asset, values, setValue }) {
   );
 }
 
-export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChange, insertLabel }) {
+export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChange, insertLabel, personalLibrary = false }) {
   const { t, i18n } = useTranslation();
   const isEn = i18n.language?.startsWith('en');
   const [stage, setStage] = React.useState('form');
@@ -1782,10 +1784,11 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
     comicStyle: isEn ? 'Q-version cute' : 'Q版萌系',
     character: 'Poppy',
     action: isEn ? 'Standing Stretch' : '站立伸展',
-    actions: ['Cobra', 'Dolphin pose', 'Mouse pose'],
+    actions: [],
     actionType: isEn ? 'Yoga / Pose' : '瑜伽 / 姿势',
-    words: 'apple\nbanana',
-    flashWords: ['apple', 'banana'],
+    words: '',
+    flashWords: [],
+    flashDraft: '',
     includeChinese: true,
     includePhonetic: false,
     comicDialogue: true,
@@ -1818,6 +1821,7 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
   }, [asset.code, asset.title, onTitleChange, stage]);
 
   const handleGenerate = React.useCallback(async () => {
+    const originatingSession = localStorage.getItem('token');
     setStage('generating');
     setErrorMessage('');
     try {
@@ -1832,14 +1836,14 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
         height: item.height,
       }));
       const completedResults = await Promise.all(nextResults.map(pollGeneratedImage));
+      if (originatingSession !== localStorage.getItem('token')) return;
       const savedResults = await Promise.all(completedResults.map(async (item) => {
         if (!item?.url) return item;
         try {
-          const saved = await apiService.post('/api/ppt-images', {
-            name: item.title || asset.title,
-            imageUrl: item.url,
-            tags: ['AI生成', asset.code, response.imageSubtype].filter(Boolean),
-          });
+          const details = { name: item.title || asset.title, tags: ['AI生成', asset.code, response.imageSubtype].filter(Boolean) };
+          const saved = personalLibrary
+            ? await saveTeachingMaterial('image', { ...details, url: item.url })
+            : await apiService.post('/api/ppt-images', { ...details, imageUrl: item.url });
           return { ...item, libraryId: saved.data?.id, savedToLibrary: true };
         } catch (saveError) {
           console.error('[ImageAssetWizard] 自动保存生成图片失败:', saveError);
@@ -1853,10 +1857,10 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
       setSelectedIndex(0);
       setStage('result');
     } catch (error) {
-      setErrorMessage(error.message || t('assetPanel.iwGenFailed'));
+      setErrorMessage(/n8n call failed/i.test(error.message) ? t('teachingAsset.serviceError') : error.message || t('assetPanel.iwGenFailed'));
       setStage('form');
     }
-  }, [asset, t, values]);
+  }, [asset, personalLibrary, t, values]);
 
   const handleSaveOnly = React.useCallback(async () => {
     const selectedResult = results[selectedIndex] || results[0];
@@ -1866,20 +1870,19 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
     }
 
     try {
-      await apiService.post('/api/ppt-images', {
-        name: selectedResult.title || asset.title,
-        imageUrl: selectedResult.url,
-        tags: [
-          asset.code,
-          selectedResult.imageSubtype || selectedResult.assetCode || asset.code,
-          t('assetPanel.iwAiIllustration'),
-        ].filter(Boolean),
-      });
+      if (selectedResult.savedToLibrary) return selectedResult.libraryId;
+      const details = { name: selectedResult.title || asset.title, tags: ['AI生成', asset.code] };
+      const saved = personalLibrary
+        ? await saveTeachingMaterial('image', { ...details, url: selectedResult.url })
+        : await apiService.post('/api/ppt-images', { ...details, imageUrl: selectedResult.url });
+      setResults((items) => items.map((item) => item === selectedResult
+        ? { ...item, savedToLibrary: true, libraryId: saved.data?.id } : item));
       message.success(t('assetPanel.iwSavedToLibrary'));
+      return saved.data?.id;
     } catch (error) {
       message.error(error.message || t('assetPanel.iwSaveFailed'));
     }
-  }, [asset, results, selectedIndex, t]);
+  }, [asset, personalLibrary, results, selectedIndex, t]);
 
   const handleDownloadAll = React.useCallback(async () => {
     const downloadableResults = results.filter((item) => item?.url);
@@ -1926,7 +1929,12 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
         onSaveOnly={handleSaveOnly}
         onDownloadAll={['B3', 'B9', 'B11'].includes(asset.code) ? handleDownloadAll : undefined}
         insertLabel={insertLabel || (values.placement === 'background' ? t('assetPanel.iwSetAsBackground') : undefined)}
-        onInsert={() => {
+        onInsert={async () => {
+          if (personalLibrary) {
+            const id = await handleSaveOnly();
+            if (id) onInsert('image', { libraryId: id });
+            return;
+          }
           if (asset.code === 'B3' || asset.code === 'B9') {
             const completedItems = results.filter((item) => item?.url);
             onInsert('image', {
@@ -1962,7 +1970,7 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
           setValue={setValue}
           onGenerate={handleGenerate}
         />
-        {errorMessage ? <div className="ppt-img-ai-tip">{errorMessage}</div> : null}
+        {errorMessage ? <div role="alert" className="ppt-img-ai-tip">{errorMessage}</div> : null}
       </>
     );
   }
@@ -1971,7 +1979,7 @@ export function ImageAssetWizard({ asset, onBack, onClose, onInsert, onTitleChan
     return (
       <>
         <StorybookImageWizard values={values} setValue={setValue} onGenerate={handleGenerate} />
-        {errorMessage ? <div className="ppt-img-ai-tip">{errorMessage}</div> : null}
+        {errorMessage ? <div role="alert" className="ppt-img-ai-tip">{errorMessage}</div> : null}
       </>
     );
   }

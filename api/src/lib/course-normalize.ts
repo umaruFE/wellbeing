@@ -120,3 +120,39 @@ export function normalizeStepsForPhase(steps: any[], phaseKey: string, duration:
   normalizePhaseDurations(wrapper, duration);
   return wrapper[phaseKey].steps;
 }
+
+// Model output occasionally closes a phase object before its steps array. Preserve strings and values.
+export function closeLessonContainers(text: string): string {
+  const closing: string[] = [];
+  let result = '';
+  let quoted = false;
+  let escaped = false;
+  const phaseProperty = new RegExp(',\\s*"(engage|empower|execute|elevate)"\\s*:\\s*\\{', 'y');
+  let phaseDepth: number | undefined;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (!quoted && character === ',') {
+      phaseProperty.lastIndex = index;
+      const property = phaseProperty.exec(text);
+      if (property?.[1] === 'engage') phaseDepth = closing.length;
+      if (property && phaseDepth !== undefined) {
+        while (closing.length > phaseDepth) result += closing.pop();
+      }
+    }
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === '"') quoted = false;
+    } else if (character === '"') quoted = true;
+    else if (character === '[') closing.push(']');
+    else if (character === '{') closing.push('}');
+    else if (character === ']' || character === '}') {
+      if (!closing.length && !text.slice(index).replace(/[}\]\s]/g, '')) break;
+      if (!closing.includes(character)) return text;
+      while (closing.at(-1) !== character) result += closing.pop();
+      closing.pop();
+    }
+    result += character;
+  }
+  return quoted ? text : result + closing.reverse().join('');
+}
