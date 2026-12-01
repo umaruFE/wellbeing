@@ -41,7 +41,6 @@ body.fr-workflow-route-active .header{display:none}
 .fr-autosave.is-error { color: var(--color-error, #b74860); }
 .fr-autosave-spinner { animation: fr-autosave-spin .8s linear infinite; }
 .fr-workflow-language > button { min-height: var(--wb-control-sm); }
-.fr-workflow-language:focus-within > div { visibility: visible; opacity: 1; }
 .fr-course-steps {
   display: flex;
   align-items: stretch;

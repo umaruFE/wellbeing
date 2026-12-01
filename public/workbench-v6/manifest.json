@@ -11,13 +11,13 @@
   },
   "generator": {
     "path": "scripts/package-workbench.py",
-    "sha256": "aec5a2c7a97de909a1350fa5460ed78c6a251d505b3a1112952f1cb2fe6a19e6"
+    "sha256": "c23318a071184920e441053a06fe7ab1089163e2605765bd549575573be8a06d"
   },
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "2a1fd8cc1d5ed61ad138f9802019e7b360324dff2d0acb183c2f5f414af5d801",
-      "bytes": 755055,
+      "sha256": "0825cd392bcbe363e2e3f78a219058780a964bfcdc7139ec7616e24e7ad627bf",
+      "bytes": 755650,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -131,8 +131,8 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "d88e592ad834fa1085cb29d7d59bb7efad102247a1ffa4dbe355d1495d98032d",
-          "bytes": 28027
+          "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
+          "bytes": 28144
         },
         {
           "file": "workbench-api.js",
@@ -144,8 +144,8 @@
     },
     "music": {
       "file": "music.html",
-      "sha256": "5210491e9b9d3f4d3d00571ba7c787a1a401d03d451282acdde34c2a4b144d6b",
-      "bytes": 4568732,
+      "sha256": "ed1dfd0ee7a0c4469be7edb41d5aa0ed8a16511f1eddce1f0d2caa94c12cb457",
+      "bytes": 4573675,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -278,8 +278,8 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "d88e592ad834fa1085cb29d7d59bb7efad102247a1ffa4dbe355d1495d98032d",
-          "bytes": 28027
+          "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
+          "bytes": 28144
         },
         {
           "file": "workbench-api.js",
@@ -291,8 +291,8 @@
     },
     "yoga": {
       "file": "yoga.html",
-      "sha256": "d08d4c712dea0f7cfdfc5904485ecd9cab4dcd476371a32a8c42b52befad716d",
-      "bytes": 6502462,
+      "sha256": "980ee0a50d14209490bd475e650cf5f3b0343d1476526f0fba3e9d5f7f13d581",
+      "bytes": 6502596,
       "extractedDocument": {
         "sha256": "580890f00d665a5ee678c4642cc0a438f5530023d0cb7aa0fe19afb46dcf931d",
         "bytes": 6406089
@@ -425,8 +425,8 @@
           },
           {
             "path": "workbench-ui/yoga/app.js",
-            "sha256": "a635f4b0a68d6c1337beed014674f563ea282e093139f2cb72e87ce91628c604",
-            "bytes": 1686411
+            "sha256": "4016d76a1519b47dd33bc0f0f9fc10b11eb3320a98ed3733c0dbf1ee1ea3c570",
+            "bytes": 1686545
           },
           {
             "path": "workbench-ui/yoga/wonder-case.js",
@@ -1208,8 +1208,9 @@
     {
       "path": "starlight-preview.html",
       "source": "prototype/prep-workbench-six-modules-v1/starlight-preview.html",
-      "sha256": "346338cda788f0f921bcbd822b3f5abe96e7a9ba53ab8227d546e261d383be47",
-      "bytes": 3042025
+      "sha256": "fd2444ce63052f454efd701f059e9a7038748fea2b90589d495da3213e6c601d",
+      "bytes": 3045779,
+      "maintainedSource": "public/workbench-v6/starlight-preview.html"
     }
   ],
   "storage": {
@@ -1235,7 +1236,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 128,
-    "bytesExcludingManifest": 97321545,
+    "bytesExcludingManifest": 97331088,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1243,8 +1244,8 @@
     {
       "file": "song-music-backend.js",
       "source": "workbench-ui/song-music-backend.js",
-      "sha256": "d88e592ad834fa1085cb29d7d59bb7efad102247a1ffa4dbe355d1495d98032d",
-      "bytes": 28027
+      "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
+      "bytes": 28144
     },
     {
       "file": "workbench-api.js",

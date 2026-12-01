@@ -3576,7 +3576,7 @@ body:not(.duel-mode) #foundBadge{display:none}
 #duelRoom .duel-score-rules small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:#6e795f}
 #duelRoom .duel-finish{font-size:17px;padding:8px 16px}
 #duelRoom .duel-finish[data-award="first"],#duelRoom .duel-finish[data-award="together"]{background:#f8e4a7;border-color:#96844d;color:#3c5035}
-#duelRoom .duel-countdown.is-go{font-size:clamp(42px,7vw,88px);background:transparent;backdrop-filter:none;text-shadow:0 2px 0 #fff9e8}
+#duelRoom .duel-countdown.is-go{pointer-events:none;font-size:clamp(42px,7vw,88px);background:transparent;backdrop-filter:none;text-shadow:0 2px 0 #fff9e8}
 @media(max-width:700px){#duelRoom .duel-score-rules{font-size:11px}#duelRoom .duel-score-rules small{font-size:11px}#duelRoom .duel-finish{font-size:14px;padding:7px 10px}}
 
 /* One border belongs to the trigger; no nested native select / outer pill. */
@@ -4133,7 +4133,7 @@ body:not(.duel-mode) #foundBadge{display:none}
           <canvas id="pad" width="1000" height="500" aria-label="Drawing area: draw the word using a mouse, pen or finger"></canvas>
           <div class="canvas-empty" id="canvasEmpty" aria-hidden="true">
             <svg class="empty-doodle" viewBox="0 0 100 94" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M24 77c-13 1-16 7-6 9 9 2 21-2 28-6 9-5 23-8 31-3 6 3 3 8-6 8" stroke-dasharray="4 5"/><g transform="rotate(13 49 44)"><path d="m34 65 7-24 16-25a6 6 0 0 1 10 6L51 47 34 65Z" fill="#f3df9d"/><path d="m41 41 10 6m4-28 10 6M34 65l4-10 5 4-9 6Z" fill="#899c82"/><path d="m46 40 12-18"/></g><path d="m79 39 3 7 8 1-6 5 1 8-6-4-7 4 2-8-6-5 8-1 3-7Z" fill="#e8eddb"/><path d="M17 27v9m-4-4h9m53-18 4-4M23 49l-6-2"/></svg>
-            <strong>Let’s draw!</strong><span id="emptyHint">Draw the word. Pause your pen and Edi will guess.</span>
+            <strong>Let’s draw!</strong><span id="emptyHint">Draw the word. Edi will guess as you draw.</span>
           </div>
           <div class="found-badge" id="foundBadge"></div><div id="practicePausedNotice" class="practice-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume to keep drawing.</span></div>
         </div>
@@ -4319,20 +4319,10 @@ body:not(.duel-mode) #foundBadge{display:none}
 
 <div class="overlay" id="connectionOverlay">
   <div class="modal connection-modal demo-connection" role="dialog" aria-modal="true" aria-labelledby="connectionTitle" tabindex="-1">
-    <button type="button" class="modal-close" onclick="closeConnectionDetails()" title="Close demo information" aria-label="Close demo information">×</button>
-    <div class="modal-eyebrow"><span class="modal-symbol" aria-hidden="true">✦</span> LOCAL DEMO · Offline Demo</div>
-    <h2 id="connectionTitle">Offline demo ready</h2>
-    <p class="desc" id="connectionHelp">Draw a few lines, then pause for about 1.2 seconds for your buddy to guess. Drawing again cancels the current guess. This offline demo uses preset outcomes, not real image recognition.</p>
-    <dl class="connection-facts">
-      <div><dt>Version</dt><dd>2026.11.17 · English Classroom V1.7.2</dd></div>
-      <div><dt>Demo status</dt><dd id="connectionStage">Local demo</dd></div>
-      <div><dt>Result source</dt><dd id="connectionResult">Preset outcomes</dd></div>
-      <div><dt>Opened as</dt><dd id="connectionEnvironment">HTML file</dd></div>
-      <div><dt>Guessing method</dt><dd id="connectionModel">No real image recognition</dd></div>
-      <div><dt>Ready since</dt><dd id="connectionTime">Ready</dd></div>
-    </dl>
-    <p class="connection-note demo-explanation">Choose a preset outcome in Settings. Scores and times demonstrate the game flow only. Drawings stay on this device and are not sent to a service.</p>
-    <div class="row"><button type="button" class="btn primary" id="connectionRetry" onclick="retryRecognition()">Reset Demo</button><button type="button" class="btn plain" onclick="closeConnectionDetails()">Back to Drawing</button></div>
+    <button type="button" class="modal-close" onclick="closeConnectionDetails()" title="Close drawing recognition details" aria-label="Close drawing recognition details">×</button>
+    <h2 id="connectionTitle">Live drawing guesses</h2>
+    <p class="desc">Your buddy looks at your drawing as you add lines. Only the ink on your board is sent for recognition.</p>
+    <div class="row"><button type="button" class="btn primary" id="connectionRetry" onclick="retryRecognition()">Look again</button><button type="button" class="btn plain" onclick="closeConnectionDetails()">Back to Drawing</button></div>
   </div>
 </div>
 
@@ -4432,8 +4422,8 @@ body:not(.duel-mode) #foundBadge{display:none}
 <!-- Word Meeting Modal — title, word, matching picture, example sentence -->
 <div class="overlay" id="winOverlay">
   <div class="modal win-modal" role="dialog" aria-modal="true" aria-labelledby="meetTitle" tabindex="-1">
-    <div class="modal-eyebrow"><span class="modal-symbol" aria-hidden="true">✦</span> SIMULATED SUCCESS · Demo result</div>
-    <h2 id="meetTitle">Edi guessed it!</h2><p class="demo-result-note">This guess uses a preset demo outcome.</p>
+    <div class="modal-eyebrow"><span class="modal-symbol" aria-hidden="true">✦</span> WORD FOUND</div>
+    <h2 id="meetTitle">Edi guessed it!</h2>
     <div class="word-pic" id="wordPic" aria-hidden="true">✎</div>
     <div class="word-line">
       <span class="word-big" id="winWord">apple</span>
@@ -4520,8 +4510,8 @@ body:not(.duel-mode) #foundBadge{display:none}
 <script>
 
 /* ================= Local demo initialization ================= */
-let cloud = null;
-let recognitionState = "connecting";
+
+const recognitionState = "ready";
 
 /* ================= Friends ================= */
 /* character art is embedded as data URIs so the single HTML file works
@@ -4698,10 +4688,11 @@ function penIsResting() { return idleSeconds() >= IDLE_DONE; }
 /* ================= State ================= */
 let words = [];
 let target = "", strokeCount = 0, strokes = [], cur = null;
+let practiceAnswer = '';
 let tickTimers = [];
 let finished = false, finderName = "", roundToken = 0;
 let soundOn = true, roundStart = 0;
-let visionModel = null, busy = false;
+
 let prefetch = null, autoSentencePending = false;
 let drawBag = [];
 const FRIEND_GOAL = 3;
@@ -4797,124 +4788,144 @@ function demoSentenceFor(word) {
   return label ? `Let's say “${label}” together.` : "Let's learn a new word.";
 }
 
-/* Explicit local DEMO: scripted guesses only; no image recognition or AI service. */
-let connectionEpoch = 0, modelAbort = null, guessAbort = null, reconnectTimer = null;
-let demoActiveRequest = null, demoSchedulerTimer = null, demoSchedulerGeneration = 0;
-let recognitionReport = {
-  title: "DEMO · Local demo ready",
-  help: "Draw a few lines, then pause for about 1.2 seconds for your buddy to guess. Drawing again cancels the current guess. This offline demo uses preset outcomes, not real image recognition.",
-  stage: "Local preset demo", status: null, code: "DEMO_LOCAL", time: ""
-};
-
-function recognitionError(code) {
-  const error = new Error(code);
-  error.code = code;
-  return error;
+// Each board has its own clock, in-flight snapshot and last visible prediction.
+const liveDrawings = new Map();
+const duelSlots = ['blue', 'gold'];
+function resetLiveDrawing(slot) {
+  const state = liveDrawings.get(slot);
+  if (!state) return;
+  liveDrawings.delete(slot);
+  clearTimeout(state.timer);
+  state.request?.abort();
 }
-
-function demoRequestIsCurrent(request) {
-  return !!request && demoActiveRequest === request
-    && !request.controller.signal.aborted
-    && guessAbort === request.controller
-    && request.epoch === connectionEpoch
-    && request.token === roundToken && request.word === target
-    && request.character === activeBuddy() && request.state === request.character.state
-    && !finished && !gateClosed && !duel && !request.state.found;
+function liveBoard(slot) {
+  if (slot === 'solo') return !duel && !duelSetupOpen && !finished && !gateClosed && !practicePaused && strokeCount ? pad : null;
+  const side = duel?.sides[duelSlots.indexOf(slot)];
+  return duel?.phase === 'playing' && side && !side.done && side.input.getStrokeCount() ? side.input.canvas : null;
 }
-
-function syncDemoControls() {
-  if (typeof syncDirectorUI === 'function') syncDirectorUI();
-}
-
-function renderConnectionDetails() {
-  const text = (id, value) => {
-    const node = document.getElementById(id);
-    if (node) node.textContent = value;
-  };
-  text("connectionTitle", recognitionReport.title);
-  text("connectionHelp", recognitionReport.help);
-  text("connectionStage", recognitionReport.stage);
-  text("connectionResult", "DEMO · Local simulated outcomes; no AI service");
-  text("connectionTime", recognitionReport.time || "Works without a network connection");
-  text("connectionEnvironment", location.protocol === "file:" ? "Local HTML file" : "Web page");
-  text("connectionModel", "Preset demo, no image recognition");
-  const button = document.getElementById("connectionRetry");
-  if (button) {
-    button.disabled = false;
-    button.textContent = "Reset demo";
-    button.title = "Keep the drawing, cancel the current simulated guess and reset. No service connection.";
+function drawingSnapshot(board) {
+  // Scale first to bound the pixel scan on high-DPI boards. Only pen pixels
+  // are on this transparent canvas; the word and example art live in the DOM.
+  const ink = document.createElement('canvas');
+  const scale = 384 / Math.max(board.width, board.height, 1);
+  ink.width = Math.max(1, Math.round(board.width * scale));
+  ink.height = Math.max(1, Math.round(board.height * scale));
+  const ctx = ink.getContext('2d');
+  ctx.drawImage(board, 0, 0, ink.width, ink.height);
+  const pixels = ctx.getImageData(0, 0, ink.width, ink.height).data;
+  let left = ink.width, right = -1, top = ink.height, bottom = -1;
+  for (let y = 0; y < ink.height; y++) for (let x = 0; x < ink.width; x++) {
+    if (pixels[(y * ink.width + x) * 4 + 3] < 32) continue;
+    left = Math.min(left,x); right = Math.max(right,x);
+    top = Math.min(top,y); bottom = Math.max(bottom,y);
   }
-  syncDemoControls();
+  const width = right - left + 1, height = bottom - top + 1;
+  if (Math.max(width, height) < 9 || width < 1 || height < 1) return null;
+  const frame = document.createElement('canvas');
+  frame.width = frame.height = 384;
+  const paper = frame.getContext('2d'), fit = Math.min(328 / width, 328 / height, 3);
+  paper.fillStyle = '#fff'; paper.fillRect(0, 0, 384, 384);
+  paper.drawImage(ink, left, top, width, height, (384 - width * fit) / 2, (384 - height * fit) / 2, width * fit, height * fit);
+  return frame.toDataURL('image/png');
 }
-
-function openConnectionDetails() {
-  renderConnectionDetails();
-  document.getElementById("connectionOverlay")?.classList.add("show");
+function repaintGuess(slot) {
+  if (slot === 'solo') renderChars();
+  else paintDuelSide(duelSlots.indexOf(slot));
 }
-
-function closeConnectionDetails() {
-  document.getElementById("connectionOverlay")?.classList.remove("show");
+function matchesDrawing(guess, word) {
+  const normalize = value => String(value || '').toLowerCase().trim().replace(/^(?:a|an|the)\s+/, '').replace(/[-\s]+/g, ' ');
+  const a = normalize(guess), b = normalize(word);
+  return !!a && (a === b || a === b + 's' || b === a + 's');
 }
-
-function cancelDemoRequest() {
-  const request = demoActiveRequest;
-  request?.controller.abort();
-  if (!request || demoActiveRequest !== request) return;
-  demoActiveRequest = null;
-  if (guessAbort === request.controller) guessAbort = null;
-  busy = false;
-  if (request.character.state === request.state) {
-    delete request.state.demoPhase;
-    request.state.thinking = false;
-    request.state.guessedAt = 0;
-    if (!request.state.found) request.state.text = "";
+function confirmableGuess(slot) {
+  const live = liveDrawings.get(slot);
+  return live?.status === 'checked' ? null : live?.guess;
+}
+function checkedGuess(slot) {
+  const live = liveDrawings.get(slot);
+  return live?.status === 'checked' ? live.guess : null;
+}
+function checkDrawingAnswer(slot, manual = false) {
+  const guess = confirmableGuess(slot);
+  if (!guess) return;
+  const word = slot === 'solo' ? target : duel.order[duel.roundIndex];
+  if (matchesDrawing(guess, word)) {
+    if (slot === 'solo') {
+      finishPracticeContact();
+      friendSeesIt(activeBuddy(), guess);
+    } else completeDuelSide(duelSlots.indexOf(slot), guess);
+  } else if (manual) {
+    // A pending request must not replace the answer the teacher just confirmed.
+    const live = liveDrawings.get(slot);
+    resetLiveDrawing(slot);
+    liveDrawings.set(slot, {...live, request:null, timer:null, dirty:false, status:'checked'});
+    repaintGuess(slot);
   }
 }
-
-async function initModel() {
-  ++connectionEpoch;
-  clearTimeout(reconnectTimer);
-  reconnectTimer = null;
-  modelAbort?.abort();
-  modelAbort = null;
-  guessAbort?.abort();
-  cancelDemoRequest();
-  guessAbort = null;
-  busy = false;
-  practiceFeedback = '';
-  practiceRetryAfter = null;
-  if (strokeCount && !cur) lastStrokeAt = Date.now();
-  if (!finished) resetBuddyMotion();
-  cloud = {demo: true};
-  visionModel = {id: "demo-script", name: "Preset demo, no image recognition"};
-  recognitionState = "ready";
-  recognitionReport = {
-    title: "DEMO · Local demo ready",
-    help: "Draw a few lines, then pause for about 1.2 seconds for your buddy to guess. Drawing again cancels the current guess. This offline demo uses preset outcomes, not real image recognition.",
-    stage: "Local preset demo", status: null, code: "DEMO_LOCAL",
-    time: new Date().toLocaleTimeString("zh-CN", {hour12: false})
-  };
-  renderChars();
-  renderConnectionDetails();
+function queueDrawingGuess(slot) {
+  if (!liveBoard(slot)) { resetLiveDrawing(slot); return; }
+  let state = liveDrawings.get(slot);
+  if (!state || state.status === 'checked') {
+    state = {timer:null, request:null, dirty:false, last:0, guess:null, status:'watching', failures:0};
+    liveDrawings.set(slot, state);
+  }
+  state.dirty = true;
+  scheduleDrawingGuess(slot, state);
 }
-
-function retryRecognition() { return initModel(); }
-
-function setRecognitionFailure(error, stage) {
-  cancelDemoRequest();
-  practiceFeedback = 'retry';
-  practiceRetryAfter = practiceStrokeSerial;
-  recognitionState = "ready";
-  cloud = {demo: true};
-  visionModel = {id: "demo-script", name: "Preset demo, no image recognition"};
-  recognitionReport = {
-    title: "DEMO · Local demo paused",
-    help: "The demo did not finish. Draw another line and pause to try again. Results are simulated locally; no AI service is used.",
-    stage: stage || "Local simulated game", status: null, code: "DEMO_LOCAL",
-    time: new Date().toLocaleTimeString("zh-CN", {hour12: false})
-  };
-  renderChars();
-  renderConnectionDetails();
+function scheduleDrawingGuess(slot, state) {
+  if (!state.dirty || state.timer !== null || state.request || liveDrawings.get(slot) !== state) return;
+  const interval = state.failures ? 4000 : 1900;
+  const delay = state.last ? Math.max(0, state.last + interval - Date.now()) : 500;
+  state.timer = setTimeout(async () => {
+    state.timer = null;
+    const board = liveBoard(slot);
+    if (!board || liveDrawings.get(slot) !== state) return;
+    state.dirty = false;
+    const image = drawingSnapshot(board);
+    if (!image) return;
+    state.last = Date.now();
+    const request = new AbortController();
+    state.request = request;
+    state.status = 'thinking';
+    repaintGuess(slot);
+    try {
+      const result = await window.__doodleRuntimeBridge.guess(slot, image, request.signal);
+      if (liveDrawings.get(slot) !== state || !liveBoard(slot)) return;
+      state.failures = 0;
+      state.guess = result.guess;
+      state.status = state.guess ? 'guessing' : 'unclear';
+      if (result.confidence >= .65) checkDrawingAnswer(slot);
+    } catch (_) {
+      if (liveDrawings.get(slot) !== state) return;
+      state.status = 'unavailable'; state.guess = null;
+      if (++state.failures === 1) state.dirty = true;
+    } finally {
+      if (liveDrawings.get(slot) === state) {
+        state.request = null;
+        repaintGuess(slot);
+        if (liveBoard(slot)) scheduleDrawingGuess(slot, state);
+      }
+    }
+  }, delay);
+}
+function guessBubble(slot) {
+  const s = liveDrawings.get(slot);
+  if (s?.status === 'unavailable') return ['I can’t see the drawing right now.', 'Keep drawing and I’ll try again.'];
+  if (s?.status === 'checked') return [s.guess, 'Different from the target word. Add another detail.'];
+  if (s?.guess) return ['Is it ' + s.guess + '?', 'Keep adding details.'];
+  if (s?.status === 'thinking') return ['Let me look…', 'You can keep drawing.'];
+  if (s?.status === 'unclear') return ['One more clue?', 'Add another detail for me.'];
+  return ['Draw a picture!', 'I’ll guess as you draw.'];
+}
+function syncDemoControls() { syncDirectorUI(); }
+function openConnectionDetails() { document.getElementById("connectionOverlay").classList.add("show"); }
+function closeConnectionDetails() { document.getElementById("connectionOverlay").classList.remove("show"); }
+function retryRecognition() {
+  for (const slot of ['solo', ...duelSlots]) {
+    resetLiveDrawing(slot);
+    queueDrawingGuess(slot);
+  }
+  closeConnectionDetails();
 }
 
 /* ================= Lessons & word garden ================= */
@@ -5231,13 +5242,13 @@ const endStroke = () => finishPracticeContact();
 function undo() {
   if (duel || practicePaused || finished || !practiceHistory.length || cur || practiceContact) return;
   strokes = practiceHistory.pop(); strokeCount = strokes.length;
-  refreshBuddyObservation(); redraw(); renderChars();
+  resetLiveDrawing('solo'); refreshBuddyObservation(); redraw(); queueDrawingGuess('solo'); renderChars();
 }
 function clearPad() {
   if (duel || practicePaused || finished || !strokeCount || cur || practiceContact) return;
   rememberPracticeInk();
   strokes = []; strokeCount = 0;
-  refreshBuddyObservation(); redraw(); renderChars();
+  resetLiveDrawing('solo'); refreshBuddyObservation(); redraw(); queueDrawingGuess('solo'); renderChars();
 }
 function redraw() {
   ctx.clearRect(0, 0, pad.width, pad.height);
@@ -6747,6 +6758,9 @@ function getBuddyPhase(c, now = Date.now()) {
   if (["watching","thinking","guessing"].includes(st.demoPhase)) return st.demoPhase;
   if (st.thinking) return "thinking";
   if (st.guessedAt && now - st.guessedAt < 2400) return "guessing";
+  const live = liveDrawings.get('solo');
+  if (live?.guess) return "guessing";
+  if (live?.status === 'thinking') return "thinking";
   if (cur) return "drawing";
   return strokeCount > 0 ? "watching" : "idle";
 }
@@ -6807,11 +6821,12 @@ function renderChars() {
   guess.classList.toggle("thinking",phase === "thinking");
   const confirm = document.getElementById('confirmPractice');
   confirm.disabled = !practiceCanGuess();
-  setBuddyText(guess, st.found ? target + '!' : strokeCount ? 'What do you think it is?' : 'Draw a picture!');
-  setBuddyText(card.querySelector(".bubble-caption"), st.found ? "Great drawing!" : "Ask your partner to guess. Your teacher confirms the answer.");
-  setBuddyText(card.querySelector(".buddy-announcement"), st.found ? "Teacher confirmed: " + target : "");
+  const [message, caption] = guessBubble('solo');
+  setBuddyText(guess, st.found ? practiceAnswer + '!' : message);
+  setBuddyText(card.querySelector(".bubble-caption"), st.found ? "Great drawing!" : caption);
+  setBuddyText(card.querySelector(".buddy-announcement"), st.found ? "Answer confirmed: " + practiceAnswer : "");
   card.querySelector(".connection-actions").hidden = recognitionState !== "offline";
-  setBuddyText(document.getElementById("emptyHint"),`Draw the word. Pause your pen and ${c.name} will guess.`);
+  setBuddyText(document.getElementById("emptyHint"),`Draw the word. ${c.name} will guess as you draw.`);
   updateBuddyPreviewButton();
   syncDemoControls();
 }
@@ -6833,7 +6848,6 @@ function resetBuddyMotion() {
 function refreshBuddyObservation() {
   resetBuddyTracking();
   if (finished) return;
-  cancelDemoRequest();
   lastStrokeAt = Date.now();
   clearTimeout(buddyGuessTimer); buddyGuessTimer = null;
   const c = activeBuddy();
@@ -6940,8 +6954,7 @@ function confirmBuddy() {
   closeBuddyPicker();
   const c = activeBuddy();
   if (previous !== pickerSel) {
-    guessAbort?.abort();
-    resetBuddyMotion();
+      resetBuddyMotion();
     if (!finished) c.state = {text:"",thinking:false,found:false,mood:"",moodText:"",tries:0,lastTry:0,seen:strokeCount,guessedAt:0};
   }
   renderChars();
@@ -6956,16 +6969,17 @@ function normalizeWord(s) {
 
 /* a friend recognised the word — the drawing speaks! no competition:
    whoever sees it first just gets to say it out loud, the others agree */
-function friendSeesIt(c) {
+function friendSeesIt(c, answer) {
+  practiceAnswer = answer;
   c.state.found = true;
-  c.state.text = "I see it — " + target + "!";
+  c.state.text = "I see it — " + answer + "!";
   c.state.mood = "found"; c.state.moodText = "sees it";
   onDiscovered(c);
 }
 
 function confirmPracticeAnswer() {
   if (!practiceCanGuess()) return;
-  friendSeesIt(activeBuddy());
+  checkDrawingAnswer('solo', true);
 }
 
 /* ================= Word gallery — review wall (this visit only) ================= */
@@ -6982,9 +6996,9 @@ function snapshotArt() {
   return t.toDataURL("image/png");
 }
 function addGallery(word, status) {
-  if (galleryAdded) { markGallery(word, status); return; }  // keep one artwork per round
+  if (galleryAdded) { markGallery(word, status); return; }
   galleryAdded = true;
-  galleryItems.push({ id: ++galleryId, word, img: snapshotArt(), status: status || "growing" });
+  galleryItems.push({ id: ++galleryId, word, promptWord: target, img: snapshotArt(), status: status || "growing" });
   while (galleryItems.length > 30) galleryItems.shift();
   renderGallery();
 }
@@ -6996,15 +7010,15 @@ function deleteCard(id) {
 /* if the word was already collected this round (e.g. time-up) and is discovered
    later, gently upgrade its state instead of adding a duplicate */
 function markGallery(word, status) {
-  const mine = galleryItems.filter(f => f.word === word);
+  const mine = galleryItems.filter(f => !f.team && (f.promptWord || f.word) === target);
   const item = mine[mine.length - 1];
-  if (item && item.status !== status) { item.status = status; renderGallery(); }
+  if (item) { item.word = word; item.status = status; renderGallery(); }
 }
 function renderGallery() {
   const g = galleryItems.slice().reverse();
   document.getElementById("galleryWrap").style.display = g.length ? "" : "none";
   document.getElementById("galleryCount").textContent = g.length;
-  document.getElementById("gallery").innerHTML = g.map(f => `<div class="g-frame ${f.status === "found" ? "found" : "growing"}" role="button" tabindex="0" onkeydown="if(event.target===event.currentTarget &amp;&amp; (event.key==='Enter'||event.key===' ')){event.preventDefault();speakWord(${jsArg(f.word)});}" onclick="speakWord(${jsArg(f.word)})" aria-label="Hear ${escapeHTML(f.word)}"><img src="${f.img}" alt="${escapeHTML(f.word)}"><span>${escapeHTML(f.word)}</span><button class="redo-btn" onclick="event.stopPropagation();redrawWord(${jsArg(f.word)})" title="Draw Again" aria-label="Draw Again ${escapeHTML(f.word)}">✎</button><button class="del-btn" onclick="event.stopPropagation();deleteCard(${f.id})" title="Remove drawing" aria-label="Remove ${escapeHTML(f.word)} Drawing">×</button></div>`).join("");
+  document.getElementById("gallery").innerHTML = g.map(f => `<div class="g-frame ${f.status === "found" ? "found" : "growing"}" role="button" tabindex="0" onkeydown="if(event.target===event.currentTarget &amp;&amp; (event.key==='Enter'||event.key===' ')){event.preventDefault();speakWord(${jsArg(f.word)});}" onclick="speakWord(${jsArg(f.word)})" aria-label="Hear ${escapeHTML(f.word)}"><img src="${f.img}" alt="${escapeHTML(f.word)}"><span>${escapeHTML(f.word)}</span><button class="redo-btn" onclick="event.stopPropagation();redrawWord(${jsArg(f.promptWord || f.word)})" title="Draw Again" aria-label="Draw Again ${escapeHTML(f.word)}">✎</button><button class="del-btn" onclick="event.stopPropagation();deleteCard(${f.id})" title="Remove drawing" aria-label="Remove ${escapeHTML(f.word)} Drawing">×</button></div>`).join("");
   if (document.getElementById("galleryOverlay").classList.contains("show")) refreshDrawingsGallery();
 }
 try { localStorage.removeItem("dg_english_v13_gallery"); } catch(e) {}
@@ -7021,7 +7035,6 @@ async function showSentence(byName) {
   let s;
   if (prefetch && prefetch.word === word && prefetch.sent) s = await prefetch.sent;
   else s = await fetchSentence(word);
-  if (!s && cloud) s = await fetchSentence(word);
   if (!s) return;
   // round may have moved on while waiting — only show if still on this word
   if (token !== roundToken || target !== word || !document.getElementById("winOverlay").classList.contains("show")) return;
@@ -7157,6 +7170,7 @@ function closeMeet() {
 }
 
 function onDiscovered(c) {
+  resetLiveDrawing('solo');
   finished = true;
   finderName = c.name;
   tickTimers.forEach(clearTimeout); tickTimers = [];
@@ -7169,13 +7183,13 @@ function onDiscovered(c) {
   if (pk) {
     const wt = Math.min(60, (Date.now() - roundStart) / 1000);
     pkWordDone(wt);
-    addGallery(target, "found");   // PK rounds join the word gallery too
+    addGallery(practiceAnswer, "found");
     const team = pk.teams[pk.ti];
     renderPkHud();
     document.getElementById("barMeta").textContent =
       `word done in ${fmt(wt)} — ${team.name} total ${fmt(team.time)}`;
   } else {
-    addGallery(target, "found");
+    addGallery(practiceAnswer, "found");
     document.getElementById("barMeta").textContent = "Choose Next Picture to draw again.";
   }
   chime();
@@ -7225,13 +7239,15 @@ function beginRound() {
 let galleryAdded = false;
 function timeUp() {
   if (finished || duel) return;
-  stopCountdown(); cancelDemoRequest();
+  stopCountdown();
   if (cur || practiceContact) endStroke();
+  practiceAnswer = checkedGuess('solo') || '';
+  resetLiveDrawing('solo');
   finished = true; practicePaused = false;
   const st = activeBuddy()?.state;
   if (st) { st.thinking = false; delete st.demoPhase; st.text = 'Let’s try together!'; }
   bumpStat(target, 'met');
-  if (strokeCount) addGallery(target, 'growing');
+  if (strokeCount) addGallery(practiceAnswer || target, 'growing');
   finishPracticeRound('timeout');
   paintCountdown(0);
 }
@@ -7358,7 +7374,7 @@ function hearGalleryDrawing() {
 }
 function redrawGalleryDrawing() {
   const item = galleryItems.find(item => item.id === drawingsSelectedId);
-  if (item && !duel && !pk && !duelSetupOpen) redrawWord(item.word);
+  if (item && !duel && !pk && !duelSetupOpen) redrawWord(item.promptWord || item.word);
 }
 function galleryPresentationKeydown(event) {
   if (!document.getElementById('galleryOverlay').classList.contains('show') || drawingsSelectedId === null ||
@@ -7511,7 +7527,7 @@ function pkSkip() {           // give up this word — counts as 60s
 }
 function showPkResults() {
   finished = true; gateClosed = true; roundToken++;
-  guessAbort?.abort(); resetBuddyMotion(); renderChars();
+  resetBuddyMotion(); renderChars();
   stopCountdown();
   tickTimers.forEach(clearTimeout); tickTimers = [];
   const ranked = pk.teams.slice().sort((a, b) => a.time - b.time);
@@ -7545,13 +7561,15 @@ function nextBackground() {
 
 function newRound(forceWord) {
   if (duel || duelSetupOpen) return;
+  resetLiveDrawing('solo');
+  practiceAnswer = '';
   closeMeet();
   // PK: the whole page wears the current team's colour; normal mode keeps cycling
   if (pk) document.documentElement.style.setProperty("--bg", "#fbf6e9");
   else nextBackground();
   roundToken++;
   resetPracticeExperience();
-  guessAbort?.abort(); resetBuddyMotion(); closeBuddyMotionDemo();
+  resetBuddyMotion(); closeBuddyMotionDemo();
   roundStart = 0;
   finished = false; finderName = ""; galleryAdded = false; gateClosed = false;
   cur = null; strokes = []; strokeCount = 0; redraw();
@@ -7895,12 +7913,16 @@ class DuelCanvasInput {
     return changed;
   }
   down(event) {
-    if (!this.allowed() || this.owner || !Number.isFinite(event.pointerId) ||
+    if (this.destroyed || this.owner || !Number.isFinite(event.pointerId) ||
         duelPointerOwners.has(event.pointerId)) return;
     if (!['touch','pen','mouse'].includes(event.pointerType) ||
         (event.pointerType === 'mouse' && event.button !== 0)) return;
     const point = this.sample(event);
     if (!point?.inside) return;
+    if (!this.allowed()) {
+      this.notify('onBoardPress');
+      if (!this.allowed()) return;
+    }
     this.resize();
     this.prevent(event);
     this.owner = {id:event.pointerId,blocked:false,tool:this.tool};
@@ -8045,7 +8067,7 @@ class DuelCanvasInput {
   }
 }
 
-/* Same-screen classroom duel. All guesses below are explicitly scripted demos.
+/* Same-screen classroom duel. Each board is recognized independently.
    A single monotonic clock drives both sides; no hidden async recognition jobs. */
 // Compare logical success times, never DOM callback order or rounded labels.
 // Both sides share the same active clock, which excludes countdowns and pauses.
@@ -8093,6 +8115,7 @@ function duelShuffled(source) {
   return result;
 }
 function pauseSoloForDuel() {
+  resetLiveDrawing('solo');
   if (duelSoloSnapshot) return;
   // Finish a live pen or eraser transaction before snapshotting the solo clock.
   if (typeof endStroke === 'function') endStroke();
@@ -8108,10 +8131,6 @@ function pauseSoloForDuel() {
       typeof practicePauseStamp === 'number' ? Math.max(0, Date.now() - practicePauseStamp) : null
   };
   ++roundToken;
-  cancelDemoRequest();
-  guessAbort?.abort();
-  ++demoSchedulerGeneration;
-  clearTimeout(demoSchedulerTimer); demoSchedulerTimer = null;
   stopCountdown();
   tickTimers.forEach(clearTimeout); tickTimers = [];
   resetBuddyMotion(); closeMeet(); closeBuddyMotionDemo();
@@ -8132,6 +8151,7 @@ function restoreSoloAfterDuel() {
   if (Number.isFinite(saved.practicePauseAge) && typeof practicePauseStamp === 'number')
     practicePauseStamp = Date.now() - saved.practicePauseAge;
   paintCountdown(saved.remaining);
+  queueDrawingGuess('solo');
   renderChars();
   mountBuddyRig(document.querySelector('#chList .ch-card'), activeBuddy());
   setBuddyRigPhase(document.querySelector('#chList .ch-card'), getBuddyPhase(activeBuddy()));
@@ -8223,10 +8243,12 @@ function createDuelMatch() {
   closeDuelSetup();
   paintClassroomMode();
   duelInputs = [0, 1].map(i => new DuelCanvasInput(duelNode('duelCanvas' + i), {
+    onBoardPress: () => { if (duel?.phase === 'ready' && !duelSetupOpen) beginDuelDrawing(); },
     canDraw: () => !!duel && duel.phase === 'playing' && !duel.sides[i]?.done,
     onStrokeStart: detail => {
       if (!duel || duel.phase !== 'playing') return;
       duelLastSide = i;
+      if (detail?.tool === 'eraser') resetLiveDrawing(duelSlots[i]);
       cancelDuelGuess(i);
       const side = duel.sides[i];
       if (side) {
@@ -8240,6 +8262,7 @@ function createDuelMatch() {
       const side = duel.sides[i];
       refreshDuelInkState(side);
       side.lastInkAt = side.visibleInkKeys.length ? duelElapsed() : null;
+      if (side.input.tool === 'eraser') queueDrawingGuess(duelSlots[i]);
       setBuddyRigGaze(duel.sides[i].card, 0, 0);
       paintDuelSide(i);
     },
@@ -8255,6 +8278,7 @@ function createDuelMatch() {
       paintDuelSide(i);
     },
     onMove: point => {
+      if (duel?.sides[i]?.input.tool === 'pen') queueDrawingGuess(duelSlots[i]);
       if (duel?.sides[i]) setBuddyRigGaze(duel.sides[i].card, point.x * 2 - 1, point.y * 2 - 1);
     }
   }));
@@ -8263,6 +8287,7 @@ function createDuelMatch() {
   requestAnimationFrame(() => duelInputs.forEach(input => input.resize()));
 }
 function prepareDuelRound() {
+  duelSlots.forEach(resetLiveDrawing);
   if (!duel) return;
   clearDuelAwards();
   duel.phase = 'ready'; duel.beforePause = null;
@@ -8315,7 +8340,7 @@ function startDuelRound() {
   paintDuel();
 }
 function beginDuelDrawing() {
-  if (!duel || duel.phase !== 'countdown') return;
+  if (!duel || !['ready','countdown'].includes(duel.phase)) return;
   duel.phase = 'playing'; duel.revealed = true;
   duel.elapsedMs = 0; duel.activeSince = duelNow();
   paintDuel();
@@ -8342,14 +8367,16 @@ function refreshDuelInkState(side) {
 function confirmTeamAnswer(index) {
   const side = duel?.sides[index];
   if (!side || duel.phase !== 'playing' || side.done || side.input.isDrawing() || !side.input.getStrokeCount()) return;
-  completeDuelSide(index, true);
+  checkDrawingAnswer(duelSlots[index], true);
 }
 function editDuelSide(index, operation) {
   const side = duel?.sides[index];
   if (!side || duel.phase !== 'playing' || side.done || side.input.isDrawing()) return;
   duelLastSide = index;
   cancelDuelGuess(index);
+  resetLiveDrawing(duelSlots[index]);
   side.input[operation]();
+  queueDrawingGuess(duelSlots[index]);
   refreshDuelInkState(side);
   side.lastInkAt = side.visibleInkKeys.length ? duelElapsed() : null;
   paintDuelSide(index);
@@ -8375,15 +8402,17 @@ function tickDuel() {
   }
   if (duel.phase !== 'playing') return;
   const elapsed = duelElapsed();
-  if (duel.phase === 'playing' && elapsed >= DUEL_ROUND_MS) {
-    for (let i = 0; i < 2; i++) if (!duel.sides[i].done) completeDuelSide(i, false, DUEL_ROUND_MS);
+  if (elapsed >= DUEL_ROUND_MS) {
+    for (let i = 0; i < 2; i++) if (!duel.sides[i].done) completeDuelSide(i, null, DUEL_ROUND_MS);
   }
   paintDuel();
 }
-function completeDuelSide(index, success, elapsed = duelElapsed()) {
+function completeDuelSide(index, answer, elapsed = duelElapsed()) {
   const side = duel?.sides[index];
   if (!side || duel.phase !== 'playing' || side.done) return;
-  side.done = true; side.success = !!success && elapsed <= DUEL_ROUND_MS;
+  side.answer = answer || checkedGuess(duelSlots[index]);
+  resetLiveDrawing(duelSlots[index]);
+  side.done = true; side.success = !!answer && elapsed <= DUEL_ROUND_MS;
   // Keep exact logical time for the inclusive 1000 ms tie window.
   // Only the displayed seconds are rounded; late rendering cannot affect points.
   side.time = Math.min(DUEL_ROUND_MS, Math.max(0, elapsed));
@@ -8402,9 +8431,9 @@ function settleDuelRound() {
   duel.sides.forEach((side, i) => {
     duel.teams[i].score += awards[i].points;
     duel.teams[i].time += side.time;
-    record.results.push({success: side.success, time: side.time, ...awards[i]});
+    record.results.push({answer: side.answer, success: side.success, time: side.time, ...awards[i]});
     if (side.input.getStrokeCount()) {
-      galleryItems.push({id: ++galleryId, word: record.word, img: side.input.snapshot(),
+      galleryItems.push({id: ++galleryId, word: side.answer || record.word, promptWord: record.word, img: side.input.snapshot(),
         status: side.success ? 'found' : 'growing', team: duel.teams[i].name});
     }
   });
@@ -8426,6 +8455,7 @@ function pauseDuel(reason = 'The teacher paused this round.') {
     duel.elapsedMs = duelElapsed(now);
   } else duel.countdownElapsed += now - duel.countdownSince;
   duel.beforePause = previous; duel.phase = 'paused'; duel.pauseReason = reason;
+  duelSlots.forEach(resetLiveDrawing);
   const heldPens = duelInputs.map(input => input.isDrawing());
   duelInputs.forEach(input => input.endActive());
   duel.sides.forEach((side, index) => {
@@ -8443,6 +8473,7 @@ function resumeDuel() {
   duel.phase = duel.beforePause || 'playing'; duel.beforePause = null;
   if (duel.phase === 'countdown') duel.countdownSince = duelNow();
   else duel.activeSince = duelNow();
+  duelSlots.forEach(queueDrawingGuess);
   paintDuel();
 }
 function toggleDuelPause() {
@@ -8537,7 +8568,8 @@ function showDuelResults() {
     duel.teams.map(team => '<th scope="col">' + escapeHTML(team.name) + '</th>').join('') +
     '</tr></thead><tbody>' + duel.history.map(row =>
       '<tr><th scope="row" lang="en">' + escapeHTML(row.word) + '</th>' +
-      row.results.map(item => '<td>' + (item.success ? item.label + ' · ' : 'Time up · 0 points · ') + duelSeconds(item.time) + '</td>').join('') + '</tr>'
+      row.results.map(item => '<td>' + (item.answer ? escapeHTML(item.answer) + ' · ' : '') +
+        (item.success ? item.label + ' · ' : 'Time up · 0 points · ') + duelSeconds(item.time) + '</td>').join('') + '</tr>'
     ).join('') + '</tbody></table>';
   result.querySelector('details').open = false;
   // Unmount the now-hidden drawing buddies to avoid background animation.
@@ -8591,6 +8623,7 @@ async function exitDuelMatch() {
   }
   clearDuelAwards();
   clearInterval(duelTimer); duelTimer = null;
+  duelSlots.forEach(resetLiveDrawing);
   duelInputs.forEach(input => input.destroy()); duelInputs = [];
   duel.sides.forEach(side => unmountBuddyRig(side.card));
   duel = null;
@@ -8613,17 +8646,19 @@ function paintDuelSide(index) {
   let motion = 'idle', message = 'Draw and guess!', caption = duel.phase === 'countdown' ? 'Wait for the countdown.' : 'Ready when you are!';
   if (side.done) {
     motion = side.success ? 'found' : 'watching';
-    message = side.success ? duel.order[duel.roundIndex] + '! Got it!' : 'Nice try!';
+    message = side.success ? side.answer + '! Got it!' : side.answer || 'Nice try!';
     caption = side.success ? award.label + ' · ' + duelSeconds(side.time) : 'Time is up. Try the next round!';
   } else if (duel.phase === 'paused') {
     message = "Let's pause."; caption = 'Drawing and the timer are paused.';
   } else if (active) {
     motion = side.input.isDrawing() ? 'drawing' : side.input.getStrokeCount() ? 'watching' : 'idle';
-    message = side.input.getStrokeCount() ? 'Can your team guess the word?' : "Let's draw!";
-    caption = 'Teacher: confirm when the team says the word.';
+    [message, caption] = guessBubble(duelSlots[index]);
+    const live = liveDrawings.get(duelSlots[index]);
+    if (live?.guess) motion = 'guessing';
+    else if (live?.status === 'thinking') motion = 'thinking';
   }
   const confirm = duelNode('confirmTeam' + index);
-  confirm.disabled = !active || side.input.isDrawing() || !side.input.getStrokeCount();
+  confirm.disabled = !active || side.input.isDrawing() || !side.input.getStrokeCount() || !confirmableGuess(duelSlots[index]);
   const guess = host.querySelector('.duel-guess'), note = host.querySelector('.duel-caption');
   if (guess.textContent !== message) guess.textContent = message;
   if (note.textContent !== caption) note.textContent = caption;
@@ -8636,9 +8671,9 @@ function paintDuelSide(index) {
     active ? 'Drawing' : 'Ready');
   const empty = duelNode('duelEmpty' + index);
   empty.hidden = side.input.getStrokeCount() > 0 || side.done;
-  empty.querySelector('span').textContent = duel.phase === 'ready' ? (duel.previewWords ? 'Choose Start Duel, then draw together.' : 'Choose Start Duel, then draw the word together.') :
+  empty.querySelector('span').textContent = duel.phase === 'ready' ? 'Draw here to start both boards.' :
     duel.phase === 'countdown' ? 'Draw when the countdown ends.' :
-    duel.phase === 'paused' ? '' : 'Draw, then ask your team to guess.';
+    duel.phase === 'paused' ? '' : 'Your buddy will guess as you draw.';
   duelNode('duelPaused' + index).hidden = duel.phase !== 'paused' || side.done;
   const finish = duelNode('duelFinish' + index);
   finish.hidden = !side.done;
@@ -8652,7 +8687,7 @@ function paintDuelSide(index) {
     button.setAttribute('aria-pressed', String(side.input.tool === tool));
     button.disabled = side.done || !['ready', 'playing'].includes(duel.phase) || side.input.isDrawing();
   }
-  duelNode('duelCanvas' + index).setAttribute('aria-disabled', String(!active));
+  duelNode('duelCanvas' + index).setAttribute('aria-disabled', String(!active && duel.phase !== 'ready'));
 }
 function paintDuel() {
   if (!duel) return;
@@ -8680,7 +8715,7 @@ function paintDuel() {
   if (showGo) duelText('duelCountdown', 'Draw!');
   if (phase === 'countdown') duelText('duelCountdown', Math.max(1, Math.ceil((3000 - duel.countdownElapsed - duelNow() + duel.countdownSince) / 1000)));
   let title = duel.previewWords ? 'Draw ' + duel.order[duel.roundIndex] + ', Both teams get the same word.' : 'Both players draw the word above.';
-  let description = duel.previewWords ? 'Choose Start Duel. Both players draw after the 3-second countdown.' : 'Choose Start Duel. The word appears for both players after the countdown.';
+  let description = 'Draw on either board to begin now, or choose Start Duel for a countdown.';
   if (phase === 'countdown') {
     title = '3, 2, 1, Draw together!';
     description = duel.previewWords ? 'Draw ' + duel.order[duel.roundIndex] + '.Wait for the countdown, then share 60 seconds.' :
@@ -8689,7 +8724,7 @@ function paintDuel() {
   if (phase === 'playing') {
     const completed = duel.sides.findIndex(side => side.done);
     title = completed < 0 ? 'Same word, two imaginations!' : duel.teams[completed].name + ' finished. The other team can keep drawing!';
-    description = 'Teacher: confirm each team’s answer when they guess the word.';
+    description = 'Each buddy guesses from their own team’s drawing.';
   }
   if (phase === 'paused') { title = duel.pauseReason || 'Round paused'; description = 'Your drawings and time are saved. Choose Resume to continue together.'; }
   if (phase === 'round-over') { title = duel.roundIndex + 1 === duel.order.length ? 'Duel complete! Choose Results above.' : 'Round complete! Choose Next Round above.'; description = duel.teams.map((t,i) => t.name + ': ' + (duel.sides[i].success ? duelRoundAwards(duel.sides)[i].label : '0 points') + ' · ' + duelSeconds(duel.sides[i].time)).join(' · '); }
@@ -8715,7 +8750,8 @@ function initDuelClassroom() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseDuel('Duel paused while the page is hidden.');
   });
-  window.addEventListener('blur', () => pauseDuel('Duel paused while the window is inactive.'));
+  // A focus change between embedded classroom controls does not hide the game.
+  // The visibility handlers above and in the host pause a genuinely hidden classroom.
   // Keyboard undo follows the last touched board, never the hidden solo pad.
   duelInputs = [];
 }
@@ -8805,6 +8841,8 @@ function practicePointerDown(event) {
     ctx.beginPath(); ctx.arc(point.x,point.y,ctx.lineWidth / 2,0,Math.PI * 2); ctx.fill();
     strokeCount = strokes.length + 1;
   }
+  if (practiceTool === 'eraser') resetLiveDrawing('solo');
+  else queueDrawingGuess('solo');
   pad.dataset.inputState = practiceTool === 'eraser' ? 'erasing' : 'drawing';
   updateCanvasEmpty();
   startBuddyWatching(event);
@@ -8830,6 +8868,7 @@ function practicePointerMove(event) {
   }
   contact.previous = point;
   lastStrokeAt = Date.now();
+  if (contact.tool === 'pen') queueDrawingGuess('solo');
   trackBuddyPen(event);
 }
 function finishPracticeContact() {
@@ -8851,6 +8890,7 @@ function finishPracticeContact() {
   practiceFeedback = practiceNeedsMoreInk() ? 'retry' : '';
   updateCanvasEmpty();
   finishBuddyStroke();
+  if (contact?.tool === 'eraser') queueDrawingGuess('solo');
   return true;
 }
 function practicePointerUp(event) {
@@ -8948,7 +8988,6 @@ function applyClassroomPreferences() {
 }
 function resetPracticeExperience() {
   closeSoloSuccess(false);
-  cancelDemoRequest();
   resetPracticeInput();
   practiceLimit = classroomPrefs.practiceSeconds;
   practicePaused = false; practicePauseStamp = 0;
@@ -8965,7 +9004,6 @@ function rememberPracticeInk() {
 }
 function beforePracticeStroke(remember = true) {
   if (duel || duelSetupOpen || practicePaused || finished || gateClosed) return false;
-  cancelDemoRequest();
   if (remember) rememberPracticeInk();
   practiceFeedback = '';
   const st = activeBuddy()?.state;
@@ -8978,7 +9016,7 @@ function practiceNeedsMoreInk() {
 function practiceCanGuess() {
   return !duel && !duelSetupOpen && !practicePaused && !finished && !gateClosed && !!target
     && strokeCount > 0 && !cur && !practiceContact
-    && !practiceNeedsMoreInk() && !demoRequestIsCurrent(demoActiveRequest);
+    && !practiceNeedsMoreInk() && !!confirmableGuess('solo');
 }
 function practiceActiveElapsed() {
   if (!roundStart) return 0;
@@ -8999,6 +9037,7 @@ function pausePractice() {
   if (duel || !roundStart || finished || practicePaused) return false;
   if (cur || practiceContact) endStroke();
   practicePaused = true; practicePauseStamp = Date.now();
+  resetLiveDrawing('solo');
   stopCountdown();
   renderChars(); syncDirectorUI();
   return true;
@@ -9011,6 +9050,7 @@ function resumePractice() {
     if (lastStrokeAt) lastStrokeAt += pausedFor;
   }
   practicePaused = false; practicePauseStamp = 0;
+  queueDrawingGuess('solo');
   if (roundStart && !finished && practiceLimit) startPracticeClock(secondsLeft);
   renderChars(); syncDirectorUI();
 }
@@ -9258,14 +9298,14 @@ function syncDirectorUI() {
       next.onclick = requestPracticeNext;
     }
     paintCountdown(secondsLeft);
-    const status = finished ? 'Choose Next Picture to draw again.' : practicePaused ? 'Paused' : practiceContact?.tool === 'eraser' ? 'Your buddy is watching your changes.' : cur ? 'Keep drawing.' : strokeCount ? 'Teacher: confirm the spoken answer.' : 'Draw the word for your partner.';
+    const status = finished ? 'Choose Next Picture to draw again.' : practicePaused ? 'Paused' : practiceContact?.tool === 'eraser' ? 'Your buddy is watching your changes.' : cur ? 'Keep drawing.' : strokeCount ? 'Your buddy is watching your drawing.' : 'Draw the word for your buddy.';
     if (!activeDuel) directorText('barMeta', status);
     const card = document.querySelector('#chList .ch-card');
     if (card && !activeDuel) {
       let sentence = '', caption = '', state = '';
       if (practicePaused) { sentence = 'Take a little break.'; caption = 'Choose Resume when you are ready.'; state = 'Paused'; }
       else if (finished) {
-        sentence = practiceOutcome === 'timeout' ? "Time's up. Nice try!" : target + '! Got it!';
+        sentence = practiceOutcome === 'timeout' ? practiceAnswer || "Time's up. Nice try!" : practiceAnswer + '! Got it!';
         caption = 'Ready for another picture?'; state = practiceOutcome === 'timeout' ? "Time's up" : 'Confirmed';
       }
       else if (practiceFeedback === 'retry') { sentence = 'One more clue?'; caption = 'Add one more detail for me.'; state = 'Looking for a clue'; }
@@ -9301,7 +9341,7 @@ let soloSuccessMotionTimer = null;
 let soloSuccessBackground = [];
 
 function showSoloSuccess() {
-  if (duel || duelSetupOpen || pk || !finished || !target || practiceOutcome !== 'success'
+  if (duel || duelSetupOpen || pk || !finished || !practiceAnswer || practiceOutcome !== 'success'
       || soloSuccessShownRound === roundToken) return;
   soloSuccessShownRound = roundToken;
   const overlay = document.getElementById('soloSuccessOverlay');
@@ -9313,9 +9353,9 @@ function showSoloSuccess() {
   // Copy all 1000 × 500 source pixels. Do not substitute a dictionary image,
   // crop the student's marks, or reuse the gallery's compressed thumbnail.
   photo.src = pad.toDataURL('image/png');
-  photo.alt = 'Your drawing of ' + target;
-  word.textContent = target;
-  word.classList.toggle('is-long', target.length > 16);
+  photo.alt = 'Your drawing of ' + practiceAnswer;
+  word.textContent = practiceAnswer;
+  word.classList.toggle('is-long', practiceAnswer.length > 16);
   host.innerHTML = buddyRigMarkup(character) + '<svg class="solo-buddy-spark spark-a" viewBox="0 0 24 24"><use href="#i-star"/></svg><svg class="solo-buddy-spark spark-b" viewBox="0 0 24 24"><use href="#i-star"/></svg><svg class="solo-buddy-spark spark-c" viewBox="0 0 24 24"><use href="#i-sparkles"/></svg>';
   mountBuddyRig(host, character);
   setBuddyRigPhase(host, 'found', true);
@@ -9386,7 +9426,6 @@ renderLessons();
 renderGallery();
 paintModeSwitch();
 newRound();
-initModel();
 initDirectorClassroom();
 startClassroomExperience();
 

@@ -97,11 +97,12 @@ function endToEndHeaders(headers) {
   const named = new Set((headers.connection || '').toLowerCase().split(',').map(name => name.trim()));
   return Object.fromEntries(Object.entries(headers).filter(([name]) => !hopHeaders.has(name) && !named.has(name)));
 }
-function proxyBackend(req, res) {
+function proxyBackend(req, res, pathname) {
   const headers = endToEndHeaders(req.headers);
   headers.host = `127.0.0.1:${backendPort}`;
   const upstream = http.request({
-    hostname: '127.0.0.1', port: backendPort, path: req.url, method: req.method, headers, timeout: 240_000,
+    hostname: '127.0.0.1', port: backendPort, path: req.url, method: req.method, headers,
+    timeout: /^\/api\/ai\/generate-song-writing\/?$/.test(pathname) ? 300_000 : 240_000,
   }, incoming => {
     res.statusCode = incoming.statusCode || 502;
     for (const [name, value] of Object.entries(endToEndHeaders(incoming.headers))) {
@@ -148,7 +149,7 @@ async function handle(req, res) {
   if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) {
     return sendText(req, res, 403, '本地联调仅接受回环地址。');
   }
-  if (/^\/(?:api|uploads)(?:\/|$)/.test(pathname)) return proxyBackend(req, res);
+  if (/^\/(?:api|uploads)(?:\/|$)/.test(pathname)) return proxyBackend(req, res, pathname);
   if (pathname === '/__preview/start' && ['GET', 'HEAD'].includes(req.method)) {
     res.setHeader('Location', '/login');
     return sendText(req, res, 302, '正在进入登录页。');

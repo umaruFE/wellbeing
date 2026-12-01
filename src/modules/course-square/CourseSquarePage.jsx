@@ -7,7 +7,7 @@ import { PageLoading } from '../../components/PageLoading';
 import { Eye, Clock, Grid, List, Copy, Book, Sparkles, Loader2 } from 'lucide-react';
 import apiService from '../../services/api';
 import { PERMISSIONS, useAuth } from '../../contexts/AuthContext';
-import { getCourseCoverUrl, getDisplayCourseTitle } from '../../figma-restore/courseImages';
+import { formatLearnerAge, formatGroupSizeRange, getCourseCoverUrl, getDisplayCourseTitle } from '../../figma-restore/courseImages';
 import { CourseArtwork } from '../../figma-restore/CourseArtwork';
 
 export const CourseSquarePage = () => {
@@ -89,7 +89,7 @@ export const CourseSquarePage = () => {
             id: course.id,
             title: getDisplayCourseTitle(course, t('dashboard.unnamedCourse')),
             author,
-            grade: grade || ageGroup || t('course.notSet'),
+            grade: grade || formatLearnerAge(ageGroup, t) || t('course.notSet'),
             unit: unitEN,
             unitCN: unitCN,
             duration: parseInt(course.duration) || 0,
@@ -240,7 +240,7 @@ export const CourseSquarePage = () => {
                 {course.author && <p className="m-0 text-sm text-[var(--wb-muted)]">{course.author}</p>}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--wb-muted)]">
                   {(course.unit || course.unitCN) && (
-                    <span className="inline-flex items-center gap-2"><Book size={16} aria-hidden="true" />{[course.unit, course.unitCN].filter(Boolean).join(' · ')}</span>
+                    <span className="inline-flex items-center gap-2"><Book size={16} aria-hidden="true" />{[formatGroupSizeRange(course.unit, t), course.unitCN].filter(Boolean).join(' · ')}</span>
                   )}
                   <span className="inline-flex items-center gap-2"><Clock size={16} aria-hidden="true" />{t('course.durationMinutes', { minutes: course.duration })} · {course.stage}</span>
                   <span className="inline-flex items-center gap-2"><Sparkles size={16} aria-hidden="true" />{course.storyTheme}</span>

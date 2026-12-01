@@ -1,5 +1,6 @@
 """Apply the old platform services to the frozen song and music controllers."""
 
+from pathlib import Path
 import re
 
 
@@ -49,19 +50,6 @@ async function startSongBackend(){
     text = replace(text, " if(ui.session){if(!persistClassroom())", " if(songGeneration)return false;\n if(ui.session){if(!persistClassroom())")
     text = replace(text, " return true;\n}\nasync function switchModule", " return syncSongBackend();\n}\nasync function switchModule")
     text = replace(text, "function close(){stopReviewMedia();ui.generation=null;", "function close(){songGeneration?.abort();songGeneration=null;stopReviewMedia();ui.generation=null;")
-    text = replace(text, "function generate(){flushTags();ui.generation={draftId:draft.id,revision:draft.revision,settings:M.clone(draft.settings),melodyId:draft.melodyId,candidate:M.generateExample(draft)};const next=ui.generation.candidate;", '''async function generate(){
- flushTags();const owner=draft.id,revision=draft.revision;
- let next;
- if(songBackend){
-  const controller=new AbortController();songGeneration?.abort();songGeneration=controller;
-  dialog('正在生成歌曲','<p role="status">正在调用后台生成歌词与教案…</p>',B('取消生成','close'));
-  try{next=await songServices.composeSong(M,draft,controller.signal);}
-  catch(e){if(songGeneration===controller){close();toast(e.message);}return;}
-  if(songGeneration!==controller||draft?.id!==owner||draft.revision!==revision)return;
-  songGeneration=null;
- }else next=M.generateExample(draft);
- ui.generation={draftId:draft.id,revision:draft.revision,settings:M.clone(draft.settings),melodyId:draft.melodyId,candidate:next};''')
-    text = replace(text, '<p class="hint">本地输入响应示例，尚未接入真实 AI；年龄、水平与所选旋律的适配仍需真实服务验证。</p>', '''<p class="hint">${songBackend?'请核对后台生成的歌词与所选旋律。':'本地输入响应示例，尚未接入真实 AI。'}</p>''')
     text = replace(text, "function propose(operation='optimize'){", "async function propose(operation='optimize'){")
     text = replace(text, "const c=ui.candidate;dialog(operation===", '''const original=ui.candidate;let c=original;
  if(songBackend){
@@ -207,7 +195,6 @@ let navigationExpanded=false,hunterView='edit';''')
     text = text.replace("if(dialog.dataset.creationPhase==='generating')creationRun++;", "if(dialog.dataset.creationPhase==='generating'){creationRun++;remoteSongJob?.abort();}remoteQuestionJob?.abort();")
     text = replace(text, "case 'close':{if(view==='preview'", "case 'close':{openSongLibrary.request=null;if(view==='preview'")
     text = replace(text, "function syncPlayback(){\n", "function syncPlayback(){\n  syncBackedPlayback();\n")
-    text = replace(text, "if(classroom&&classReturn?.preview){openStarlightPreview(d);return;}", "if(classroom&&classReturn?.preview&&!musicBackend){openStarlightPreview(d);return;}")
     text = replace(text, "  if(!playing)return;playSeconds++;", "  if(!playing)return;if(sourceForCurrentTrack()){if(classroom)persistClassSession();return;}playSeconds++;")
     text = replace(text, "window.addEventListener('pagehide',()=>{persistClassSession();stopQuestionAudio();", "window.addEventListener('pagehide',()=>{backingPlayer?.pause();persistClassSession();stopQuestionAudio();")
     text = replace(text, "if(document.hidden)stopQuestionAudio();", "if(document.hidden){playing=false;backingPlayer?.pause();stopQuestionAudio();}")
@@ -489,20 +476,6 @@ def targeted_work(module, text):
     if module == 'song' and 'data-template="blank"' not in text:
         text = replace(text, '<div class="template-chooser">', '''<div class="template-chooser"><article class="template-option"><h3>空白活动</h3><p>选择旋律，填写本课的词汇和句型。</p>${B('从空白开始','template-start','primary','data-template="blank"')}</article>''')
         text = replace(text, 'const source=caseDraft(template);if(!source)return;', "const source=template==='blank'?M.emptyDraft():caseDraft(template);if(!source)return;")
-    if module == 'song' and 'name="initial-lyrics"' not in text:
-        text = replace(text, "${publicationNote()}${B('重试保存'", "${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存'")
-        text = replace(text, "else if(a==='generate')generate();", r"""else if(a==='initial-lyrics'){
- const original=songServices?.originalLyrics(draft.melodyId)||[];
- dialog('填写歌词',`<label for="initial-lyrics">每行一句歌词</label><textarea id="initial-lyrics" name="initial-lyrics" rows="8">${E(original.join('\n'))}</textarea><p class="hint">${original.length?'已带入所选旋律在曲库中的歌词，可按本课目标修改。':'可输入或粘贴本课要唱的歌词。'}</p>`,B('取消','close')+B('进入编词与排练','initial-lyrics-use','primary'));
- $('#initial-lyrics')?.focus();
-}
-else if(a==='initial-lyrics-use'){
- const lines=$('#initial-lyrics').value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
- if(!lines.length){toast('请至少填写一句歌词。');$('#initial-lyrics').focus();return;}
- const next=M.setSongLines(draft,lines.map(text=>({text})));next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
- changed(next);ui.step=2;ui.row=0;ui.blankId=row()?.blanks[0]?.id;close();render();
-}
-else if(a==='generate')generate();""")
     if module == 'music' and 'async function launch(data,' not in text:
         text = replace(text, "function launch(data,label='授课版'){", '''async function launch(data,label='授课版'){
  if(musicBackend?.pending && !await syncMusicBackend()){toast(musicBackend.error||'保存失败，请重试后开始授课。');return;}
@@ -539,12 +512,106 @@ function openRequestedWork(){
 }""")
 
 
+def music_case_preview(text):
+    adapter = (Path(__file__).parent / "music/case-preview.js").read_text().strip()
+    start = text.index("// Project the saved activity" if "function starlightCasePreview(" in text else "// Preview receives only selected activities")
+    end = text.index("\nlet renderedView=", start)
+    text = text[:start] + adapter + text[end:]
+    old_guard = "if(classroom&&classReturn?.preview"
+    new_guard = old_guard + "&&(!musicBackend||classReturn.view==='library')){openStarlightPreview"
+    if new_guard not in text:
+        text = text.replace(old_guard + "&&!musicBackend){openStarlightPreview", old_guard + "){openStarlightPreview")
+        text = replace(text, old_guard + "){openStarlightPreview", new_guard)
+    old_switch = "if(openStarlightPreview.active){openStarlightPreview.active.requestExit();return false;}"
+    return text.replace(old_switch, "if(openStarlightPreview.active){if(classReturn?.view==='library')openStarlightPreview.active.close();else{openStarlightPreview.active.requestExit();return false;}}")
+
+
+def seekable_music_audio(text):
+    if "response.headers.get('accept-ranges')" in text:
+        return text
+    return replace(text, "    const data=await response.blob();", """    if(response.headers.get('accept-ranges')?.toLowerCase()==='bytes'){
+      // Native seeking can start at the selected lyric without downloading the entire song.
+      void response.body?.cancel().catch(()=>{});
+      return {src:response.url||src};
+    }
+    const data=await response.blob();""")
+
+
+def initial_lyrics(text):
+    source = (Path(__file__).parent / "song/initial-lyrics.js").read_text().strip()
+    start = re.search(r"^(?:function openInitialLyrics|(?:async )?function generate)\(", text, re.M).start()
+    text = text[:start] + source + "\n" + text[text.index("function beginWordEdit(", start):]
+    if "else if(a==='initial-lyrics')openInitialLyrics();" in text:
+        return text
+    start = text.index("else if(a==='initial-lyrics'){" if "else if(a==='initial-lyrics'){" in text else "else if(a==='generate')generate();")
+    end = text.index("else if(a==='save')", start)
+    text = text[:start] + """else if(a==='initial-lyrics')openInitialLyrics();
+else if(a==='initial-lyrics-use')useInitialLyrics();
+else if(a==='generate')await generate();
+else if(a==='local-example')showLocalExample();
+else if(a==='generation-apply'){
+ const g=ui.generation;
+ if(!g||g.draftId!==draft.id||g.revision!==draft.revision)throw new Error('草稿已变化，请重新生成候选。');
+ enterSongRehearsal(g.candidate);
+}
+""" + text[end:]
+    if "B('填写歌词','initial-lyrics','secondary')" not in text:
+        text = replace(text, "${publicationNote()}${B('重试保存'", "${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存'")
+    text = replace(text, "'进入编词与排练':'生成填词示例'", "'进入编词与排练':songBackend?'AI 生成歌词':'生成填词示例'")
+    text = replace(text, "?'整理词库':'准备歌词'", "?'整理词库':draft.lines.some(line=>line.text.trim())?'编辑歌词':'填写歌词'")
+    text = replace(text, "function fixReviewIssue(target){", "function fixReviewIssue(target){if(target.target==='lyrics'&&!draft.lines.some(line=>line.text.trim())){openInitialLyrics();return;}")
+    text = replace(text, "/共创空位|歌词模板/", "/共创空位|至少一句歌词/")
+    text = replace(text, "function hasPendingChanges(){", "function hasPendingChanges(){const input=$('#dialog[open] #initial-lyrics');if(input&&input.value!==input.defaultValue)return true;")
+    return text
+
+
+def song_activity_language(text):
+    if "e.data?.type==='wellbeing:language'" in text:
+        return text
+
+    start = text.index("function activityLanguageControls()")
+    end = text.index("function classroomControlIcon(", start)
+    text = text[:start] + """function setActivityLanguage(language){
+ if(!['zh','en'].includes(language)||language===activityLanguage())return;
+ ui.language=language;
+ for(const state of Object.values(ui.activityInteraction||{})){state.message='';clearTimeout(state.messageTimer);}
+ if(ui.session||(ui.page==='editor'&&ui.prepView==='trial'))renderClass(document.hasFocus());
+}
+""" + text[end:]
+    text = replace(text, "${activityLanguageControls()}", "")
+    text = replace(text, "instrumentLanguage:activityLanguage(),", "")
+    text = replace(text, " if(action==='activity-language'){setActivityLanguage(button.dataset.id);return;}\n", "")
+    start = text.index(" if(action==='activity-instrument-language'){")
+    end = text.index("if(action==='activity-bank'){", start)
+    text = text[:start] + " " + text[end:]
+    text = replace(text, "function renderClass(){", "function renderClass(restoreFocus=true){")
+    text = replace(text, "render();restoreActionFocus(previous,'[data-action=\"session-mode\"]",
+                   "render();if(restoreFocus)restoreActionFocus(previous,'[data-action=\"session-mode\"]")
+    text = replace(text, "restoreSingingScroll(previousScroll);restoreActionFocus(previousFocus,ui.mode",
+                   "restoreSingingScroll(previousScroll);if(restoreFocus)restoreActionFocus(previousFocus,ui.mode")
+    return replace(text, "if(e.data?.type==='wellbeing:visibility'",
+                   "if(e.data?.type==='wellbeing:language')setActivityLanguage(e.data.language);else if(e.data?.type==='wellbeing:visibility'")
+
+
 def patch(module, document):
     marker = '/* workbench-song-music-backend */'
     if module == 'song':
         if marker not in document:
             document = script(document, 'song/model.js', lambda body: replace(body, "(image.kind === 'upload' &&", "(image.kind === 'remote' && !!window.WBSongMusicBackend?.resourceUrl(image.value)) ||\n       (image.kind === 'upload' &&"))
-        return script(document, 'song/app.js', lambda body: targeted_work(module, compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body))))))).replace('window.WBWorkbenchApi.readOnly','songBackend.readOnly'))
+        document = script(document, 'song/audio.js', lambda body: body.replace(
+            "function duration(id){if(['sunshine'", "function duration(id){if(!id)return 0;if(['sunshine'"))
+        document = document.replace("请先准备歌词模板。", "先添加至少一句歌词。可以自己填写，也可以让系统生成。")
+        document = script(document, 'song/app.js', lambda body: targeted_work(module, compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body))))))).replace('window.WBWorkbenchApi.readOnly','songBackend.readOnly'))
+        document = script(document, 'song/app.js', initial_lyrics)
+        if 'WBExampleSearchText' not in document:
+            document = script(document, 'song/app.js', lambda body: replace(body, "list.filter(({d})=>(!query||[d.title,",
+                "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
+        return script(document, 'song/app.js', song_activity_language)
     if module == 'music':
-        return script(document, 'app.js', lambda body: targeted_work(module, compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body)))))))).replace('window.WBWorkbenchApi.readOnly','musicBackend.readOnly'))
+        document = script(document, 'lyric-audio.js', seekable_music_audio)
+        document = script(document, 'app.js', lambda body: targeted_work(module, compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body)))))))).replace('window.WBWorkbenchApi.readOnly','musicBackend.readOnly'))
+        if 'WBExampleSearchText' not in document:
+            document = script(document, 'library.js', lambda body: replace(body, "(!query.trim()||[meta.title,",
+                "(!query.trim()||[meta.source==='library'?root.WBExampleSearchText?.('entry',meta.id,meta.title,meta.goal,meta.kindName):'',meta.title,"))
+        return script(document, 'app.js', music_case_preview)
     raise ValueError(f"Unsupported song/music module: {module}")

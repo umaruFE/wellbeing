@@ -1,5 +1,5 @@
 import { LocalizedText } from '../../i18n/LocalizedText.jsx';
-import i18next from 'i18next';
+import { useTranslation } from 'react-i18next';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Move, RotateCw, ZoomIn, ZoomOut, Loader2, FlipHorizontal, FlipVertical } from 'lucide-react';
 import {
@@ -42,6 +42,7 @@ export const CanvasEditor = ({
   isLoadingBackground = false,
   loadingRoles = {}
 }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef(null);
   const [selectedRole, setSelectedRole] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -72,7 +73,7 @@ export const CanvasEditor = ({
       ctx.font = '16px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(i18next.t('ipCanvasUi.bgGenerating'), offsetX + sceneW / 2, offsetY + sceneH / 2);
+      ctx.fillText(t('ipCanvasUi.bgGenerating'), offsetX + sceneW / 2, offsetY + sceneH / 2);
     } else if (backgroundImgRef.current) {
       ctx.drawImage(
         backgroundImgRef.current,
@@ -113,7 +114,7 @@ export const CanvasEditor = ({
         ctx.font = '14px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(i18next.t('ipCanvasUi.roleGenerating', { name: roleName }), position.x + dw / 2, position.y + dh / 2);
+        ctx.fillText(t('ipCanvasUi.roleGenerating', { name: roleName }), position.x + dw / 2, position.y + dh / 2);
         return;
       }
 
@@ -161,7 +162,7 @@ export const CanvasEditor = ({
         ctx.setLineDash([]);
       }
     });
-  }, [roles, rolePositions, selectedRole, aspectRatio, isLoadingBackground, loadingRoles]);
+  }, [roles, rolePositions, selectedRole, aspectRatio, isLoadingBackground, loadingRoles, t]);
 
   drawCanvasRef.current = drawCanvas;
 
@@ -402,7 +403,7 @@ export const CanvasEditor = ({
                   <button
                     onClick={() => handleScaleChange(-0.1)}
                     className="p-2 rounded-[var(--wb-control-radius)] bg-white border border-[var(--wb-border)] hover:bg-surface-alt transition-colors"
-                    title={i18next.t('ppt.zoomOut')}
+                    title={t('ppt.zoomOut')}
                   >
                     <ZoomOut className="w-4 h-4" />
                   </button>
@@ -414,7 +415,7 @@ export const CanvasEditor = ({
                   <button
                     onClick={() => handleScaleChange(0.1)}
                     className="p-2 rounded-[var(--wb-control-radius)] bg-white border border-[var(--wb-border)] hover:bg-surface-alt transition-colors"
-                    title={i18next.t('ppt.zoomIn')}
+                    title={t('ppt.zoomIn')}
                   >
                     <ZoomIn className="w-4 h-4" />
                   </button>
@@ -424,7 +425,7 @@ export const CanvasEditor = ({
                   <button
                     onClick={() => handleRotationChange(-15)}
                     className="p-2 rounded-[var(--wb-control-radius)] bg-white border border-[var(--wb-border)] hover:bg-surface-alt transition-colors"
-                    title={i18next.t('ipCanvasUi.aff6ac17f8')}
+                    title={t('ipCanvasUi.aff6ac17f8')}
                   >
                     <RotateCw className="w-4 h-4 transform -scale-x-100" />
                   </button>
@@ -436,7 +437,7 @@ export const CanvasEditor = ({
                   <button
                     onClick={() => handleRotationChange(15)}
                     className="p-2 rounded-[var(--wb-control-radius)] bg-white border border-[var(--wb-border)] hover:bg-surface-alt transition-colors"
-                    title={i18next.t('ipCanvasUi.018bfa53d6')}
+                    title={t('ipCanvasUi.018bfa53d6')}
                   >
                     <RotateCw className="w-4 h-4" />
                   </button>
@@ -450,7 +451,7 @@ export const CanvasEditor = ({
                         ? 'bg-[var(--wb-selected)] border-[var(--wb-selected-border)] text-[var(--wb-primary)]'
                         : 'bg-white border-[var(--wb-border)] hover:bg-surface-alt text-primary-secondary'
                     }`}
-                    title={i18next.t('assetPanel.iwFlipH')}
+                    title={t('assetPanel.iwFlipH')}
                   >
                     <FlipHorizontal className="w-4 h-4" />
                   </button>
@@ -462,7 +463,7 @@ export const CanvasEditor = ({
                         ? 'bg-[var(--wb-selected)] border-[var(--wb-selected-border)] text-[var(--wb-primary)]'
                         : 'bg-white border-[var(--wb-border)] hover:bg-surface-alt text-primary-secondary'
                     }`}
-                    title={i18next.t('assetPanel.iwFlipV')}
+                    title={t('assetPanel.iwFlipV')}
                   >
                     <FlipVertical className="w-4 h-4" />
                   </button>

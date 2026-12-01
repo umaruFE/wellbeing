@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import apiService from '../services/api';
 import { CreateCourseModal } from './create-course';
-import { formatCourseDuration, getCourseCoverUrl, getCourseData, getDisplayCourseTitle } from './courseImages';
+import { formatCourseDuration, formatLearnerAge, getCourseCoverUrl, getCourseData, getDisplayCourseTitle } from './courseImages';
 import { CourseArtwork } from './CourseArtwork';
 import './AdminDashboard.css';
 
@@ -290,7 +290,8 @@ const RecentSection = ({
 
 export const AdminDashboard = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage;
 
   const [courses, setCourses] = useState([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
@@ -341,19 +342,19 @@ export const AdminDashboard = () => {
           id: course.id,
           title,
           unit: course.unit || title,
-          grade: course.age_group || '--',
+          grade: formatLearnerAge(course.age_group, t) || '--',
           age: course.age_group || courseData?.age || '--',
           duration: formatCourseDuration(course.duration || courseData?.duration, t),
           students: '--',
           classSize: courseData?.classSize || course.unit || '',
           time: course.created_at
-            ? new Date(course.created_at).toLocaleString('zh-CN', {
+            ? new Date(course.created_at).toLocaleString(locale, {
                 year: 'numeric', month: '2-digit', day: '2-digit',
                 hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
               }).replace(/\//g, '/')
             : '--',
           updatedAt: course.created_at
-            ? new Date(course.created_at).toLocaleDateString('zh-CN', {
+            ? new Date(course.created_at).toLocaleDateString(locale, {
                 year: 'numeric', month: '2-digit', day: '2-digit',
               }).replace(/\//g, '/')
             : '--',
@@ -396,7 +397,7 @@ export const AdminDashboard = () => {
       setCoursesLoading(false);
       setCoursesLoadingMore(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   const loadMoreCourses = useCallback(() => {
     if (coursesLoading || coursesLoadingMore || !coursesHasMore) return;
@@ -415,7 +416,7 @@ export const AdminDashboard = () => {
         title: img.name || img.title || img.prompt?.substring(0, 20) || t('dashboard.unnamedImage'),
         dimensions: img.width && img.height ? `${img.width} × ${img.height}` : '--',
         time: img.created_at
-          ? new Date(img.created_at).toLocaleString('zh-CN', {
+          ? new Date(img.created_at).toLocaleString(locale, {
               year: 'numeric', month: '2-digit', day: '2-digit',
               hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             }).replace(/\//g, '/')
@@ -429,7 +430,7 @@ export const AdminDashboard = () => {
     } finally {
       setImagesLoading(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   const fetchRecentVideos = useCallback(async () => {
     setLoadErrors(current => ({ ...current, videos: null }));
@@ -444,7 +445,7 @@ export const AdminDashboard = () => {
         duration: video.duration || '--:--',
         status: video.status || 'draft',
         time: video.created_at
-          ? new Date(video.created_at).toLocaleString('zh-CN', {
+          ? new Date(video.created_at).toLocaleString(locale, {
               year: 'numeric', month: '2-digit', day: '2-digit',
               hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             }).replace(/\//g, '/')
@@ -457,7 +458,7 @@ export const AdminDashboard = () => {
     } finally {
       setVideosLoading(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   const fetchRecentAudios = useCallback(async () => {
     setLoadErrors(current => ({ ...current, audio: null }));
@@ -470,7 +471,7 @@ export const AdminDashboard = () => {
         title: audio.name || audio.title || t('dashboard.unnamedAudio'),
         duration: audio.duration || '--:--',
         time: audio.created_at
-          ? new Date(audio.created_at).toLocaleString('zh-CN', {
+          ? new Date(audio.created_at).toLocaleString(locale, {
               year: 'numeric', month: '2-digit', day: '2-digit',
               hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
             }).replace(/\//g, '/')
@@ -483,7 +484,7 @@ export const AdminDashboard = () => {
     } finally {
       setAudiosLoading(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   useEffect(() => {
     let active = true;

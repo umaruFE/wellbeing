@@ -1,4 +1,4 @@
-import i18next from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { LocalizedText } from '../../i18n/LocalizedText.jsx';
 import React from 'react';
 import { Button, Form, Input, Modal } from 'antd';
@@ -6,6 +6,7 @@ import { Edit3 } from 'lucide-react';
 import { readingTemplates } from './workflowData';
 
 export function ReadingMaterialView({ course, materials, onMaterialsChange }) {
+  const { t } = useTranslation();
   const [activeId, setActiveId] = React.useState(materials?.[0]?.id || readingTemplates[0].id);
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [orientation, setOrientation] = React.useState('v');
@@ -56,7 +57,7 @@ export function ReadingMaterialView({ course, materials, onMaterialsChange }) {
         <div className="fr-canvas-bar">
           <div className="fr-canvas-info">
             <LocalizedText id="readingMaterialUi.cc80c0edf2" /><strong>{active.title}</strong>
-            <button type="button" data-wb-button="quiet" data-wb-size="sm" data-wb-icon aria-label={i18next.t('readingMaterialUi.70209dccac')} onClick={openTitleEdit}>
+            <button type="button" data-wb-button="quiet" data-wb-size="sm" data-wb-icon aria-label={t('readingMaterialUi.70209dccac')} onClick={openTitleEdit}>
               <Edit3 size={15} aria-hidden="true" />
             </button>
           </div>
@@ -106,9 +107,9 @@ export function ReadingMaterialView({ course, materials, onMaterialsChange }) {
         </div>
       </aside>
 
-      <Modal title={i18next.t('readingMaterialUi.70209dccac')} open={editingTitle} onCancel={() => setEditingTitle(false)} onOk={saveTitle} okText={i18next.t('common.save')} cancelText={i18next.t('common.cancel')}>
+      <Modal title={t('readingMaterialUi.70209dccac')} open={editingTitle} onCancel={() => setEditingTitle(false)} onOk={saveTitle} okText={t('common.save')} cancelText={t('common.cancel')}>
         <Form form={form} layout="vertical">
-          <Form.Item label={i18next.t('readingMaterialUi.6e03e3d5ba')} name="title" rules={[{ required: true, message: i18next.t('readingMaterialUi.titleRequired') }]}>
+          <Form.Item label={t('readingMaterialUi.6e03e3d5ba')} name="title" rules={[{ required: true, message: t('readingMaterialUi.titleRequired') }]}>
             <Input maxLength={40} />
           </Form.Item>
         </Form>

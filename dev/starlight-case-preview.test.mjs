@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const document = readFileSync(new URL('../public/workbench-v6/music.html', import.meta.url), 'utf8');
+const { music: cases } = JSON.parse(readFileSync(new URL('../api/db/workbench-cases.json', import.meta.url), 'utf8'));
+const scripts = new Map(Array.from(document.matchAll(/<script data-build-source="([^"]+)">([\s\S]*?)<\/script>/g), match => [match[1], match[2]]));
+const app = scripts.get('app.js');
+
+test('a case library preview with a live backend opens the designed stage for the selected draft', () => {
+  const draft = cases.find(row => row.id === 'space-journey').draft;
+  let opened;
+  const render = app.slice(app.indexOf('function render(){'), app.indexOf('\nfunction syncPlayback(){'));
+  vm.runInNewContext(render + '\nrender();', {
+    classroom:true, classReturn:{preview:true, view:'library'}, musicBackend:{}, d:draft,
+    openStarlightPreview(value) { opened = value; }
+  });
+  assert.equal(opened, draft);
+});
+
+test('the designed stage uses each saved song and its own questions, masks, timing and singers', () => {
+  const scope = vm.createContext({});
+  scope.window = scope;
+  for (const name of ['language-goals','happy-beat','model','instrument-art','catalog','lyric-audio']) {
+    vm.runInContext(scripts.get(name + '.js'), scope);
+  }
+  scope.M = scope.WB;
+  const adapter = app.slice(app.indexOf('function starlightCasePreview('), app.indexOf('function openStarlightPreview('));
+  vm.runInContext(adapter, scope);
+  for (const { draft } of cases) {
+    const before = JSON.stringify(draft);
+    const preview = scope.starlightCasePreview(draft);
+    assert.equal(preview.title, draft.title);
+    assert.deepEqual(Array.from(preview.lines, line => line.text), draft.lines.map(line => line.text));
+    if (scope.M.selectedStageIds(draft).includes('hunter')) {
+      assert.equal(preview.questions.length, draft.questions.length);
+      for (const [i, item] of draft.questions.entries()) {
+        const q = preview.questions[i];
+        if (q.type === 'order') assert.equal(q.tokens.map(token => token.text).join(' '), draft.lines[item.line].text);
+        else assert.equal(q.answer, item.options.find(option => option.id === item.correct).text);
+      }
+    }
+    for (const key of draft.masks) {
+      const [line, index] = key.split(':').map(Number);
+      assert.ok(preview.state.echo.masks[preview.lines[line].id].includes(index));
+    }
+    for (const [i, singers] of draft.groups.entries()) {
+      const ids = preview.state.star.assignments[preview.lines[i].id];
+      assert.deepEqual(Array.from(ids, id => preview.state.star.roles.find(role => role.id === id).avatar.id), singers.filter(id => id !== 'all'));
+    }
+    if (draft.media?.vocal) {
+      assert.equal(preview.clips[0].src, draft.media.vocal.src);
+      assert.equal(preview.clips[0].start, draft.lines[0].time);
+    }
+    assert.equal(JSON.stringify(draft), before);
+  }
+});

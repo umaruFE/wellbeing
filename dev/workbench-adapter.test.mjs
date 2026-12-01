@@ -48,7 +48,7 @@ function element() {
   };
 }
 
-function fixture({ moduleId = 'music', scope = 'teacher_42-abc', loading = false, origin = 'http://localhost:5198' } = {}) {
+function fixture({ moduleId = 'music', scope = 'teacher_42-abc', loading = false, embedded = false, origin = 'http://localhost:5198' } = {}) {
   const calls = { guards: 0, persists: 0, musicPauses: 0, mediaPauses: 0, mediaPlays: 0, speechCancels: 0, tracksStopped: 0, previewDisposals: 0, musicReleases: 0 };
   const messages = [];
   const warnings = [];
@@ -75,7 +75,7 @@ function fixture({ moduleId = 'music', scope = 'teacher_42-abc', loading = false
   const root = {
     ...eventTarget(),
     document: doc,
-    location: { search: scope === null ? '' : `?scope=${encodeURIComponent(scope)}`, origin },
+    location: { search: scope === null ? '' : `?scope=${encodeURIComponent(scope)}${embedded ? '&embedded=1' : ''}`, origin },
     parent: { postMessage(data, targetOrigin) { messages.push({ data, targetOrigin }); } },
     speechSynthesis: { cancel() { calls.speechCancels++; } },
     persistClassSession() { calls.persists++; return true; },
@@ -115,6 +115,18 @@ test('head bootstrap publishes a safe scope synchronously and waits for rendered
   f.app.childElementCount = 0;
   assert.equal(f.api.ready(), false);
   assert.equal(fixture({ moduleId: 'unknown' }).api.ready(), false);
+});
+
+test('embedded activities notify the parent when the DOM is ready without waiting for media', () => {
+  const f = fixture({ moduleId: 'speak', loading: true, embedded: true });
+  assert.equal(f.messages.length, 0);
+  f.doc.emit('DOMContentLoaded');
+  f.doc.emit('DOMContentLoaded');
+  assert.equal(f.messages.length, 1);
+  assert.equal(f.messages[0].data.type, 'wellbeing:request-language');
+  assert.equal(f.messages[0].data.module, 'speak');
+  assert.equal(f.messages[0].targetOrigin, f.root.location.origin);
+  assert.equal(fixture().messages.length, 0);
 });
 
 test('missing or unsafe storage scopes cannot become key prefixes', () => {

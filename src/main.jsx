@@ -1,6 +1,9 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import enUS from 'antd/locale/en_US'
+import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import './index.css'
 import App from './App.jsx'
@@ -15,6 +18,15 @@ if (import.meta.env.DEV && import.meta.env.VITE_WELLBEING_READ_ONLY_PREVIEW === 
   window.WB_WORKBENCH_READ_ONLY = true;
   window.WB_WORKBENCH_ACTIVITY_WRITES = import.meta.env.VITE_WELLBEING_ACTIVITY_WRITES === 'true';
 }
+function LocalizedApp() {
+  const { i18n } = useTranslation();
+  const english = i18n.language?.startsWith('en');
+  useEffect(() => {
+    document.documentElement.lang = english ? 'en' : 'zh-CN';
+  }, [english]);
+  return <ConfigProvider theme={appAntdTheme} locale={english ? enUS : zhCN}><App /></ConfigProvider>;
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   console.error('找不到 root 元素！');
@@ -23,9 +35,7 @@ if (!rootElement) {
     const root = createRoot(rootElement);
     root.render(
       <StrictMode>
-        <ConfigProvider theme={appAntdTheme}>
-          <App />
-        </ConfigProvider>
+        <LocalizedApp />
       </StrictMode>
     );
   } catch (error) {

@@ -179,7 +179,7 @@ export const Sidebar = () => {
       <div className="sidebar-header">
         <div className="sidebar-logo">
           <div className="logo-icon"><Sparkles size={16} /></div>
-          <span className="logo-text">小星星</span>
+          <span className="logo-text">{t('common.appName')}</span>
         </div>
         <nav className="sidebar-menu" aria-label={t('sidebar.navigation')}>
           {menuItems.map((item) => (

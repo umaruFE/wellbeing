@@ -135,3 +135,14 @@ export function formatCourseDuration(value, t) {
   const minutes = text.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–~]\s*\d+(?:[.,]\d+)?)?)\s*(?:min(?:ute)?s?\.?|分钟|分)?$/i);
   return minutes ? t('course.durationMinutes', { minutes: minutes[1] }) : text || '--';
 }
+
+export function formatLearnerAge(value, t) {
+  const text = String(value ?? '').trim();
+  const range = text.match(/^(?:ages?\s+(\d+(?:\s*[-~–—]\s*\d+)?)|(\d+(?:\s*[-~–—]\s*\d+)?)\s*岁)$/i);
+  return range ? t('course.ageRangeLabel', { range: range[1] || range[2] }) : text;
+}
+
+export function formatGroupSizeRange(value, t) {
+  const range = String(value ?? '').trim().match(/^(\d+)\s*[-~–—]\s*(\d+)\s*(?:人|students?)$/i);
+  return range ? t('course.classSizeRange', { min: range[1], max: range[2] }) : value;
+}

@@ -52,6 +52,7 @@ const generationPaths = new Set([
   '/api/ai/generate-song-writing-line',
   '/api/rag/generate',
   '/api/ai/generate-classification',
+  '/api/ai/guess-doodle',
   '/api/ai/generate-step',
   '/api/ai/generate-course',
   '/api/ai/regenerate-phase',

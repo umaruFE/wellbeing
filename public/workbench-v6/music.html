@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=c8af8e786c613d3d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=d88e592ad834fa10"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=c8af8e786c613d3d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=eb35b56c10a479a4"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -4487,7 +4487,7 @@ return {song,yoga,music,render,open};
   }
   function duplicate(draft,id){const next=V.snapshot(draft);next.originId=draft.activityId||draft.originId;next.activityId=id;next.activityName=name(draft,M)+' · 副本';next.savedAt=null;next.preparationStatus='draft';next.savedView=next.song?'edit':'song';return next;}
   function matches(meta,{query='',kind='all',age='',level='',status='all'}={}){
-    return (status==='all'||meta.status===status)&&(kind==='all'||meta.kind===kind||!!meta.stageIds?.includes(kind))&&(!age||meta.age===age)&&(!level||meta.level===level)&&(!query.trim()||[meta.title,meta.song,meta.goal,meta.targets,meta.kindName].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+    return (status==='all'||meta.status===status)&&(kind==='all'||meta.kind===kind||!!meta.stageIds?.includes(kind))&&(!age||meta.age===age)&&(!level||meta.level===level)&&(!query.trim()||[meta.source==='library'?root.WBExampleSearchText?.('entry',meta.id,meta.title,meta.goal,meta.kindName):'',meta.title,meta.song,meta.goal,meta.targets,meta.kindName].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   }
   const api={replaceSong,undoSongReplacement,presets,normalize,load,upsert,persist,kind,status,name,resumeView,recentDraft,metadata,matches,keepIdentity,duplicate};
   if(typeof module!=='undefined')module.exports=api;else root.WBLibrary=api;
@@ -4614,6 +4614,11 @@ return {song,yoga,music,render,open};
     // accurate seeking instead of silently restarting a vocal track at zero.
     const response=await fetch(src,{signal});
     if(!response.ok)throw Error('Audio resource unavailable');
+    if(response.headers.get('accept-ranges')?.toLowerCase()==='bytes'){
+      // Native seeking can start at the selected lyric without downloading the entire song.
+      void response.body?.cancel().catch(()=>{});
+      return {src:response.url||src};
+    }
     const data=await response.blob();
     const type=data.type&&data.type!=='application/octet-stream'?data.type:/\.flac(?:[?#]|$)/i.test(src)?'audio/flac':'';
     const url=URL.createObjectURL(type?new Blob([data],{type}):data);
@@ -5514,7 +5519,7 @@ function save(next,completion=null,automatic=false){
   }catch(error){libraryError=error.message;saveState=error.code==='VERSION_CONFLICT'?'conflict':'error';syncSaveState();if(!automatic){if(saveState==='conflict')showSaveConflict();else toast('本地保存未完成，内容仍保留。请重试。');}return false;}
 }
 window.WBPauseForModuleSwitch=()=>{moverPrepDrag?.cancel();clearContextToast(true);pauseForYogaModule({target:{closest:()=>({disabled:false,getAttribute:()=>null})}});};
-window.WBPrepareModuleSwitch=()=>withWriteLock(async()=>{if(remoteSongJob||remoteQuestionJob)return false;if(openStarlightPreview.active){openStarlightPreview.active.requestExit();return false;}return (!dirty||classroom||save(null,null,true))&&await syncMusicBackend();});
+window.WBPrepareModuleSwitch=()=>withWriteLock(async()=>{if(remoteSongJob||remoteQuestionJob)return false;if(openStarlightPreview.active){if(classReturn?.view==='library')openStarlightPreview.active.close();else{openStarlightPreview.active.requestExit();return false;}}return (!dirty||classroom||save(null,null,true))&&await syncMusicBackend();});
 function shell(content){return `<div class="shell ${view!=='library'?'workspace-mode '+(navigationExpanded?'nav-expanded':'nav-collapsed'):'library-mode '+(navigationExpanded?'nav-expanded':'')}">${window.WBPlatform.navigation('music')}<div class="workspace-column"><header class="topbar unified-topbar"><div class="row">${B('☰ 导航','toggle-navigation',view==='library'?'small flat library-navigation-toggle':'small flat',`aria-expanded="${navigationExpanded}" aria-controls="global-navigation"`)}<strong>创作工坊 / 音乐律动</strong></div><div class="right">${B('使用说明','help','small flat')}<span class="avatar">教师</span></div></header><main class="main ${view!=='library'?'unified-prep-main':''}">${content}</main>${view!=='library'?preparationActions():''}</div></div>`;}
 function head(title,desc,extra=''){return `<div class="pagehead"><div class="titlegroup"><div class="modulemark">♫</div><div><h1>${title}</h1><p>${desc}</p></div></div><div class="actions">${extra}</div></div>`;}
 function preparationHead(title,description){
@@ -6355,7 +6360,79 @@ function openMusicReview(el,previewMode=false){
 }
 
 function classPage(){return fullscreenPreviewPage();}
-// Preview receives only selected activities; song and question content remain the supplied example.
+// Project the saved activity into the original stage's line, question and role IDs.
+function starlightCasePreview(draft) {
+  const lines = draft.lines.map((line, i) => ({id:'l' + (i + 1), text:line.text}));
+  const questions = M.selectedStageIds(draft).includes('hunter') ? draft.questions.map((item, index) => {
+    const q = {id:'q-' + index, type:item.type === 'blank' ? 'fill' : item.type, line:item.line};
+    const text = lines[item.line].text;
+    if (q.type === 'order') {
+      q.tokens = M.words(text).map((word, i) => ({id:String(i), text:word}));
+      q.bank = M.wordOrder(draft, item).map(i => q.tokens[i]);
+    } else {
+      q.options = item.options.map(option => option.text);
+      q.answer = item.options.find(option => option.id === item.correct).text;
+      if (q.type === 'fill') {
+        const word = Array.from(text.matchAll(/\S+/g))[item.word];
+        const end = word.index + word[0].length;
+        q.before = text.slice(0, word.index);
+        q.after = (word[0].match(/[.,!?]+$/)?.[0] || '') + text.slice(end);
+        q.hint = item.hint;
+      }
+    }
+    return q;
+  }) : [];
+
+  const character = M.moverCharacter(draft);
+  const library = M.moverLibrary(draft);
+  const assets = window.WBAssets;
+  const actionArt = {'Arms Circle':'circle','Make A Heart':'heart',Jump:'jump','Arms up':'arms','Knee Pat':'knees','Chest Pat':'chest',Stomp:'stamp',Wave:'wave'};
+  const instrumentArt = {'沙锤':'maraca','响板':'castanet','鼓':'drum','手铃':'bell','铃鼓':'tambourine','木琴':'xylophone','三角铁':'triangle','木鱼':'woodblock'};
+  const actions = M.actionCatalog.filter(a => library.actions.includes(a.id)).map(a => ({
+    id:a.id, label:a.name, en:a.id, art:character === 'poppy' ? actionArt[a.id] : null, src:assets.actions[character + ':' + a.id]
+  }));
+  const instruments = library.instruments.map(id => ({id, label:id, en:'', art:instrumentArt[id], src:assets.instruments[id]}));
+  const placements = M.moverPlacements(draft);
+  const composer = {initialized:true, character:M.characters.find(c => c.id === character).name, lines:{}};
+  const masks = {};
+  const groups = lines.map((_, i) => M.singerIds(draft.groups?.[i]));
+  const roles = M.characters.filter(c => groups.some(ids => ids.includes(c.id))).map((c, i) => ({
+    id:'role-' + (i + 1), name:c.name, avatar:{kind:'preset', id:c.id}
+  }));
+  const assignments = {};
+  lines.forEach((line, i) => {
+    composer.lines[line.id] = ['action','instrument'].flatMap(type => placements[i][type + 's'].map((id, n) => ({
+      uid:line.id + '-' + type + '-' + n, type, id
+    })));
+    assignments[line.id] = roles.filter(r => groups[i].includes(r.avatar.id)).map(r => r.id);
+  });
+  for (const key of draft.masks || []) {
+    const [row, word] = key.split(':').map(Number);
+    if (lines[row]) (masks[lines[row].id] ||= []).push(word);
+  }
+
+  const tracks = {};
+  for (const key of ['vocal','backing']) {
+    const media = draft.media?.[key];
+    const src = typeof media === 'string' ? media : media?.src;
+    if (src) tracks[key] = {url:src, name:draft.title + (key === 'vocal' ? ' · 原唱' : ' · 伴奏')};
+  }
+  const clips = draft.lines.map((line, i) => line.audio?.src && line.audio.kind === 'song-vocal'
+    ? {src:line.audio.src, start:0, end:null} : window.WBLyricAudio.excerpt(draft, {line:i}));
+  return {
+    title:draft.title, name:draft.activityName || draft.title, lines, questions, actions, instruments, tracks, clips,
+    state:{composer, echo:{masks, firstLetter:true, mode:'prepare', current:0}, star:{roles, assignments, current:0, mirror:true, source:'teacher'}},
+    playLine(row, callbacks) {
+      const player = window.WBLyricAudio.createPlayer({onChange:({status, error}) => {
+        if (status === 'ended') callbacks.onend();
+        else if (status === 'error' || status === 'unavailable') callbacks.onerror(error);
+      }});
+      player.play(clips[row]);
+      return player;
+    }
+  };
+}
+
 function openStarlightPreview(data){
   if(openStarlightPreview.active)return;
   stopQuestionAudio();playing=false;
@@ -6364,6 +6441,11 @@ function openStarlightPreview(data){
   overlay.setAttribute('aria-labelledby','music-reference-title');
   overlay.innerHTML='<header class="music-reference-bar"><div><strong id="music-reference-title">A Sunny Day · 示例预览</strong><span>本次试玩进度仅在预览中保留</span></div><button type="button" class="music-reference-exit">退出预览</button></header><div class="music-reference-content"><p class="music-reference-loading" role="status">正在打开活动预览…</p><div class="music-reference-error" role="alert" hidden><p>活动预览暂时无法打开</p><button type="button">重新加载</button></div><iframe title="星光音乐棚活动示例预览" allow="camera \'self\'; fullscreen" allowfullscreen></iframe></div>';
   const frame=overlay.querySelector('iframe'),loading=overlay.querySelector('.music-reference-loading'),error=overlay.querySelector('.music-reference-error');
+  if(classReturn.view==='library'){
+    frame.starlightCase=starlightCasePreview(data);
+    overlay.querySelector('#music-reference-title').textContent=frame.starlightCase.name+' · 案例预览';
+    frame.title=frame.starlightCase.name+' · 活动舞台';
+  }
   const routes={hunter:'lyrics',mover:'composer',echo:'echo',studio:'star'};
   const selected=M.selectedStageIds(data),route=selected.length===1?routes[selected[0]]:'map';
   const token=crypto.randomUUID();let timeout=null,closed=false;
@@ -6379,16 +6461,26 @@ function openStarlightPreview(data){
     // Reassert after the original page has laid out again; scroll anchoring can otherwise shift the restored position.
     if(returnPosition)window.requestAnimationFrame?.(()=>{if(!classroom)window.scrollTo(returnPosition.x,returnPosition.y);});
   }
-  function message(event){if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==='music-preview-exit'&&event.data.token===token)close();}
+  function showStage(){
+    const child=frame.contentWindow;
+    if(!child?.StarlightPreview?.ready||(frame.starlightCase&&child.Starlight?.caseActivity!==frame.starlightCase))return false;
+    clearTimeout(timeout);loading.hidden=true;error.hidden=true;frame.hidden=false;
+    return true;
+  }
+  function message(event){
+    if(closed||event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.token!==token)return;
+    if(event.data.type==='music-preview-ready')showStage();
+    if(event.data.type==='music-preview-exit')close();
+  }
   function load(){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
-    const url=new URL('starlight-preview.html',document.baseURI);url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>routes[id]).join(','));url.searchParams.set('previewToken',token);
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>routes[id]).join(','));url.searchParams.set('previewToken',token);
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
   frame.addEventListener('load',()=>{
-    try{if(!frame.contentWindow?.StarlightPreview?.ready){failed();return;}}catch{failed();return;}
-    clearTimeout(timeout);loading.hidden=true;error.hidden=true;frame.hidden=false;
+    if(closed)return;
+    try{if(frame.contentWindow.location.href!=='about:blank'&&!showStage())failed();}catch{failed();}
   });
   frame.addEventListener('error',failed);
   overlay.addEventListener('cancel',event=>{event.preventDefault();close();});
@@ -6398,7 +6490,7 @@ function openStarlightPreview(data){
   openStarlightPreview.active={close,requestExit(){overlay.querySelector('.music-reference-bar span').textContent='请先退出预览，再切换模块。';overlay.querySelector('.music-reference-exit').focus();}};overlay.showModal();load();overlay.querySelector('.music-reference-exit').focus();
 }
 let renderedView='';
-function render(){if(classroom&&classReturn?.preview&&!musicBackend){openStarlightPreview(d);return;}if(!classroom&&view==='preview'){view=reviewOriginView;render();view='preview';openMusicReviewDialog();return;}if(typeof finishQuestionListDrag==='function')finishQuestionListDrag();if(typeof hunterOrderDrag!=='undefined')hunterOrderDrag?.cancel();moverPrepDrag?.cancel();if(reviewAudioContext)stopQuestionAudio();clearContextToast();const focusOrigin=captureMusicFocus();finishWordDrag();finishSingerDrag();if(audioContext&&(audioContext.draft!==d||(audioContext.kind==='mover'?audioContext.text!==d.lines[audioContext.row]?.text:audioContext.id!==d.questions[qIndex]?.id)||audioContext.classroom!==classroom||audioContext.view!==view||audioContext.stage!==stage||complete))stopQuestionAudio();const key=`${classroom}:${view}:${stage}`;const scrolls=key===renderedView?[...app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]')].map(el=>el.scrollTop):[];app.innerHTML=classroom?classPage():shell(({library,song,type:typePage,edit:editor,preview}[view])());if(scrolls.length)app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]').forEach((el,i)=>el.scrollTop=scrolls[i]||0);renderedView=key;syncPlayback();if(focusOrigin?.data.action==='stage'&&view==='edit'&&!classroom)app.querySelector(`[data-action="stage"][data-stage="${stage}"]`)?.focus({preventScroll:true});else restoreMusicFocus(focusOrigin);}
+function render(){if(classroom&&classReturn?.preview&&(!musicBackend||classReturn.view==='library')){openStarlightPreview(d);return;}if(!classroom&&view==='preview'){view=reviewOriginView;render();view='preview';openMusicReviewDialog();return;}if(typeof finishQuestionListDrag==='function')finishQuestionListDrag();if(typeof hunterOrderDrag!=='undefined')hunterOrderDrag?.cancel();moverPrepDrag?.cancel();if(reviewAudioContext)stopQuestionAudio();clearContextToast();const focusOrigin=captureMusicFocus();finishWordDrag();finishSingerDrag();if(audioContext&&(audioContext.draft!==d||(audioContext.kind==='mover'?audioContext.text!==d.lines[audioContext.row]?.text:audioContext.id!==d.questions[qIndex]?.id)||audioContext.classroom!==classroom||audioContext.view!==view||audioContext.stage!==stage||complete))stopQuestionAudio();const key=`${classroom}:${view}:${stage}`;const scrolls=key===renderedView?[...app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]')].map(el=>el.scrollTop):[];app.innerHTML=classroom?classPage():shell(({library,song,type:typePage,edit:editor,preview}[view])());if(scrolls.length)app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]').forEach((el,i)=>el.scrollTop=scrolls[i]||0);renderedView=key;syncPlayback();if(focusOrigin?.data.action==='stage'&&view==='edit'&&!classroom)app.querySelector(`[data-action="stage"][data-stage="${stage}"]`)?.focus({preventScroll:true});else restoreMusicFocus(focusOrigin);}
 function syncPlayback(){
   syncBackedPlayback();
   app.querySelectorAll('[data-action="play"]').forEach(el=>{el.textContent=playing?'Ⅱ':'▶';el.setAttribute('aria-label',playing?'暂停播放演示':'播放进度演示');el.setAttribute('aria-pressed',String(playing));});

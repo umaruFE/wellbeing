@@ -1,4 +1,4 @@
-import i18next from 'i18next';
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import {
   ChevronLeft,
@@ -25,6 +25,7 @@ const CanvasTopBar = ({
   extraActions,
   accentColor = 'indigo'
 }) => {
+  const { t } = useTranslation();
   const colorMap = {
     indigo: { bg50: 'bg-indigo-50', text600: 'text-indigo-600', bg100: 'bg-indigo-100', text700: 'text-indigo-700' },
     orange: { bg50: 'bg-orange-50', text600: 'text-orange-600', bg100: 'bg-orange-100', text700: 'text-orange-700' },
@@ -42,7 +43,7 @@ const CanvasTopBar = ({
             <button
               onClick={onToggleLeft}
               className="text-primary-placeholder hover:text-primary-secondary hover:bg-surface-alt p-1.5 rounded transition-colors"
-              title={i18next.t('canvasTopUi.cd5d81526b')}
+              title={t('canvasTopUi.cd5d81526b')}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -75,7 +76,7 @@ const CanvasTopBar = ({
           onClick={onUndo}
           disabled={canUndo === false}
           className="p-2 hover:bg-surface-alt rounded text-primary-placeholder hover:text-primary-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          title={i18next.t('canvasTopUi.a9ad21c6bb')}
+          title={t('canvasTopUi.a9ad21c6bb')}
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -83,7 +84,7 @@ const CanvasTopBar = ({
           onClick={onRedo}
           disabled={canRedo === false}
           className="p-2 hover:bg-surface-alt rounded text-primary-placeholder hover:text-primary-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          title={i18next.t('canvasTopUi.61123d46a1')}
+          title={t('canvasTopUi.61123d46a1')}
         >
           <RotateCw className="w-4 h-4" />
         </button>

@@ -2,6 +2,7 @@
   'use strict';
 
   const musicModule = 'music-star-quest';
+  const wholeSongTimeoutMs = 300_000;
   const clone = value => JSON.parse(JSON.stringify(value));
   const list = value => Array.isArray(value) ? value : [];
   const clean = value => typeof value === 'string' ? value.trim() : '';
@@ -253,7 +254,7 @@
 
   async function composeSong(model, draft, signal) {
     const result = await root.WBWorkbenchApi.request('/api/ai/generate-song-writing', {
-      method: 'POST', body: songInput(draft, model), signal,
+      method: 'POST', body: songInput(draft, model), signal, timeout: wholeSongTimeoutMs,
     });
     return applySongResult(model, draft, result.data);
   }
@@ -266,7 +267,7 @@
     const single = candidate.scope === 'line';
     const index = draft.lines.findIndex(line => line.id === candidate.lines[0]?.lineId);
     const result = await root.WBWorkbenchApi.request(`/api/ai/generate-song-writing${single ? '-line' : ''}`, {
-      method: 'POST', signal,
+      method: 'POST', signal, timeout: single ? undefined : wholeSongTimeoutMs,
       body: single ? { ...body, lines: body.currentLines, regenerateIndex: index } : body,
     });
     const after = single ? [clean(result.data?.line)] : plainLines(result.data?.lines);

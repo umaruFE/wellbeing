@@ -62,7 +62,7 @@ function libraryResults(){
     const allCases = cases();
     const cards = allCases.flatMap(example => {
       const game=M.games.find(item=>item.id===(example.game||example.id));
-      if(!game||!matches(example.title, example.name, game.name, game.en, example.description, game.description, example.input))return [];
+      if(!game||!matches(window.WBExampleSearchText?.('game',example.id,example.title,example.name,game.name,example.description,game.description,posterText[game.id][2]),example.title, example.name, game.name, game.en, example.description, game.description, example.input))return [];
       return `<article class="game-tile wb-case-card" data-theme="${game.id}">
       <div class="game-art wb-case-cover">
         <div class="poster-copy"><span>${posterText[game.id][2]}</span><strong>${posterText[game.id][0]}<br>${posterText[game.id][1]}</strong></div>

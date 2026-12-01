@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { LocalizedText } from '../../i18n/LocalizedText.jsx';
 import React, { useState } from 'react';
@@ -29,6 +30,7 @@ const getAuthHeaders = () => {
 };
 
 export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizationId }) => {
+  const { t } = useTranslation();
   const [state, setState] = useState({
     selectedRoles: [],
     aspectRatio: ASPECT_RATIOS[0],
@@ -903,7 +905,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                 ))}
               </div>
               <p className="text-xs text-primary-placeholder mt-1">
-                {i18next.t(`ipSceneUi.${state.aspectRatio.description}`)} ({state.aspectRatio.width}×{state.aspectRatio.height})
+                {t(`ipSceneUi.${state.aspectRatio.description}`)} ({state.aspectRatio.width}×{state.aspectRatio.height})
               </p>
             </div>
 
@@ -912,7 +914,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
               <textarea
                 value={state.prompt}
                 onChange={(e) => handlePromptChange(e.target.value)}
-                placeholder={i18next.t('ipSceneUi.76ce99f502')}
+                placeholder={t('ipSceneUi.76ce99f502')}
                 className="w-full border border-[var(--wb-border)] rounded-[var(--wb-control-radius)] p-3 text-sm focus:ring-2 focus:ring-[var(--wb-selected-border)] focus:border-[var(--wb-primary)] outline-none resize-none h-32 transition-all"
                 disabled={state.isGenerating}
               />
@@ -973,7 +975,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                   }));
                                 }}
                                 className="text-xs p-1 text-success hover:bg-success-light rounded"
-                                title={i18next.t('common.confirm')}
+                                title={t('common.confirm')}
                               >
                                 <Check className="w-3 h-3" />
                               </button>
@@ -988,7 +990,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                   }));
                                 }}
                                 className="text-xs p-1 text-error hover:bg-error-light rounded"
-                                title={i18next.t('common.cancel')}
+                                title={t('common.cancel')}
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -1005,7 +1007,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                 }));
                               }}
                               className="text-xs p-1 text-primary-secondary hover:bg-surface-alt rounded"
-                              title={i18next.t('common.edit')}
+                              title={t('common.edit')}
                             >
                               <Edit2 className="w-3 h-3" />
                             </button>
@@ -1021,7 +1023,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                 <LocalizedText id="ipSceneUi.57c08c730a" />
                               </>
                             ) : (
-                              i18next.t('common.regenerate')
+                              t('common.regenerate')
                             )}
                           </button>
                         </div>
@@ -1040,12 +1042,12 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                           }}
                           className="w-full text-xs text-primary-muted leading-relaxed border border-[var(--wb-border)] rounded p-2 resize-none focus:outline-none focus:ring-2 focus:ring-[var(--wb-selected-border)] focus:border-transparent"
                           rows={4}
-                          placeholder={i18next.t('assetPanel.iwBgPrompt')}
+                          placeholder={t('assetPanel.iwBgPrompt')}
                           autoFocus
                         />
                       ) : (
                         <p className="text-xs text-primary-muted leading-relaxed">
-                          {state.prompts.background || i18next.t('ipSceneUi.noPrompt')}
+                          {state.prompts.background || t('ipSceneUi.noPrompt')}
                         </p>
                       )}
                     </div>
@@ -1071,7 +1073,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                     }));
                                   }}
                                   className="text-xs p-1 text-success hover:bg-success-light rounded"
-                                  title={i18next.t('common.confirm')}
+                                  title={t('common.confirm')}
                                 >
                                   <Check className="w-3 h-3" />
                                 </button>
@@ -1089,7 +1091,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                     }));
                                   }}
                                   className="text-xs p-1 text-error hover:bg-error-light rounded"
-                                  title={i18next.t('common.cancel')}
+                                  title={t('common.cancel')}
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -1109,7 +1111,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                   }));
                                 }}
                                 className="text-xs p-1 text-primary-secondary hover:bg-surface-alt rounded"
-                                title={i18next.t('common.edit')}
+                                title={t('common.edit')}
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -1125,7 +1127,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                                   <LocalizedText id="ipSceneUi.57c08c730a" />
                                 </>
                               ) : (
-                                i18next.t('common.regenerate')
+                                t('common.regenerate')
                               )}
                             </button>
                           </div>
@@ -1147,12 +1149,12 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                             }}
                             className="w-full text-xs text-primary-muted leading-relaxed border border-[var(--wb-border)] rounded p-2 resize-none focus:outline-none focus:ring-2 focus:ring-[var(--wb-selected-border)] focus:border-transparent"
                             rows={4}
-                            placeholder={i18next.t('ipSceneUi.rolePromptPlaceholder', { name: roleName })}
+                            placeholder={t('ipSceneUi.rolePromptPlaceholder', { name: roleName })}
                             autoFocus
                           />
                         ) : (
                           <p className="text-xs text-primary-muted leading-relaxed">
-                            {state.prompts.roles[roleName] || i18next.t('ipSceneUi.noPrompt')}
+                            {state.prompts.roles[roleName] || t('ipSceneUi.noPrompt')}
                           </p>
                         )}
                       </div>
@@ -1216,7 +1218,7 @@ export const IPSceneGenerator = ({ isOpen, onClose, onConfirm, userId, organizat
                         <LocalizedText id="ipSceneUi.416052f4a5" />
                       </>
                     ) : (
-                      i18next.t('ipSceneUi.compositeImage')
+                      t('ipSceneUi.compositeImage')
                     )}
                   </button>
 

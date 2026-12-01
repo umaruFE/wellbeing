@@ -91,7 +91,7 @@
     const cases = ui.tab === 'cases', query = ui.query.trim().toLowerCase();
     if(cases&&caseLibrary?.message)return `<div class="wb-library-empty" role="status">${E(caseLibrary.message)}</div>`;
     const source = cases ? casesList() : items;
-    const visible = source.filter(item => (!query || [item.title,item.theme,item.requirements,item.description,...(item.languageGoals||[]),...item.words].join(' ').toLowerCase().includes(query))
+    const visible = source.filter(item => (!query || [cases?window.WBExampleSearchText?.('id',item.id,item.title):'',item.title,item.theme,item.requirements,item.description,...(item.languageGoals||[]),...item.words].join(' ').toLowerCase().includes(query))
       && (cases || ui.filter === 'all' || (ui.filter === 'ready' ? !!item._publication : M.hasChanges(item))));
     if(visible.length)return `<div class="lh-grid ${cases?'wb-case-grid':'wb-work-grid'}">${visible.map(item=>card(item,cases)).join('')}</div>`;
     const filtered=source.length&&(query||ui.filter!=='all');

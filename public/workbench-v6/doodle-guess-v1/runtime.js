@@ -69,6 +69,26 @@
     const messageType = 'doodle-runtime-v1';
     const state = {ready: false, failed: false, stopped: false, hidden: false, previousSound: null};
     const send = (status, detail) => window.parent.postMessage({type: messageType, channel, status, ...detail}, '*');
+    const guesses = new Map();
+    let sequence = 0;
+    function guess(slot, image, signal) {
+      return new Promise((resolve, reject) => {
+        const id = ++sequence;
+        const abort = () => {
+          guesses.delete(id);
+          send('cancel-guess', {id, slot});
+          reject(new DOMException('Cancelled', 'AbortError'));
+        };
+        if (state.stopped || state.hidden || signal.aborted) { abort(); return; }
+        signal.addEventListener('abort', abort, {once: true});
+        guesses.set(id, result => {
+          signal.removeEventListener('abort', abort);
+          if (result.error) reject(new Error('Recognition unavailable'));
+          else resolve(result.data);
+        });
+        send('guess', {id, slot, image});
+      });
+    }
     const cancelSpeech = () => { try { window.speechSynthesis?.cancel(); } catch (_) {} };
     const fail = message => {
       if (state.failed || state.stopped) return;
@@ -102,6 +122,8 @@
       pause();
       cancelSpeech();
       state.stopped = true;
+      for (const complete of guesses.values()) complete({error: true});
+      guesses.clear();
     }
     window.addEventListener('error', event => fail(event.message));
     window.addEventListener('unhandledrejection', event => fail(event.reason?.message || '课堂异步操作失败。'));
@@ -109,6 +131,11 @@
     window.addEventListener('message', event => {
       const data = event.data;
       if (event.source !== window.parent || !data || data.type !== messageType || data.channel !== channel) return;
+      if (data.command === 'guess-result') {
+        const complete = guesses.get(data.id);
+        guesses.delete(data.id);
+        complete?.(data);
+      }
       if (data.command === 'visibility') setVisible(data.visible === true);
       if (data.command === 'destroy') stop();
     });
@@ -132,6 +159,7 @@
       if (window.localStorage !== memory) throw new Error('无法建立课堂存储隔离。');
     } catch (error) { fail(error.message); }
     Object.defineProperty(window, '__doodleRuntimeBridge', {value: Object.freeze({
+      guess,
       boot() {
         if (state.failed || state.stopped || state.ready) return;
         try {
@@ -211,11 +239,37 @@
       let config, configError;
       try { config = normalizeConfig(options.config); } catch (error) { configError = error; }
       const cleanups = [];
+      const guesses = new Map();
+      function cancelGuesses() {
+        for (const pending of guesses.values()) pending.controller.abort();
+        guesses.clear();
+      }
+      async function processGuess({id, slot, image}) {
+        if (!Number.isSafeInteger(id) || !['solo', 'blue', 'gold'].includes(slot)) return;
+        if (!ready || !visible || doc.hidden || guesses.has(slot) || typeof image !== 'string' ||
+            image.length > 230000 || !image.startsWith('data:image/png;base64,')) {
+          post('guess-result', {id, error: true});
+          return;
+        }
+        const pending = {id, controller: new AbortController()};
+        guesses.set(slot, pending);
+        try {
+          const result = await env.WBWorkbenchApi.request('/api/ai/guess-doodle', {
+            method: 'POST', body: {image}, signal: pending.controller.signal, timeout: 24000
+          });
+          if (!pending.controller.signal.aborted) post('guess-result', {id, data: result.data});
+        } catch (_) {
+          if (!pending.controller.signal.aborted) post('guess-result', {id, error: true});
+        } finally {
+          if (guesses.get(slot) === pending) guesses.delete(slot);
+        }
+      }
       function post(command, extra) {
         try { frame?.contentWindow?.postMessage({type: MESSAGE_TYPE, channel, command, ...extra}, '*'); } catch (_) {}
       }
       function cleanup() {
         controller.abort();
+        cancelGuesses();
         if (timer !== null) env.clearTimeout(timer);
         timer = null;
         observer?.disconnect(); observer = null;
@@ -257,6 +311,7 @@
       function checkVisibility() {
         const hidden = doc.hidden || host.hidden || !!host.closest?.('[hidden], [aria-hidden="true"]') ||
           (typeof host.getClientRects === 'function' && host.getClientRects().length === 0);
+        if (!visible || hidden) cancelGuesses();
         post('visibility', {visible: visible && !hidden});
       }
       defer(async () => {
@@ -284,7 +339,15 @@
             const data = event.data;
             if (destroyed || !frame || event.source !== frame.contentWindow || !data ||
                 data.type !== MESSAGE_TYPE || data.channel !== channel) return;
-            if (data.status === 'error') {
+            if (data.status === 'guess') {
+              void processGuess(data);
+            } else if (data.status === 'cancel-guess') {
+              const pending = guesses.get(data.slot);
+              if (pending && pending.id === data.id) {
+                pending.controller.abort();
+                guesses.delete(data.slot);
+              }
+            } else if (data.status === 'error') {
               fail(runtimeError('CLASSROOM_ERROR', data.message || '课堂启动失败，请重试。'));
             } else if (data.status === 'ready' && !ready && !failed) {
               ready = true;

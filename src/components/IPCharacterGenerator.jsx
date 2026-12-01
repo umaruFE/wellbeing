@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import i18next from 'i18next';
 import { LocalizedText } from '../i18n/LocalizedText.jsx';
 import React, { useState, useCallback } from 'react';
@@ -99,6 +100,7 @@ const pollTaskAndUpload = async (taskId, apiUrl, maxAttempts = 240, interval = 3
 };
 
 const IPCharacterGenerator = ({ isOpen, onClose, onConfirm, userId, organizationId }) => {
+  const { t } = useTranslation();
   const [selectedCharacter, setSelectedCharacter] = useState(null);
   const [prompt, setPrompt] = useState('');
   const [selectedRatio, setSelectedRatio] = useState(ASPECT_RATIOS[2]);
@@ -189,7 +191,7 @@ const IPCharacterGenerator = ({ isOpen, onClose, onConfirm, userId, organization
                   <img src={char.thumbnail} alt={char.name} className="w-12 h-18 rounded-lg object-cover" />
                   <div className="text-left">
                     <div className="text-sm font-bold text-gray-800">{char.name}</div>
-                        <div className="text-[10px] text-gray-500">{i18next.t(`ipRoleUi.${char.colorKey}`)}</div>
+                        <div className="text-[10px] text-gray-500">{t(`ipRoleUi.${char.colorKey}`)}</div>
                   </div>
                 </button>
               ))}
@@ -201,7 +203,7 @@ const IPCharacterGenerator = ({ isOpen, onClose, onConfirm, userId, organization
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
-              placeholder={i18next.t('ipCharacter.describePlaceholder')}
+              placeholder={t('ipCharacter.describePlaceholder')}
               className="w-full h-20 px-4 py-3 border border-gray-200 rounded-[var(--wb-control-radius)] text-sm resize-none focus:outline-none focus:border-[var(--wb-selected-border)] transition-all"
             />
           </div>
@@ -237,7 +239,7 @@ const IPCharacterGenerator = ({ isOpen, onClose, onConfirm, userId, organization
               ))}
             </div>
             <p className="text-[11px] text-gray-400 mt-1">
-              {i18next.t(`ipSceneUi.${selectedRatio.description}`)} ({selectedRatio.width}×{selectedRatio.height})
+              {t(`ipSceneUi.${selectedRatio.description}`)} ({selectedRatio.width}×{selectedRatio.height})
             </p>
           </div>
 
@@ -247,7 +249,7 @@ const IPCharacterGenerator = ({ isOpen, onClose, onConfirm, userId, organization
 
           {generatedImageUrl && (
             <div className="border border-gray-200 rounded-xl overflow-hidden">
-              <img src={generatedImageUrl} alt={i18next.t('assetPanel.stepGenResult')} className="w-full h-64 object-contain bg-gray-50" />
+              <img src={generatedImageUrl} alt={t('assetPanel.stepGenResult')} className="w-full h-64 object-contain bg-gray-50" />
             </div>
           )}
         </div>

@@ -1,5 +1,8 @@
 {
   "common": {
+    "actions": "Actions",
+    "play": "Play",
+    "pause": "Pause",
     "expand": "Expand",
     "collapse": "Collapse",
     "listView": "List view",
@@ -213,6 +216,7 @@
     "scenarioTask": "Scenario Task",
     "defaultClassSize": "9-15 students",
     "durationMinutes": "{{minutes}} min",
+    "ageRangeLabel": "Ages {{range}}",
     "classSizeRange": "{{min}}-{{max}} students",
     "classSizeAtMost": "≤{{count}} students",
     "classSizeAtLeast": "≥{{count}} students",
@@ -220,6 +224,7 @@
     "adjustFilters": "Try adjusting the search term or filters."
   },
   "lesson": {
+    "lessonDetail": "Lesson step details",
     "title": "Lesson Plan",
     "noData": "No lesson plan data",
     "addStep": "Add Step",
@@ -846,6 +851,15 @@
     "permissions": "Permissions"
   },
   "account": {
+    "roles": {
+      "super_admin": "Super administrator",
+      "org_admin": "Organization administrator",
+      "research_leader": "Teaching research lead",
+      "creator": "Courseware creator",
+      "picture_song_creator": "Picture book and song creator",
+      "viewer": "Teacher"
+    },
+    "unassignedOrganization": "No organization assigned",
     "loadFailed": "Could not load accounts.",
     "loadOrganizationsFailed": "Could not load organizations.",
     "searchPlaceholder": "Search accounts...",
@@ -1943,6 +1957,12 @@
     "gradeK": "Kindergarten/K"
   },
   "musicStudio": {
+    "fillImageGenerateFailed": "Could not generate the illustration",
+    "previewLabel": "Question preview",
+    "lyricLabel": "Lyrics",
+    "questionLabel": "Question",
+    "songVersion": "Song version",
+    "songProgress": "Song progress",
     "fullSongReconnecting": "The status request timed out. Your song is still processing; reconnecting…",
     "editRegenerateSong": "Edit / regenerate song",
     "backingGenerating": "Song and lyric clips are ready. Extracting and uploading the matching instrumental…",
@@ -2740,6 +2760,7 @@
     "selectAudio": "Select Audio"
   },
   "videoWizard": {
+    "deleteItem": "Remove {{item}}",
     "4130da68db": "Set Scene",
     "6fcf0d9501": "For example: a spaceship cockpit in outer space",
     "b76ad92520": "Write it for me",
@@ -3789,5 +3810,61 @@
     "chipTeachingSupport": "Teaching Support",
     "chipTransitions": "Transitions",
     "chipTaskOrientation": "Task Orientation"
+  },
+  "workbench": {
+    "back": "Back to workspace",
+    "retryCover": "Retry cover image",
+    "transition": "This module will open here when it is integrated into the workspace.",
+    "activities": "Activity workspace",
+    "opening": "Opening {{module}}",
+    "openFailed": "Unable to open {{module}}",
+    "leaveBlocked": "Follow the prompt in the activity before leaving.",
+    "recovery": "Try again or return to the workspace. Your activities are saved in this browser.",
+    "reload": "Reload",
+    "storageError": "Unable to open the local activity library",
+    "storageHelp": "Open the local preview or an HTTPS address in a browser that supports secure storage.",
+    "leaveExplanation": "You have unsaved changes or a task in progress. You can return here after switching activities. Refreshing or closing this tab may discard your progress.",
+    "dismiss": "Dismiss notice",
+    "leaveYoga": "Leave Scenario Yoga?",
+    "stay": "Stay on this page",
+    "leave": "Leave activity",
+    "imageHeading": "Generate an illustration with AI",
+    "imageHelp": "Describe the subject, action, colors, and style.",
+    "imagePrompt": "Image prompt",
+    "imageExample": "For example, a child dancing on a yellow background in a picture-book style.",
+    "generate": "Generate"
+  },
+  "motionLibrary": {
+    "teacherCues": {
+      "脚掌踩稳，双手在胸前合十。": "Plant both feet and bring your palms together at your chest.",
+      "重心移到支撑脚，另一只脚轻贴小腿内侧，膝盖向外，手臂慢慢打开。": "Shift your weight to one foot. Rest the other foot against your inner calf, turn the knee out and slowly open your arms.",
+      "双脚分开，手臂向两侧伸开，指尖向远处延伸。": "Stand with your feet apart. Stretch your arms to the sides and reach through your fingertips.",
+      "坐稳，双脚掌相对，膝盖向两侧自然打开，双手轻握脚踝。": "Sit steadily with the soles of your feet together. Let your knees open and gently hold your ankles.",
+      "两脚稍宽，脚尖微向外，膝盖顺着脚尖方向缓缓弯曲，双手合十。": "Stand with your feet slightly apart and your toes turned out. Slowly bend your knees toward your toes and bring your palms together.",
+      "仰卧，手臂与身体留出空隙，双脚自然向外，轻轻呼吸。": "Lie on your back with space between your arms and body. Let your feet turn outward and breathe gently.",
+      "从侧面示范屈髋屈膝，臀部向后，双脚踩稳，双臂斜向上。": "Demonstrate from the side. Bend at the hips and knees, sit back, keep your feet grounded and reach your arms diagonally upward.",
+      "前脚朝侧面，前膝对齐脚踝，后腿伸展，双臂平展。": "Turn your front foot to the side. Align the front knee with the ankle, extend the back leg and reach both arms out.",
+      "双脚踩稳，双臂从身体两侧向上画弧，肩膀放松。": "Plant both feet. Sweep your arms out to the sides and overhead, keeping your shoulders relaxed.",
+      "两脚踩稳，一侧手臂上举，再随躯干轻柔侧弯。": "Ground both feet, raise one arm and gently bend your torso to the side.",
+      "支撑脚踩稳，另一侧脚跟轻贴脚踝，脚尖留在地面。": "Ground the standing foot. Rest the other heel against the ankle and keep the toes on the floor.",
+      "站稳后抬起一只手，向孩子们招手。": "Stand steadily, raise one hand and wave to the children."
+    },
+    "title": "Character motion library",
+    "empty": "No motions are available yet.",
+    "loadFailed": "Could not load the motion library.",
+    "counts": "{{roles}} characters · {{clips}} animations",
+    "download": "Download animation",
+    "notes": "Movement cues",
+    "reload": "Reload",
+    "list": "Motions",
+    "first": "Back to first frame",
+    "position": "Playback position",
+    "speed": "Playback speed",
+    "loading": "Loading character motions",
+    "role": "Choose a character",
+    "pose": "Choose a motion",
+    "pause": "Pause motion",
+    "play": "Play motion",
+    "playLabel": "Play"
   }
 }

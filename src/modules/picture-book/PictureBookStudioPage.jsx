@@ -31,6 +31,7 @@ import { getPromptTemplate } from '../../services/promptLibrary';
 import { resolveGeneratedAsset } from '../../utils/assetGeneration';
 import { trackEvent } from '../../utils/usageTracker';
 import { createPictureBookCaseDraft } from './pictureBookCases';
+import { formatLearnerAge } from '../../figma-restore/courseImages';
 import { PictureBookPresentation } from './PictureBookPresentation';
 import { teachingButtonProps } from './pictureBookPages';
 import './PictureBookStudioPage.css';
@@ -907,7 +908,7 @@ export function PictureBookStudioPage() {
 }
 
 function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, onPresent, onPublish, publishingId }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const searchInput = React.useRef(null);
   const searchLabel = t('common.searchActivity');
   const isCases = activeTab === 'cases';
@@ -977,11 +978,11 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
                   <div className={isCases ? 'pbv2-book-info wb-case-body' : 'pbv2-book-info'}>
                     {!isCases && <div className="pbv2-book-state">
                       <MetadataTag tone={book.status === 'published' ? 'ready' : 'draft'}>{t(book.status === 'published' ? 'pictureBook.published' : 'pictureBook.draft')}</MetadataTag>
-                      {book.updated_at && <time dateTime={book.updated_at}>{new Date(book.updated_at).toLocaleDateString()}</time>}
+                      {book.updated_at && <time dateTime={book.updated_at}>{new Date(book.updated_at).toLocaleDateString(i18n.resolvedLanguage)}</time>}
                     </div>}
                     <h3 className={isCases ? 'wb-case-title' : undefined}><button type="button" {...cardProps}>{title}</button></h3>
                     <div className="pbv2-book-meta">
-                      {data.basicInfo?.age && <MetadataTag>{data.basicInfo.age}</MetadataTag>}
+                      {data.basicInfo?.age && <MetadataTag>{formatLearnerAge(data.basicInfo.age, t)}</MetadataTag>}
                       <MetadataTag>{t('pictureBook.pageTotal', { count: data.pages?.length || 0 })}</MetadataTag>
                     </div>
                     <div className={isCases ? 'wb-case-actions' : 'pbv2-book-actions'}>
@@ -1010,22 +1011,25 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
 
 function BasicInfoStep({ basicInfo, setBasicField }) {
   const { t } = useTranslation();
-  const localizedAgeOptions = t('pictureBook.ageOptions', { returnObjects: true });
-  const localizedLevelOptions = t('pictureBook.levelOptions', { returnObjects: true });
-  const localizedParticipantOptions = t('pictureBook.participantOptions', { returnObjects: true });
-  const localizedThemeOptions = t('pictureBook.themeOptions', { returnObjects: true });
-  const localizedMaterialOptions = t('pictureBook.materialOptions', { returnObjects: true });
+  // Older drafts store the option text in the language used at creation.
+  const optionsFor = key => {
+    const chinese = t(key, { lng: 'zh', returnObjects: true });
+    const english = t(key, { lng: 'en', returnObjects: true });
+    return t(key, { returnObjects: true }).map((label, index) => ({
+      label, values: [chinese[index], english[index]],
+    }));
+  };
   return (
     <div className="pbv2-step-panel">
       <section className="wb-authoring-panel wb-form-stack">
-        <OptionGroup label={t('pictureBook.studentAge')} options={localizedAgeOptions} value={basicInfo.age} onChange={(value) => setBasicField('age', value)} />
-        <OptionGroup label={t('pictureBook.englishLevel')} options={localizedLevelOptions} value={basicInfo.level} onChange={(value) => setBasicField('level', value)} />
-        <OptionGroup label={t('pictureBook.participants')} options={localizedParticipantOptions} value={basicInfo.participants} onChange={(value) => setBasicField('participants', value)} />
+        <OptionGroup label={t('pictureBook.studentAge')} options={optionsFor('pictureBook.ageOptions')} value={basicInfo.age} onChange={(value) => setBasicField('age', value)} />
+        <OptionGroup label={t('pictureBook.englishLevel')} options={optionsFor('pictureBook.levelOptions')} value={basicInfo.level} onChange={(value) => setBasicField('level', value)} />
+        <OptionGroup label={t('pictureBook.participants')} options={optionsFor('pictureBook.participantOptions')} value={basicInfo.participants} onChange={(value) => setBasicField('participants', value)} />
       </section>
 
       <CheckboxGroup
         label={t('pictureBook.themePreference')}
-        options={localizedThemeOptions}
+        options={optionsFor('pictureBook.themeOptions')}
         value={basicInfo.themes}
         otherValue={basicInfo.themeOther}
         onToggle={(value) => setBasicField('themes', toggleList(basicInfo.themes, value))}
@@ -1034,7 +1038,7 @@ function BasicInfoStep({ basicInfo, setBasicField }) {
 
       <CheckboxGroup
         label={t('pictureBook.availableMaterials')}
-        options={localizedMaterialOptions}
+        options={optionsFor('pictureBook.materialOptions')}
         value={basicInfo.materials}
         otherValue={basicInfo.materialOther}
         onToggle={(value) => setBasicField('materials', toggleList(basicInfo.materials, value))}
@@ -1180,8 +1184,8 @@ function OptionGroup({ label, options, value, onChange }) {
       <legend>{label}</legend>
       <div className="pbv2-option-grid">
         {options.map((option) => (
-          <FilterChip key={option} selected={value === option} onClick={() => onChange(value === option ? '' : option)}>
-            {option}
+          <FilterChip key={option.values[0]} selected={option.values.includes(value)} onClick={() => onChange(option.values.includes(value) ? '' : option.label)}>
+            {option.label}
           </FilterChip>
         ))}
       </div>
@@ -1195,11 +1199,14 @@ function CheckboxGroup({ label, options, value, otherValue, onToggle, onOther })
     <section className="wb-authoring-panel">
       <div className="wb-panel-heading"><h2>{label}</h2></div>
       <div className="pbv2-chip-grid">
-        {options.map((option) => (
-          <FilterChip key={option} selected={value.includes(option)} onClick={() => onToggle(option)}>
-            {value.includes(option) && <Check size={14} aria-hidden="true" />}{option}
-          </FilterChip>
-        ))}
+        {options.map(option => {
+          const saved = value.find(item => option.values.includes(item));
+          return (
+            <FilterChip key={option.values[0]} selected={Boolean(saved)} onClick={() => onToggle(saved || option.label)}>
+              {saved && <Check size={14} aria-hidden="true" />}{option.label}
+            </FilterChip>
+          );
+        })}
       </div>
       <label className="wb-field pbv2-other-field"><span>{t('pictureBook.otherPlaceholder')}</span><input value={otherValue} onChange={(event) => onOther(event.target.value)} /></label>
     </section>

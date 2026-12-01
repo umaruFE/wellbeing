@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import { ContentTabs, ContentTabPanel } from '../../components/LibraryControls';
@@ -17,6 +18,8 @@ function Frame({ clip, frame, label }) {
 }
 
 function MotionPlayer({ clip }) {
+  const { t, i18n } = useTranslation();
+  const english = i18n.language?.startsWith('en');
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [position, setPosition] = useState(() => playing ? 0 : Math.round(clip.frameCount * .52));
   const progress = useRef(position);
@@ -42,25 +45,27 @@ function MotionPlayer({ clip }) {
   return (
     <article className="ym-player">
       <div className="ym-pose-heading">
-        <div><h2>{clip.name}</h2><span lang="en">{clip.english}</span></div>
-        <a data-wb-button="quiet" data-wb-size="sm" href={clip.url} download={clip.characterId + '-' + clip.poseId + '.svg'}><Download size={15} />下载动图</a>
+        <div><h2>{english ? clip.english || clip.name : clip.name}</h2>{!english && <span lang="en">{clip.english}</span>}</div>
+        <a data-wb-button="quiet" data-wb-size="sm" href={clip.url} download={clip.characterId + '-' + clip.poseId + '.svg'}><Download size={15} />{t('motionLibrary.download')}</a>
       </div>
       <div className="ym-stage">
-        <Frame clip={clip} frame={position} label={characterName(clip.characterId) + ' · ' + clip.name} />
+        <Frame clip={clip} frame={position} label={characterName(clip.characterId) + ' · ' + (english ? clip.english || clip.name : clip.name)} />
       </div>
       <div className="ym-playback">
-        <button type="button" data-wb-button="primary" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停动作' : '播放动作'}>{playing ? <Pause size={16} /> : <Play size={16} />}{playing ? '暂停' : '播放'}</button>
-        <button type="button" data-wb-button="quiet" aria-label="回到第一帧" title="回到第一帧" onClick={() => seek(0)}><RotateCcw size={16} /></button>
-        <input type="range" aria-label="动作进度" min="0" max={clip.frameCount - 1} value={position} onInput={e => seek(e.currentTarget.valueAsNumber)} />
+        <button type="button" data-wb-button="primary" onClick={() => setPlaying(!playing)} aria-label={playing ? t('motionLibrary.pause') : t('motionLibrary.play')}>{playing ? <Pause size={16} /> : <Play size={16} />}{playing ? t('common.pause') : t('common.play')}</button>
+        <button type="button" data-wb-button="quiet" aria-label={t('motionLibrary.first')} title={t('motionLibrary.first')} onClick={() => seek(0)}><RotateCcw size={16} /></button>
+        <input type="range" aria-label={t('motionLibrary.position')} min="0" max={clip.frameCount - 1} value={position} onInput={e => seek(e.currentTarget.valueAsNumber)} />
         <span className="ym-time">{(position / fps).toFixed(1)} / {(clip.durationMs / 1000).toFixed(1)} s</span>
-        <select aria-label="播放速度" value={speed} onChange={e => setSpeed(Number(e.target.value))}><option value={.5}>0.5×</option><option value={1}>1×</option></select>
+        <select aria-label={t('motionLibrary.speed')} value={speed} onChange={e => setSpeed(Number(e.target.value))}><option value={.5}>0.5×</option><option value={1}>1×</option></select>
       </div>
-      <div className="ym-notes"><strong>动作要点</strong><p>{clip.teacher}</p><div lang="en">{clip.instruction}</div></div>
+      <div className="ym-notes"><strong>{t('motionLibrary.notes')}</strong><p>{clip.teacher && t(`motionLibrary.teacherCues.${clip.teacher}`, { defaultValue: clip.teacher })}</p><div lang="en">{clip.instruction}</div></div>
     </article>
   );
 }
 
 export function YogaMotionLibrary() {
+  const { t, i18n } = useTranslation();
+  const english = i18n.language?.startsWith('en');
   const [clips, setClips] = useState(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
   const [character, setCharacter] = useState('poppy'), [pose, setPose] = useState(initialPose);
   useEffect(() => {
@@ -68,9 +73,9 @@ export function YogaMotionLibrary() {
     setError('');
     fetch('/api/yoga-motions', {signal:abort.signal}).then(async response => {
       const body = await response.json();
-      if (!response.ok || !Array.isArray(body.data) || !body.data.length) throw Error(body.error || '暂时没有可查看的动作。');
+      if (!response.ok || !Array.isArray(body.data) || !body.data.length) throw Error(body.error || 'motionLibrary.empty');
       setClips(body.data);
-    }).catch(e => { if (!abort.signal.aborted) setError(e.message || '动作库读取失败。'); });
+    }).catch(e => { if (!abort.signal.aborted) setError(e.message || 'motionLibrary.loadFailed'); });
     return () => abort.abort();
   }, [attempt]);
   const roles = [...new Set((clips || []).map(c => c.characterId))];
@@ -80,15 +85,15 @@ export function YogaMotionLibrary() {
 
   return (
     <main className="ym-library">
-      <Link to="/workshop/interactive-yoga" className="ym-back"><ArrowLeft size={15} />情境瑜伽</Link>
-      <header className="ym-heading"><h1>角色动作库</h1>{clips && <span>{roles.length} 个角色 · {clips.length} 段动图</span>}</header>
-      {error ? <div className="ym-error" role="alert">{error}<button data-wb-button="secondary" onClick={() => setAttempt(attempt + 1)}>重新加载</button></div> : !clips ? <PageLoading label="正在读取角色动作" /> : <>
-        <ContentTabs group="yoga-role" label="选择角色" items={roles.map(value => ({value, label:characterName(value)}))} value={currentRole} onChange={setCharacter} />
+      <Link to="/workshop/interactive-yoga" className="ym-back"><ArrowLeft size={15} />{t('sidebar.interactiveYoga')}</Link>
+      <header className="ym-heading"><h1>{t('motionLibrary.title')}</h1>{clips && <span>{t('motionLibrary.counts', { roles: roles.length, clips: clips.length })}</span>}</header>
+      {error ? <div className="ym-error" role="alert">{t(error, { defaultValue: error })}<button data-wb-button="secondary" onClick={() => setAttempt(attempt + 1)}>{t('motionLibrary.reload')}</button></div> : !clips ? <PageLoading label={t('motionLibrary.loading')} /> : <>
+        <ContentTabs group="yoga-role" label={t('motionLibrary.role')} items={roles.map(value => ({value, label:characterName(value)}))} value={currentRole} onChange={setCharacter} />
         <ContentTabPanel className="ym-workspace" group="yoga-role" value={currentRole}>
-          <section className="ym-choices" aria-label="选择动作"><div className="ym-list-heading"><h2>动作列表</h2><span>{choices.length}</span></div>
+          <section className="ym-choices" aria-label={t('motionLibrary.pose')}><div className="ym-list-heading"><h2>{t('motionLibrary.list')}</h2><span>{choices.length}</span></div>
             <div className="ym-pose-choices">{choices.map(c => <button type="button" key={c.poseId} aria-pressed={c.poseId === selected.poseId} onClick={() => setPose(c.poseId)}>
               <span className="ym-thumb"><Frame clip={c} frame={Math.round(c.frameCount * .52)} /></span>
-              <span><strong>{c.name}</strong><small lang="en">{c.english}</small></span>
+              <span><strong>{english ? c.english || c.name : c.name}</strong>{!english && <small lang="en">{c.english}</small>}</span>
             </button>)}</div>
           </section>
           <MotionPlayer clip={selected} key={selected.url} />

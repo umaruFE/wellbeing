@@ -1,4 +1,3 @@
-import i18next from 'i18next';
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
@@ -37,7 +36,7 @@ export const Layout = () => {
     <div className="wb-app-layout" style={layoutStyles}>
       <Sidebar />
       <div style={contentStyles}>
-        <Header title={i18next.t('sidebar.dashboard')} />
+        <Header />
         <main style={mainStyles}>
           <Outlet />
           <IntegratedModuleHost key={userStorageIdentity(user)} />

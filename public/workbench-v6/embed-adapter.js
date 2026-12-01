@@ -279,6 +279,9 @@
   const onReady = () => {
     if (disposed) return;
     loaded = true;
+    if (root.parent !== root && origin && origin !== 'null' && new URLSearchParams(root.location.search).get('embedded') === '1') {
+      root.parent.postMessage({ type: 'wellbeing:request-language', module: moduleId }, origin);
+    }
     if (!visible()) pause();
     if (moduleId === 'speak' && typeof root.MutationObserver === 'function' && doc.body) {
       resumeObserver = new root.MutationObserver(syncSpeakResume);

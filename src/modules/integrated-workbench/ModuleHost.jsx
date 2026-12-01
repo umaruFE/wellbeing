@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import { PageLoading } from '../../components/PageLoading';
 import { useAuth } from '../../contexts/AuthContext';
@@ -7,6 +8,7 @@ import {
   INTEGRATED_MODULES, isModuleResumeMessage, mayOpenModule, moduleAtPath, moduleFromMessage,
   prepareModuleLeave, setModuleVisible, storageScope, userStorageIdentity,
 } from './bridge.mjs';
+import { setFrameLanguage } from './frameLanguage.mjs';
 import './ModuleHost.css';
 
 // Route authorization stays in App. The persistent host is owned by Layout.
@@ -16,8 +18,11 @@ export function IntegratedModuleRoute() {
 
 export function IntegratedModuleHost() {
   const { user } = useAuth();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language?.startsWith('en') ? 'en' : 'zh';
   const location = useLocation();
   const navigate = useNavigate();
+  const moduleTitle = id => t(INTEGRATED_MODULES[id].titleKey);
   const requested = moduleAtPath(location.pathname);
   const active = mayOpenModule(requested, user?.role) ? requested : null;
   const identity = userStorageIdentity(user);
@@ -38,6 +43,9 @@ export function IntegratedModuleHost() {
   const [notice, setNotice] = useState('');
   const [yogaLeaveTarget, setYogaLeaveTarget] = useState(null);
   const frames = useRef({});
+  useEffect(() => {
+    Object.values(frames.current).forEach(frame => setFrameLanguage(frame, language));
+  }, [language]);
   const timers = useRef({});
   const lastModule = useRef(null);
   const returnTargets = useRef({});
@@ -72,7 +80,7 @@ export function IntegratedModuleHost() {
       } else if (active === 'yoga') {
         setYogaLeaveTarget(blocker.location.key);
       } else {
-        setNotice('当前内容尚未允许离开，请先处理模块中的提示，再重试。');
+        setNotice('workbench.leaveBlocked');
         blocker.reset();
       }
     });
@@ -93,19 +101,6 @@ export function IntegratedModuleHost() {
     if (lastModule.current) returnTargets.current[active] = lastModule.current;
     lastModule.current = active;
   }, [active]);
-
-  useEffect(() => {
-    const receive = event => {
-      if (!document.hidden && isModuleResumeMessage(event, frames.current, window.location.origin, active)) {
-        setModuleVisible(frames.current.speak, true, window.location.origin);
-        return;
-      }
-      const id = moduleFromMessage(event, frames.current, window.location.origin, active, user?.role, returnTargets.current[active] || 'music');
-      if (id) navigate(INTEGRATED_MODULES[id].path);
-    };
-    window.addEventListener('message', receive);
-    return () => window.removeEventListener('message', receive);
-  }, [active, navigate, user?.role]);
 
   useLayoutEffect(() => {
     const mountedFrames = frames.current;
@@ -133,6 +128,7 @@ export function IntegratedModuleHost() {
   const loaded = useCallback(id => {
     clearTimeout(timers.current[id]);
     const frame = frames.current[id];
+    setFrameLanguage(frame, language);
     const deadline = Date.now() + 15000;
     // An iframe can finish loading its scripts before the activity API responds.
     const check = () => {
@@ -154,7 +150,27 @@ export function IntegratedModuleHost() {
       setStatus(previous => ({ ...previous, [id]: 'error' }));
     };
     check();
-  }, []);
+  }, [language]);
+
+  useEffect(() => {
+    const receive = event => {
+      if (event.origin === window.location.origin && event.data?.type === 'wellbeing:request-language') {
+        const id = event.data.module;
+        if (Object.hasOwn(INTEGRATED_MODULES, id) && frames.current[id]?.contentWindow === event.source) {
+          loaded(id);
+        }
+        return;
+      }
+      if (!document.hidden && isModuleResumeMessage(event, frames.current, window.location.origin, active)) {
+        setModuleVisible(frames.current.speak, true, window.location.origin);
+        return;
+      }
+      const id = moduleFromMessage(event, frames.current, window.location.origin, active, user?.role, returnTargets.current[active] || 'music');
+      if (id) navigate(INTEGRATED_MODULES[id].path);
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [active, loaded, navigate, user?.role]);
 
   const retry = id => {
     clearTimeout(timers.current[id]);
@@ -165,14 +181,14 @@ export function IntegratedModuleHost() {
   };
 
   return (
-    <section className="integrated-workbench" hidden={!active} aria-label={active ? INTEGRATED_MODULES[active].title : '活动工作台'}>
+    <section className="integrated-workbench" hidden={!active} aria-label={active ? moduleTitle(active) : t('workbench.activities')}>
       {scope && visited.filter(id => mayOpenModule(id, user?.role)).map(id => (
         <div key={id} className="integrated-module-pane" hidden={active !== id}>
           <iframe
             key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
             src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${workLaunches[id]?.search || ''}`}
-            title={INTEGRATED_MODULES[id].title}
+            title={moduleTitle(id)}
             allow="fullscreen"
             onLoad={() => loaded(id)}
           />
@@ -180,14 +196,14 @@ export function IntegratedModuleHost() {
             <div className="integrated-module-status" role={status[id] === 'error' ? 'alert' : undefined}>
               {status[id] === 'error' ? (
                 <>
-                  <h2>暂时无法打开{INTEGRATED_MODULES[id].title}</h2>
-                  <p>请重试，或返回工作看板。已有活动保留在当前浏览器。</p>
-                  <button type="button" data-wb-button="primary" onClick={() => retry(id)}>重新载入</button>
+                  <h2>{t('workbench.openFailed', { module: moduleTitle(id) })}</h2>
+                  <p>{t('workbench.recovery')}</p>
+                  <button type="button" data-wb-button="primary" onClick={() => retry(id)}>{t('workbench.reload')}</button>
                 </>
               ) : (
-                <PageLoading label={`正在打开${INTEGRATED_MODULES[id].title}`} />
+                <PageLoading label={t('workbench.opening', { module: moduleTitle(id) })} />
               )}
-              <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>返回工作看板</button>
+              <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>{t('workbench.back')}</button>
             </div>
           )}
         </div>
@@ -196,26 +212,26 @@ export function IntegratedModuleHost() {
         <div className="integrated-module-status" role={scopeError ? 'alert' : undefined}>
           {scopeError ? (
             <>
-              <h2>无法初始化本地活动库</h2>
-              <p>请使用支持安全存储的浏览器，并从本地预览或 HTTPS 地址打开。</p>
+              <h2>{t('workbench.storageError')}</h2>
+              <p>{t('workbench.storageHelp')}</p>
             </>
           ) : (
-            <PageLoading label={`正在打开${INTEGRATED_MODULES[active].title}`} />
+            <PageLoading label={t('workbench.opening', { module: moduleTitle(active) })} />
           )}
-          <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>返回工作看板</button>
+          <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>{t('workbench.back')}</button>
         </div>
       )}
-      {notice && active && <div className="integrated-module-notice" role="alert"><span>{notice}</span><button type="button" data-wb-button="quiet" data-wb-size="sm" data-wb-icon aria-label="关闭提示" onClick={() => setNotice('')}>×</button></div>}
+      {notice && active && <div className="integrated-module-notice" role="alert"><span>{t(notice)}</span><button type="button" data-wb-button="quiet" data-wb-size="sm" data-wb-icon aria-label={t('workbench.dismiss')} onClick={() => setNotice('')}>×</button></div>}
       {active === 'yoga' && blocker.state === 'blocked' && yogaLeaveTarget === blocker.location.key && (
         <Modal
           open
-          title="离开情境瑜伽？"
-          cancelText="留在此页"
-          okText="继续离开"
+          title={t('workbench.leaveYoga')}
+          cancelText={t('workbench.stay')}
+          okText={t('workbench.leave')}
           onCancel={() => { setYogaLeaveTarget(null); blocker.reset(); }}
           onOk={proceed}
         >
-          <p>当前有尚未保存的内容或进行中的任务。切换工作台菜单后，可以回来继续处理。刷新或关闭标签页可能丢失未保存的进度。</p>
+          <p>{t('workbench.leaveExplanation')}</p>
         </Modal>
       )}
     </section>

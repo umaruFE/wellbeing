@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 182,
-    "outputBytes": 62453403,
+    "outputBytes": 62458344,
     "scriptChecks": 55,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -555,11 +555,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "doodle-guess-v1/runtime.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "doodle-guess-v1/word-images.js",
       "inline": null,
       "nodeCheck": "passed"
@@ -655,6 +650,11 @@
       "nodeCheck": "passed"
     },
     {
+      "path": "workbench-api.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
       "path": "doodle-guess-v1/classroom-v1.7.2.html",
       "inline": 0,
       "nodeCheck": "passed"
@@ -662,6 +662,11 @@
     {
       "path": "doodle-guess-v1/classroom-v1.7.2.html",
       "inline": 1,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "doodle-guess-v1/runtime.js",
+      "inline": null,
       "nodeCheck": "passed"
     },
     {
@@ -678,11 +683,6 @@
       "path": "spin-speak-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
-    },
-    {
-      "path": "workbench-api.js",
-      "inline": null,
-      "nodeCheck": "passed"
     }
   ],
   "files": [
@@ -694,16 +694,16 @@
         "bytes": 38576
       },
       "outputRecord": {
-        "sha256": "099a8b37316aefedf4a73ad469d81101eb9bf8e858adb3b5fe6aad36497441a6",
-        "bytes": 42037
+        "sha256": "456fa744b69596fb7dba623b6fe67aef2bf34370328b80f859e7a9ee51e93c2d",
+        "bytes": 42100
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/app.js",
           "sourceRecord": {
-            "sha256": "099a8b37316aefedf4a73ad469d81101eb9bf8e858adb3b5fe6aad36497441a6",
-            "bytes": 42037
+            "sha256": "456fa744b69596fb7dba623b6fe67aef2bf34370328b80f859e7a9ee51e93c2d",
+            "bytes": 42100
           },
           "scope": "portable local authoring update"
         }
@@ -776,8 +776,8 @@
         "bytes": 1351048
       },
       "outputRecord": {
-        "sha256": "c45664e002c204d00dcb2afbb49fd15c0de08ad1d7e9059d48398b7cce89bee7",
-        "bytes": 1343724
+        "sha256": "1226d146acbc5d0cd921e470c2047226edda756ce216875aa6aff87d920b5181",
+        "bytes": 1345697
       },
       "transformations": [
         {
@@ -853,8 +853,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/classroom-v1.7.2.html",
           "sourceRecord": {
-            "sha256": "047aa9c12cdffa82207fbdddbf5d620656b68bc53c08058f0ab14f1f07124b45",
-            "bytes": 1342364
+            "sha256": "2430b233911aa2906d639e62dbe15c225b74ffaf900894acae1c27b3c7216ff5",
+            "bytes": 1344337
           },
           "scope": "portable local authoring update"
         }
@@ -895,8 +895,8 @@
         "bytes": 1622
       },
       "outputRecord": {
-        "sha256": "a525cab468a98288a9cee74cc399a0f3bde7d336fb0de947a539b36598bafaf3",
-        "bytes": 1770
+        "sha256": "2dc97c69d05dd2a8c0494258dd101ee88fcc6bf8a1ebc2c186a877437ca0c823",
+        "bytes": 1794
       },
       "transformations": [
         {
@@ -907,15 +907,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/index.html",
           "sourceRecord": {
-            "sha256": "0cc54397c06f91017ae098298f20be920c88bdddb2d02e029b352cc5f21863ca",
-            "bytes": 1542
+            "sha256": "b46a6d8474c47ef348e33ee0c32a483166cf2b96c1bef2d1dbe1ad0b660f53b9",
+            "bytes": 1566
           },
-          "scope": "local teacher UI; Doodle manual words and snapshot images from the user-selected source"
+          "scope": "portable local authoring update"
         },
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "099a8b37316aefed",
+            "app.js": "456fa744b69596fb",
             "../workbench-api.js": "c8af8e786c613d3d"
           }
         }
@@ -981,8 +981,8 @@
         "bytes": 16165
       },
       "outputRecord": {
-        "sha256": "e934f0a6f162c97ca051732bfc047201f50eb7cb6a32b8ec98ea237dca9d6ec6",
-        "bytes": 17489
+        "sha256": "4af695c550a86897f784949293281abeb7e546f3ab056a9279a452dc32dcc37a",
+        "bytes": 20159
       },
       "transformations": [
         {
@@ -999,8 +999,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/runtime.js",
           "sourceRecord": {
-            "sha256": "61d8bcb07f2f2f5cd37bfec1f33e6bdf05501552072ff26bb72fe41fccd2d58f",
-            "bytes": 17359
+            "sha256": "12ee30ef6e47d0a39389ab8cc9ba21d59ab93ee6a83bd1e287f214bd1256cc6d",
+            "bytes": 20029
           },
           "scope": "portable local authoring update"
         }
@@ -1079,8 +1079,8 @@
         "bytes": 72435
       },
       "outputRecord": {
-        "sha256": "853b53fe776ba7a9eeb832c2674e58c0072da528da28724e03e0d36b0b820db0",
-        "bytes": 119679
+        "sha256": "559b01597d0b11ab41220693046dd74cb4349456695c73a838d78cecc552ca45",
+        "bytes": 119745
       },
       "transformations": [
         {
@@ -1127,8 +1127,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/app.js",
           "sourceRecord": {
-            "sha256": "e3df49e4aa5a52ffed5952bb76043161fdd658d2078bb9a8c0948846e44f7dde",
-            "bytes": 119103
+            "sha256": "2a46f9a5c003f83f8b289a0ab3f71dc23694a1a4669774bad1588379e3327a48",
+            "bytes": 119169
           },
           "scope": "portable local authoring update"
         }
@@ -2453,7 +2453,7 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "d5ae7349ff5632b000c434d7c0f69bb7f076e5c64172f9e0c90772fe4719f9c0",
+        "sha256": "fa903a3d9f0e01031e28c6bbe0551a66403295f08791fe01c01f8697de9e582a",
         "bytes": 2291
       },
       "transformations": [
@@ -2464,7 +2464,7 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "853b53fe776ba7a9",
+            "app.js": "559b01597d0b11ab",
             "styles.css": "7cf63bf7afd13f57",
             "model.js": "8ce4b6317979134e",
             "../workbench-api.js": "c8af8e786c613d3d"
@@ -2818,8 +2818,8 @@
         "bytes": 24566
       },
       "outputRecord": {
-        "sha256": "3a10227c6d79cf98af3b11c7b5f5c39d17ca1d0741bec48188c0ade8c0d8b80e",
-        "bytes": 42612
+        "sha256": "9bd99731f0d4ac472c9d3c09310893076c888f0efa0b3799514a2cbf27999bc1",
+        "bytes": 42757
       },
       "transformations": [
         {
@@ -2836,8 +2836,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/app.js",
           "sourceRecord": {
-            "sha256": "0e15de04782a21c10ac548c33986aaa8e6e065185e978bf1424da2809e774eb6",
-            "bytes": 42478
+            "sha256": "8dfbca10aa0cbaa001065ce7a9530e03b7d10679fb6bffe52aa6d9fe2157428e",
+            "bytes": 42623
           },
           "scope": "portable local authoring update"
         }
@@ -3862,7 +3862,7 @@
         "bytes": 1525
       },
       "outputRecord": {
-        "sha256": "c2b7e6d050d6c323f27d2f288f255f68eda075b1073699eab5146c5351a9ef92",
+        "sha256": "9d8aa52bfc1330a351ea4d0d320e34de64100c692792eb4ec4cdf4917b587984",
         "bytes": 1777
       },
       "transformations": [
@@ -3873,7 +3873,7 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "3a10227c6d79cf98",
+            "app.js": "9bd99731f0d4ac47",
             "styles.css": "c3eb239c1933ca90",
             "model.js": "447da6bc3c4207f7",
             "../workbench-api.js": "c8af8e786c613d3d"
@@ -4302,13 +4302,13 @@
     "files": [
       {
         "path": "doodle-guess-v1/app.js",
-        "sha256": "099a8b37316aefedf4a73ad469d81101eb9bf8e858adb3b5fe6aad36497441a6",
-        "bytes": 42037
+        "sha256": "456fa744b69596fb7dba623b6fe67aef2bf34370328b80f859e7a9ee51e93c2d",
+        "bytes": 42100
       },
       {
         "path": "doodle-guess-v1/classroom-v1.7.2.html",
-        "sha256": "047aa9c12cdffa82207fbdddbf5d620656b68bc53c08058f0ab14f1f07124b45",
-        "bytes": 1342364
+        "sha256": "2430b233911aa2906d639e62dbe15c225b74ffaf900894acae1c27b3c7216ff5",
+        "bytes": 1344337
       },
       {
         "path": "doodle-guess-v1/classroom-wordbank.js",
@@ -4317,8 +4317,8 @@
       },
       {
         "path": "doodle-guess-v1/index.html",
-        "sha256": "0cc54397c06f91017ae098298f20be920c88bdddb2d02e029b352cc5f21863ca",
-        "bytes": 1542
+        "sha256": "b46a6d8474c47ef348e33ee0c32a483166cf2b96c1bef2d1dbe1ad0b660f53b9",
+        "bytes": 1566
       },
       {
         "path": "doodle-guess-v1/model.js",
@@ -4327,8 +4327,8 @@
       },
       {
         "path": "doodle-guess-v1/runtime.js",
-        "sha256": "61d8bcb07f2f2f5cd37bfec1f33e6bdf05501552072ff26bb72fe41fccd2d58f",
-        "bytes": 17359
+        "sha256": "12ee30ef6e47d0a39389ab8cc9ba21d59ab93ee6a83bd1e287f214bd1256cc6d",
+        "bytes": 20029
       },
       {
         "path": "doodle-guess-v1/styles.css",
@@ -4342,8 +4342,8 @@
       },
       {
         "path": "move-match-v1/app.js",
-        "sha256": "e3df49e4aa5a52ffed5952bb76043161fdd658d2078bb9a8c0948846e44f7dde",
-        "bytes": 119103
+        "sha256": "2a46f9a5c003f83f8b289a0ab3f71dc23694a1a4669774bad1588379e3327a48",
+        "bytes": 119169
       },
       {
         "path": "move-match-v1/classroom/action-poses-cutout.png",
@@ -4482,8 +4482,8 @@
       },
       {
         "path": "spin-speak-v1/app.js",
-        "sha256": "0e15de04782a21c10ac548c33986aaa8e6e065185e978bf1424da2809e774eb6",
-        "bytes": 42478
+        "sha256": "8dfbca10aa0cbaa001065ce7a9530e03b7d10679fb6bffe52aa6d9fe2157428e",
+        "bytes": 42623
       },
       {
         "path": "spin-speak-v1/assets/library-covers/energy-v2.jpg",
@@ -4624,8 +4624,8 @@
     "sharedAssets": [
       {
         "path": "embed-adapter.js",
-        "sha256": "2d8cb27639f9f44737ed8cfd6dd65de667853b9aa93904f2862693d09a9916f1",
-        "bytes": 11487
+        "sha256": "261fc15fe3b7124df68d4ef9be79397b42cfd2e963a60308e37be03580930bf0",
+        "bytes": 11722
       },
       {
         "path": "embed-adapter.css",

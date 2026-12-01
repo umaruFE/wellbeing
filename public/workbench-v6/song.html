@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=c8af8e786c613d3d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=d88e592ad834fa10"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
+<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=c8af8e786c613d3d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=eb35b56c10a479a4"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -4392,7 +4392,7 @@ return {song,yoga,music,render,open};
   function readiness(draft) {
     const errors = structuralErrors(draft), warnings = [];
     if (errors.length) return { errors, warnings, canReady: false };
-    if (!draft.lines.length || draft.lines.every(item => !item.text.trim())) errors.push('请先准备歌词模板。');
+    if (!draft.lines.length || draft.lines.every(item => !item.text.trim())) errors.push('先添加至少一句歌词。可以自己填写，也可以让系统生成。');
     if (!draft.melodyId) warnings.push('尚未选择旋律，可先编词或清唱。');
     if (draft.lines.some(item => item.blanks.length) && !draft.words.some(word => nonempty(word.text))) warnings.push('词库暂无词语，可先口头编唱或在课堂临时加词。');
     if (draft.words.some(word => !word.text.trim())) warnings.push('词库有未填写的词卡，建议补齐或移除。');
@@ -4791,7 +4791,7 @@ const london=[[67,1.5],[69,.5],[67,1],[65,1],[64,1],[65,1],[67,2],[62,1],[64,1],
 const macdonald=[[60,1],[60,1],[60,1],[55,1],[57,1],[57,1],[55,2],[64,1],[64,1],[62,1],[62,1],[60,4],[55,1],[60,1],[60,1],[60,1],[55,1],[57,1],[57,1],[55,2],[64,1],[64,1],[62,1],[62,1],[60,4],[55,1],[55,1],[60,1],[60,1],[60,1],[55,1],[55,1],[60,1],[60,2],[60,.5],[60,.5],[60,1],[60,.5],[60,.5],[60,1],[60,.5],[60,.5],[60,.5],[60,.5],[60,1],[60,1],[60,1],[60,1],[60,1],[55,1],[57,1],[57,1],[55,2],[64,1],[64,1],[62,1],[62,1],[60,4]];
 const scores={twinkle,row,mary,frere,london,macdonald};
 function score(id){if(!Object.prototype.hasOwnProperty.call(scores,id))throw new Error('未找到这首本地合成旋律示意，请重新选择曲目。');let t=0;return scores[id].map(([pitch,beats])=>{const note={pitch,start:t,duration:beats*.625};t+=note.duration;return note;});}
-function duration(id){if(['sunshine','happy-clap','edelweiss'].includes(id))return 0;const n=score(id);return n[n.length-1].start+n[n.length-1].duration;}
+function duration(id){if(!id)return 0;if(['sunshine','happy-clap','edelweiss'].includes(id))return 0;const n=score(id);return n[n.length-1].start+n[n.length-1].duration;}
 // The local demo distributes the melody over the current lyric rows. For the
 // six-line Twinkle and four-line Row templates these are exact phrase boundaries.
 function lineRange(id,index,count){const total=duration(id);if(!total||!Number.isInteger(count)||count<1||!Number.isInteger(index)||index<0||index>=count)return null;return {start:total*index/count,end:total*(index+1)/count};}
@@ -5618,13 +5618,11 @@ function workspaceEditor(){return songExperienceHTML('workspace');}
 function activityLanguage(){return ui.language==='en'?'en':'zh';}
 function U(text,values={}){return AL.text(text,(ui.session||ui.prepView==='trial')?activityLanguage():'zh',values);}
 function instrumentName(item){return item?(activityLanguage()==='en'?(item.englishName||item.nameEn||item.name):item.name):'';}
-function activityLanguageControls(){return `<div class="activity-language-switch" role="group" aria-label="${U('界面语言')}">${['zh','en'].map(id=>B(id==='zh'?'中文':'English','activity-language',activityLanguage()===id?'active':'',`data-id="${id}" lang="${id==='zh'?'zh-CN':'en'}" aria-pressed="${activityLanguage()===id}"`)).join('')}</div>`;}
 function setActivityLanguage(language){
  if(!['zh','en'].includes(language)||language===activityLanguage())return;
  ui.language=language;
- for(const state of Object.values(ui.activityInteraction||{})){state.instrumentLanguage=language;state.message='';clearTimeout(state.messageTimer);}
- renderClass();
- $(`[data-action="activity-language"][data-id="${language}"]`)?.focus({preventScroll:true});
+ for(const state of Object.values(ui.activityInteraction||{})){state.message='';clearTimeout(state.messageTimer);}
+ if(ui.session||(ui.page==='editor'&&ui.prepView==='trial'))renderClass(document.hasFocus());
 }
 function classroomControlIcon(name){
  const paths={back:'<path d="m14 5-7 7 7 7M7 12h14"/>',previous:'<path d="M5 5v14M19 5l-10 7 10 7z"/>',next:'<path d="M19 5v14M5 5l10 7-10 7z"/>',repeat:'<path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1"/>',play:'<path class="play-start" d="m9 5 11 7-11 7z" fill="currentColor" stroke-linejoin="round"/><g class="play-pause"><path d="M8 5v14M16 5v14" stroke-width="4"/></g>',volume:'<path d="M11 5 6 9H3v6h3l5 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>'};
@@ -5782,7 +5780,7 @@ function syncActivityScene(){
  T.apply(root,sceneKey(),{clear:!!ui.sceneClear});
  const dialogNode=$('#dialog');if(dialogNode?.open&&dialogNode.classList.contains('song-scene-dialog'))T.apply(dialogNode,sceneKey(),{clear:!!ui.sceneClear});
 }
-function sceneControls(){return `<div class="scene-controls">${activityLanguageControls()}<span class="scene-theme-select"><select id="activity-theme" aria-label="${U('课堂场景')}"><option value="auto" ${!ui.sceneTheme||ui.sceneTheme==='auto'?'selected':''}>${U('跟随歌曲')}</option>${Object.entries(T.themes).map(([key,theme])=>`<option value="${key}" ${ui.sceneTheme===key?'selected':''}>${E(U(theme.label))}</option>`).join('')}</select><svg class="scene-theme-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></div>`;}
+function sceneControls(){return `<div class="scene-controls"><span class="scene-theme-select"><select id="activity-theme" aria-label="${U('课堂场景')}"><option value="auto" ${!ui.sceneTheme||ui.sceneTheme==='auto'?'selected':''}>${U('跟随歌曲')}</option>${Object.entries(T.themes).map(([key,theme])=>`<option value="${key}" ${ui.sceneTheme===key?'selected':''}>${E(U(theme.label))}</option>`).join('')}</select><svg class="scene-theme-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></div>`;}
 function activityLyricHTML(d,line,values={},karaoke=false){
  return M.tokenizeLyrics(line.text).map(token=>{
   if(token.type!=='blank')return T.textHTML(token.text,{karaoke});
@@ -5806,7 +5804,7 @@ function songExperienceHTML(context){
 // whole activity; blank.wordIds remains readable only for legacy saved drafts.
 function activitySession(context){return context==='session'?ui.session:ensureWorkspaceTrial();}
 function activitySetSession(context,session){if(context==='session')ui.session=session;else{ui.workspaceTrial=session;inline=session;}}
-function activityState(context){return ((ui.activityInteraction||={})[context]||={bank:'word',instrumentLanguage:activityLanguage(),pick:null,target:null,message:''});}
+function activityState(context){return ((ui.activityInteraction||={})[context]||={bank:'word',pick:null,target:null,message:''});}
 function activityRefresh(context){
  const state=activityState(context);clearTimeout(state.messageTimer);
  if(context==='session')renderClass();else workspaceRefresh();
@@ -5850,13 +5848,9 @@ function activityHTML(context){
  return `<div class="activity-announcement" role="status"><span>${E(state.message||activityTaskText(context))}</span></div><div class="workspace-grid activity-grid"><section class="workspace-lyrics" aria-label="${U('整首歌词')}"><div class="workspace-lyrics-head"><div><h2>${U('整首歌词')}</h2><span>${U('已填 {n} / {total}',{n:Object.keys(session.values).length,total})}</span></div>${B(U('清空所有填词'),'activity-clear-all','quiet small',`${attrs} ${Object.keys(session.values).length?'':'disabled'}`)}</div><div class="workspace-lines">${lines}</div><div class="workspace-trial-tools">${B(U('撤销填词'),'activity-undo','quiet small',`${attrs} ${session.history.length?'':'disabled'}`)}${B(U('下载本次歌词'),context==='session'?'session-download':'workspace-download','quiet small')}</div></section><aside class="activity-banks" aria-label="${U('词库与乐器库')}"><div class="activity-bank-tabs" role="group" aria-label="${U('切换素材库')}">${['word','instrument'].map(kind=>B(kind==='word'?U('词库'):U('乐器库'),'activity-bank',state.bank===kind?'active':'',`${attrs} data-id="${kind}" aria-pressed="${state.bank===kind}" aria-controls="activity-${context}-${kind}"`)).join('')}</div>${activityBank(context,'word',true)}${activityBank(context,'instrument',true)}</aside></div>`;
 }
 function activityAction(action,button){
- if(action==='activity-language'){setActivityLanguage(button.dataset.id);return;}
  const context=button.dataset.context;if(!['session','workspace'].includes(context))return;
  const session=activitySession(context),state=activityState(context),id=button.dataset.id;
- if(action==='activity-instrument-language'){
-  if(!['zh','en'].includes(id)||id===(state.instrumentLanguage||'zh'))return;
-  setActivityLanguage(id);return;
- }else if(action==='activity-bank'){
+ if(action==='activity-bank'){
   if(!['word','instrument'].includes(id))return;
   state.bank=id;
   if((state.pick&&state.pick.kind!==id)||(state.target&&state.target.kind!==id)){state.pick=null;state.target=null;state.message=U('已切换素材库，可拖拽卡片，或点选卡片和放置位置。');}
@@ -5984,7 +5978,7 @@ function homeResults(){
  const list=cases?caseEntries().map(t=>({d:caseDraft(t.id),template:t.id})):items.map(d=>({d}));
  const query=ui.query.trim().toLowerCase();
  const filtered=!!query||(!cases&&ui.filter!=='all');
- const visible=list.filter(({d})=>(!query||[d.title,M.songTitle(d),d.settings.theme,M.melodies.find(m=>m.id===d.melodyId)?.title,M.melodies.find(m=>m.id===d.melodyId)?.chineseTitle,...M.languageGoals(d.settings),...d.words.map(w=>w.text)].join(' ').toLowerCase().includes(query))&&(ui.filter==='all'||ui.filter==='ready'&&!!d._publication||ui.filter==='draft'&&V.hasChanges(d)));
+ const visible=list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,M.songTitle(d),d.settings.theme,M.melodies.find(m=>m.id===d.melodyId)?.title,M.melodies.find(m=>m.id===d.melodyId)?.chineseTitle,...M.languageGoals(d.settings),...d.words.map(w=>w.text)].join(' ').toLowerCase().includes(query))&&(ui.filter==='all'||ui.filter==='ready'&&!!d._publication||ui.filter==='draft'&&V.hasChanges(d)));
  const cards=visible.map(({d,template})=>{
   const attrs=cases?`data-template="${template}"`:`data-id="${E(d.id)}"`,action=cases?'case-preview':'open';
   return `<article class="card lh-card${cases?' wb-case-card':''}" aria-label="${E(d.title||'未命名活动')}"><button type="button" class="unified-card-cover lh-cover${cases?' wb-case-cover':''}" data-action="${action}" ${attrs} aria-label="${cases?'预览':'编辑'}${E(d.title)}">${songLibraryCover(d,template)}</button><div class="card-body lh-card-body${cases?' wb-case-body':''}">${!cases?`<div class="lh-card-state"><span class="lh-status ${d._publication?'ready':'draft'}" title="${E(V.summary(d))}">${d._publication?'授课版 V'+d._publication.version:'修改草稿'}</span>${d._publication&&V.hasChanges(d)?'<small>有修改未更新</small>':''}</div>`:''}<h2 class="lh-card-heading${cases?' wb-case-title':''}">${B(E(d.title||'未命名活动'),action,'lh-card-title',attrs)}</h2><p class="lh-card-subtitle">♫ ${E(M.songTitle(d))}</p><div class="lh-metadata"><span>${E(d.settings.age)}</span><span>${d.lines.reduce((n,l)=>n+l.blanks.length,0)} 个空位</span></div><div class="lh-card-description lh-word-tags">${M.languageGoals(d.settings).slice(0,4).map(w=>`<span>${E(w)}</span>`).join('')}</div><div class="actions lh-card-actions${cases?' wb-case-actions':''}">${cases?B('预览案例','case-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','copy','secondary',attrs+' data-wb-button="secondary"'):(d.lines.length?(d._publication?(V.hasChanges(d)?B('核对并更新授课版','review-saved','primary',attrs)+B('使用旧版 V'+d._publication.version+(classroomEntry(d._publication.draft).label==='继续上次编唱'?'继续编唱':'授课'),'teach-saved','secondary',attrs):B(classroomEntry(d._publication.draft).label+' · V'+d._publication.version,'teach-saved','primary',attrs)):B('核对并确认授课版','review-saved','primary',attrs)):'')+B(songBackend?.readOnly?'查看备课':'继续备课','open',d.lines.length?'secondary':'primary',attrs)+(d._publication&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary',attrs):'')+B('⋯','more','quiet lh-more',attrs+` aria-label="${E(d.title)}的更多操作"`)}</div></div></article>`;
@@ -6096,7 +6090,7 @@ function goalSummary(){return `<div class="goal-summary"><strong>语言目标</s
 function lineHealth(l){return `<small>${l.blanks.length?'共用整首词库':'齐唱句'}</small>`;}
 
 function workbench(){const l=row(),m=M.melodies.find(x=>x.id===draft.melodyId);return `<div class="activity-toolbar"><div class="song-summary"><span>♫</span><strong>${E(m?.chineseTitle||'未选歌曲')}</strong>${B('更换','library-open','quiet small')}</div><div class="activity-tools"><details class="audio-disclosure" ${ui.audioOpen?'open':''} data-remember="audioOpen"><summary>试听旋律</summary>${playerHTML()}</details>${B('管理本活动词卡','words','small')}${B(ui.previewOpen?'收起学生效果':'学生效果','preview-toggle','small',`aria-expanded="${!!ui.previewOpen}" aria-controls="inline-preview"`)}</div></div>${goalSummary()}<div class="workbench ${ui.previewOpen?'':'preview-hidden'}"><aside class="line-nav" aria-label="歌词行"><h3>歌词 · ${draft.lines.length} 句</h3>${draft.lines.map((line,i)=>B(`<b>${String(i+1).padStart(2,'0')}</b><div><strong>${E(line.text)}</strong>${lineHealth(line)}</div>`,'line',i===ui.row?'active':'',`data-index="${i}" aria-label="编辑第 ${i+1} 句" aria-current="${i===ui.row?'step':'false'}"`)).join('')}</aside><section class="panel editor-panel"><div class="panelhead"><h2>第 ${ui.row+1} 句</h2></div>${lyricPicker()}${candidateSection()}<details class="section optional-section" ${ui.instrumentsOpen?'open':''} data-remember="instrumentsOpen"><summary>乐器提示 <small>已选 ${l.instruments.length} / 3</small></summary><div class="words" style="margin-top:12px">${M.instruments.filter(i=>!i.legacy).map(t=>B(`<b>${E(t.emoji)}</b>${E(t.name)}`,'instrument',`instrument ${l.instruments.includes(t.id)?'selected':''}`,`data-id="${t.id}" aria-pressed="${l.instruments.includes(t.id)}"`)).join('')}</div></details><details class="section optional-section promptbox" ${ui.promptOpen?'open':''} data-remember="promptOpen"><summary>调整歌词</summary><div class="row">${B('当前句','scope',ui.scope==='line'?'small active':'small','data-scope="line"')}${B('整首歌','scope',ui.scope==='song'?'small active':'small','data-scope="song"')}<small>规则示例</small></div><textarea id="prompt" rows="2" placeholder="例如：让这句更简短，保留填词空位">${E(ui.prompt)}</textarea><div class="suggestions">${B('更简短','suggest','','data-prompt="更简短，保留填词空位"')}${B('更简单的英语','suggest','','data-prompt="更简单的英语，保留目标词"')}</div>${B('查看修改候选','propose','small')}</details></section>${ui.previewOpen?inlinePreview():''}</div>`;}
-function footer(){return `<footer class="footer unified-prep-footer" aria-label="备课操作"><div><div class="row">${B(ui.step===1?'← 返回活动库':'← 歌曲与目标',ui.step===1?'home':'step','quiet',ui.step===1?'':'data-step="1"')}<small id="dirty-label" role="status">${E(saveText())}</small></div><small id="song-save-message" role="alert">${E(storageError)}</small></div><div class="row">${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存','save','',ui.saveState==='error'?'':'hidden')}${B('处理保存冲突','save-conflict','',ui.saveState==='conflict'?'':'hidden')}${ui.reviewReturn?reviewReturnHTML():ui.step===1?B(draft.lines.length?'进入编词与排练':'生成填词示例',draft.lines.length?'step':'generate','primary',draft.lines.length?'data-step="2"':''):preparationFinishActions()}</div></footer>`;}
+function footer(){return `<footer class="footer unified-prep-footer" aria-label="备课操作"><div><div class="row">${B(ui.step===1?'← 返回活动库':'← 歌曲与目标',ui.step===1?'home':'step','quiet',ui.step===1?'':'data-step="1"')}<small id="dirty-label" role="status">${E(saveText())}</small></div><small id="song-save-message" role="alert">${E(storageError)}</small></div><div class="row">${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存','save','',ui.saveState==='error'?'':'hidden')}${B('处理保存冲突','save-conflict','',ui.saveState==='conflict'?'':'hidden')}${ui.reviewReturn?reviewReturnHTML():ui.step===1?B(draft.lines.length?'进入编词与排练':songBackend?'AI 生成歌词':'生成填词示例',draft.lines.length?'step':'generate','primary',draft.lines.length?'data-step="2"':''):preparationFinishActions()}</div></footer>`;}
 function aiPromptFields(){return `<div class="ai-adjustment-body"><label for="prompt">调整要求</label><textarea id="prompt" aria-label="调整要求" rows="3" placeholder="${ui.scope==='song'?'例如：整首歌用更简单的英语，保留现有填空':'例如：让这句更简短，保留填词空位'}">${E(ui.prompt)}</textarea><div class="suggestions">${['更简短，保留填词空位','更简单的英语，保留目标词','唱起来更顺口'].map(text=>B(E(text),'suggest','small',`data-prompt="${E(text)}"`)).join('')}</div></div><p class="hint">先查看候选，确认采用后才更新歌词。</p>`;}
 function aiAdjustmentHTML(){return `<section class="ai-adjustment" id="ai-adjustment" aria-label="AI 调整歌词"><div class="row between"><h3>AI 调整 · 第 ${ui.row+1} 句</h3>${B('收起 AI 调整','ai-toggle','quiet small','data-icon-only="close"')}</div>${aiPromptFields()}<div class="ai-generate-row">${B('生成调整建议','propose','primary small')}</div></section>`;}
 function openWholeSongAI(){
@@ -6150,7 +6144,7 @@ function prepNoticeHTML(options){
 }
 function prepGuidanceContent(){
  const guidance=prepNavigation(),issue=guidance.issues.find(item=>item.blocking)||guidance.issues.find(item=>item.step===ui.step)||guidance.issues[0];
- if(issue)return prepNoticeHTML({text:issue.text,action:'prep-guidance-fix',attributes:`data-issue="${E(issue.id)}" data-blocking="${issue.blocking}"`,label:issue.target==='library-open'?'选择旋律':issue.row!==undefined?'查看本句':issue.target==='words'?'整理词库':'准备歌词',kind:issue.blocking?'warning':'info'});
+ if(issue)return prepNoticeHTML({text:issue.text,action:'prep-guidance-fix',attributes:`data-issue="${E(issue.id)}" data-blocking="${issue.blocking}"`,label:issue.target==='library-open'?'选择旋律':issue.row!==undefined?'查看本句':issue.target==='words'?'整理词库':draft.lines.some(line=>line.text.trim())?'编辑歌词':'填写歌词',kind:issue.blocking?'warning':'info'});
  return '';
 }
 function prepGuidance(){ui.prepGuidanceMarkup=prepGuidanceContent();return `<div id="song-prep-guidance" class="unified-prep-guidance" aria-live="polite">${ui.prepGuidanceMarkup}</div>`;}
@@ -6425,18 +6419,71 @@ function addTags(field,value,rerender=true){
  if(JSON.stringify(result.items)!==JSON.stringify(before))changed(M.updateSettings(draft,{[field]:result.items}));
  if(rerender){render();$(`[data-tags="${field}"]`)?.focus();}
 }
+function openInitialLyrics(){
+ flushTags();
+ close();
+ const original=songServices?.originalLyrics(draft.melodyId)||[];
+ dialog('填写歌词',`<label for="initial-lyrics">每行一句歌词</label><textarea id="initial-lyrics" name="initial-lyrics" rows="8" required>${E(original.join('\n'))}</textarea><p class="hint">${original.length?'已带入原曲歌词，可以直接采用，也可以逐行修改。':'输入或粘贴至少一句要唱的歌词。'}</p>`,B('取消','close')+B('进入编词与排练','initial-lyrics-use','primary'));
+ $('#initial-lyrics').focus();
+}
+
+function useInitialLyrics(){
+ const field=$('#initial-lyrics');
+ const lines=field.value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(!lines.length){
+  field.setCustomValidity('请至少填写一句歌词。');
+  field.reportValidity();
+  field.setCustomValidity('');
+  return;
+ }
+ const next=M.setSongLines(draft,lines.map(text=>({text})));
+ next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
+ enterSongRehearsal(next);
+}
+
+function enterSongRehearsal(next){
+ changed(next);ui.scoreEdit=null;ui.step=2;ui.row=0;ui.blankId=row()?.blanks[0]?.id;
+ close();render();window.scrollTo(0,0);focusScoreLine();
+}
+
+function reviewInitialLyrics(next,source,errorMessage){
+ const melody=M.melodies.find(item=>item.id===draft.melodyId);
+ const context=[melody?.chineseTitle,draft.settings.theme,...M.languageGoals(draft.settings)].filter(Boolean).map(E).join(' · ');
+ ui.generation={draftId:draft.id,revision:draft.revision,candidate:next};
+ dialog(source==='ai'?'核对 AI 生成的歌词':'核对内置填词示例',
+  `${errorMessage?`<p role="alert">AI 未能生成歌词。${E(errorMessage)} 下面是可直接使用的内置示例。</p>`:''}${context?`<p class="hint">${context}</p>`:''}<h3>${E(M.songTitle(next))}</h3>${next.lines.map(line=>`<p>${E(line.text)}</p>`).join('')}<p>候选词库：${next.words.map(word=>E(word.text)).join(' / ')}</p><p class="hint">采用后可逐句修改歌词、设置填空并试唱。</p>`,
+  (errorMessage?B('填写歌词','initial-lyrics')+B('重试 AI 生成','generate'):B('返回','close'))+B('采用并进入编词与排练','generation-apply','primary'));
+}
+
+function showLocalExample(){
+ flushTags();close();reviewInitialLyrics(M.generateExample(draft),'local');
+}
+
 async function generate(){
- flushTags();const owner=draft.id,revision=draft.revision;
+ if(!songBackend){showLocalExample();return;}
+ flushTags();
+ const {id,revision}=draft,controller=new AbortController();
+ songGeneration?.abort();songGeneration=controller;
+ const alternatives=B('填写歌词','initial-lyrics')+B('使用内置示例','local-example');
+ dialog('正在生成歌词','<p role="status">AI 正在根据本课设置创作歌词和词库。等待时也可以改用内置示例或自己填写。</p>',alternatives+B('取消生成','close'));
  let next;
- if(songBackend){
-  const controller=new AbortController();songGeneration?.abort();songGeneration=controller;
-  dialog('正在生成歌曲','<p role="status">正在调用后台生成歌词与教案…</p>',B('取消生成','close'));
-  try{next=await songServices.composeSong(M,draft,controller.signal);}
-  catch(e){if(songGeneration===controller){close();toast(e.message);}return;}
-  if(songGeneration!==controller||draft?.id!==owner||draft.revision!==revision)return;
+ try{
+  next=await songServices.composeSong(M,draft,controller.signal);
+ }catch(error){
+  if(songGeneration!==controller)return;
   songGeneration=null;
- }else next=M.generateExample(draft);
- ui.generation={draftId:draft.id,revision:draft.revision,settings:M.clone(draft.settings),melodyId:draft.melodyId,candidate:next};dialog('核对生成的歌曲',`<p class="hint">${songBackend?'请核对后台生成的歌词与所选旋律。':'本地输入响应示例，尚未接入真实 AI。'}</p><p>${E(draft.settings.age)} · ${E(draft.settings.level)} · ${E(draft.settings.theme)} · ${E(M.melodies.find(m=>m.id===draft.melodyId)?.chineseTitle||'未选歌曲')}</p><p><strong>语言目标：</strong>${M.languageGoals(draft.settings).map(E).join('；')}</p><div class="diff unified-candidate-compare"><div><small>当前内容</small><h3>${E(M.songTitle(draft))}</h3>${draft.lines.map(l=>`<p>${E(l.text)}</p>`).join('')||'暂无歌词'}</div><div><small>生成候选</small><h3>${E(M.songTitle(next))}</h3>${next.lines.map(l=>`<p>${E(l.text)}</p>`).join('')}</div></div><p>候选词库：${next.words.map(w=>E(w.text)).join(' / ')}</p><p class="notice">采用会一并更新歌曲名称、整首歌词与词库，并重置空位、初始乐器及对应预览填词。当前草稿仅在采用时更新；已确认授课版保持不变。</p>`,B('取消','generation-cancel')+B('采用这首歌','generation-apply','primary'));}
+  const reason=/超时|timeout/i.test(error.message)?'等待歌词超时。':error.status===401?'登录已过期。':error.status===403?'当前账号或预览没有生成权限。':'生成服务暂时没有返回可用的歌词。';
+  reviewInitialLyrics(M.generateExample(draft),'local',reason);
+  return;
+ }
+ if(songGeneration!==controller)return;
+ songGeneration=null;
+ if(draft?.id!==id||draft.revision!==revision){
+  dialog('本课设置已更新','<p>请按最新设置重新生成歌词。</p>',B('返回','close')+B('重新生成','generate','primary'));
+  return;
+ }
+ reviewInitialLyrics(next,'ai');
+}
 function beginWordEdit(origin){if(!ui.wordEditor)ui.wordEditor={draftId:draft.id,revision:draft.revision,working:M.clone(draft),origin};return ui.wordEditor.working;}
 function wordEditDraft(){return ui.wordEditor?.working||draft;}
 function stageWord(next){if(!ui.wordEditor)throw new Error('请重新打开词卡编辑。');ui.wordEditor.working=next;}
@@ -6629,9 +6676,9 @@ function restoreSingingScroll(previous){
  const bounds=viewport.getBoundingClientRect(),content=current.getBoundingClientRect();
  viewport.scrollTop=Math.max(0,viewport.scrollTop+content.top-bounds.top-Math.max(0,(viewport.clientHeight-content.height)/2));
 }
-function renderClass(){
- if(!ui.session){const previous=actionFocus();render();restoreActionFocus(previous,'[data-action="session-mode"][data-mode="'+ui.mode+'"]');return;}
- persistClassroom();const previousFocus=actionFocus(),previousScroll=singingScrollState();activityScroll();$('#app').innerHTML=songExperienceHTML('session');syncPlayer();syncActivityScene();activityScroll(true);restoreSingingScroll(previousScroll);restoreActionFocus(previousFocus,ui.mode==='sing'?`.line-dots [data-action="session-line"][data-index="${ui.line}"]`:'[data-action="activity-blank"]');
+function renderClass(restoreFocus=true){
+ if(!ui.session){const previous=actionFocus();render();if(restoreFocus)restoreActionFocus(previous,'[data-action="session-mode"][data-mode="'+ui.mode+'"]');return;}
+ persistClassroom();const previousFocus=actionFocus(),previousScroll=singingScrollState();activityScroll();$('#app').innerHTML=songExperienceHTML('session');syncPlayer();syncActivityScene();activityScroll(true);restoreSingingScroll(previousScroll);if(restoreFocus)restoreActionFocus(previousFocus,ui.mode==='sing'?`.line-dots [data-action="session-line"][data-index="${ui.line}"]`:'[data-action="activity-blank"]');
 }
 function exitSession(){if(!persistClassroom()){toast('课堂结果尚未保存，请重试或下载备份。');return;}audio.stop();F?.destroy();ui.singingController=null;ui.session=null;if(dirty)queueAutoSave();render();window.scrollTo(0,ui.sessionScroll);restoreActionFocus(ui.sessionReturnFocus,`[data-action="${ui.sessionFocus==='review-preview'?'review':ui.sessionFocus}"]`);}
 function isComposerPlayback(){return ui.page==='editor'&&ui.step===2&&ui.prepView!=='trial'&&!ui.session;}
@@ -6756,11 +6803,11 @@ const audio=(options=>songServices?.audioPlayer(A,options,()=>songPlaybackMode()
 const libraryAudio=(options=>songServices?.audioPlayer(A,options,()=>ui.library?.mode||'accompaniment')??A.createPlayer(options))({onTime:()=>syncLibraryAudio(),onStatus:(state,message)=>{syncLibraryAudio();if(message)toast(message);}});
 function hasSongAudio(id,mode='accompaniment'){return songBackend?!!songServices.songAudioSource(id,mode):(mode==='accompaniment'&&['twinkle','row','mary','frere','london','macdonald'].includes(id));}
 function syncPlayer(){if(ui.scorePlayback&&(ui.page!=='editor'||ui.step!==2||ui.prepView==='trial'||ui.session||ui.scorePlayback.draftId!==draft?.id||ui.scorePlayback.lineIds!==draft?.lines.map(line=>line.id).join('|'))){ui.scorePlayback=null;audio.stop();}const d=ui.session?.draft||(ui.prepView==='trial'?ui.workspaceTrial?.draft:null)||draft;if(!d?.melodyId)return;audio.select(d.melodyId);syncPlaybackControls();syncSingingControls();}
-function hasPendingChanges(){if(ui.bankWordEdit&&ui.bankWordEdit.text!==ui.bankWordEdit.source)return true;if((ui.scoreNewWord||'')!==(draft?._workspace?.pendingBankWords||''))return true;if(ui.blankEdit&&ui.blankEdit.text!==ui.blankEdit.source)return true;if(ui.scoreEdit&&ui.scoreEdit.text!==ui.scoreEdit.source)return true;return (!ui.session&&workspaceTrialHasContent())||!!(ui.wordEditor&&JSON.stringify(ui.wordEditor.working.words)!==JSON.stringify(draft.words))||dirty||!!ui.saving||!!ui.lyricEditor?.pending||!!(ui.kind==='classroom'&&ui.session&&(ui.classSaveError||JSON.stringify(ui.session)!==ui.classSavedSignature||ui.wordTarget?.session&&$('#candidate-text')?.value.trim()));}
+function hasPendingChanges(){const input=$('#dialog[open] #initial-lyrics');if(input&&input.value!==input.defaultValue)return true;if(ui.bankWordEdit&&ui.bankWordEdit.text!==ui.bankWordEdit.source)return true;if((ui.scoreNewWord||'')!==(draft?._workspace?.pendingBankWords||''))return true;if(ui.blankEdit&&ui.blankEdit.text!==ui.blankEdit.source)return true;if(ui.scoreEdit&&ui.scoreEdit.text!==ui.scoreEdit.source)return true;return (!ui.session&&workspaceTrialHasContent())||!!(ui.wordEditor&&JSON.stringify(ui.wordEditor.working.words)!==JSON.stringify(draft.words))||dirty||!!ui.saving||!!ui.lyricEditor?.pending||!!(ui.kind==='classroom'&&ui.session&&(ui.classSaveError||JSON.stringify(ui.session)!==ui.classSavedSignature||ui.wordTarget?.session&&$('#candidate-text')?.value.trim()));}
 function actionFocus(){const element=document.activeElement;if(element?.dataset?.focusKey)return {focusKey:element.dataset.focusKey};if(!element?.dataset?.action)return element?.id?{controlId:element.id,start:element.selectionStart,end:element.selectionEnd}:null;return {action:element.dataset.action,id:element.dataset.id,index:element.dataset.index,mode:element.dataset.mode,source:element.dataset.source,step:element.dataset.step};}
 function restoreActionFocus(previous,fallback){const candidates=previous?.controlId&&/^[\w-]+$/.test(previous.controlId)?[$('#'+previous.controlId)]:previous?.focusKey?Array.from(document.querySelectorAll('[data-focus-key]')).filter(el=>el.dataset.focusKey===previous.focusKey):previous?Array.from(document.querySelectorAll('[data-action]')).filter(el=>!el.disabled&&el.dataset.action===previous.action&&['id','index','mode','source','step'].every(key=>previous[key]===undefined||el.dataset[key]===previous[key])):[];const visible=el=>{if(!el||el.disabled||el.closest?.('[hidden], [inert]'))return false;const closed=el.closest?.('details:not([open])');return !closed||(el.tagName==='SUMMARY'&&el.parentElement===closed&&!closed.parentElement?.closest('details:not([open])'));};const fallbackNode=fallback?$(fallback):null,target=candidates.find(visible)||(visible(fallbackNode)?fallbackNode:Array.from(document.querySelectorAll(fallback||'[data-action]')).find(visible));target?.focus({preventScroll:true});if(target&&previous?.controlId&&Number.isInteger(previous.start))target.setSelectionRange?.(previous.start,previous.end);}
-function reviewErrorLink(message){const match=message.match(/^第 (\d+) 句(?:第 (\d+) 个空位)?/);if(match)return B(E(message),'review-fix','review-error-link',`data-row="${Number(match[1])-1}" ${match[2]?`data-blank-index="${Number(match[2])-1}"`:''}`);if(/试唱核对/.test(message))return B(E(message),'review-fix','review-error-link','data-target="rehearsed"');if(/词卡|词库/.test(message))return B(E(message),'review-fix','review-error-link','data-target="words"');if(/共创空位|歌词模板/.test(message))return B(E(message),'review-fix','review-error-link','data-target="lyrics"');const target=/旋律/.test(message)?'library-open':/名称/.test(message)?'title':/年龄/.test(message)?'age':/水平/.test(message)?'level':/人数/.test(message)?'participants':/主题/.test(message)?'theme':/目标/.test(message)?'tag-languageGoals':null;return target?B(E(message),'review-fix','review-error-link',`data-target="${target}"`):E(message);}
-function fixReviewIssue(target){if(target.target==='words'||target.blankIndex!==undefined)ui.scoreResourceTab='words';ui.prepView='prepare';if(target.target==='rehearsed'){const checkbox=$('#rehearsed');checkbox?.scrollIntoView({block:'nearest'});checkbox?.focus();return;}ui.workspaceMode='trial';ui.workspaceAdjustment=target.blankIndex!==undefined?'words':'lyrics';ui.workspacePanel='words';close();ui.page='editor';ui.step=2;ui.scoreEdit=null;ui.lyricPick=null;if(target.row!==undefined){ui.row=Math.max(0,Math.min(draft.lines.length-1,+target.row));ui.blankId=row().blanks[+target.blankIndex]?.id||row().blanks[0]?.id;render();const control=target.blankIndex!==undefined?$('#score-new-word'):scoreLineControl();control?.scrollIntoView({block:'center',behavior:'smooth'});control?.focus({preventScroll:true});return;}if(target.target==='song-title'){ui.step=2;render();openSongTitle();return;}if(target.target==='words'){render();$('#score-new-word')?.scrollIntoView({block:'center'});$('#score-new-word')?.focus({preventScroll:true});return;}if(target.target==='lyrics'){ui.row=0;ui.step=draft.lines.length?2:1;render();(draft.lines.length?scoreLineControl():$('[data-action="generate"]'))?.focus();return;}ui.step=1;render();if(target.target==='library-open')openLibrary();else{const control=target.target==='title'?$('[data-field="title"]'):target.target?.startsWith('tag-')?$('#'+target.target):$(`[data-setting="${target.target}"]`);const details=control?.closest?.('details');if(details)details.open=true;control?.scrollIntoView({block:'center',behavior:'smooth'});control?.focus({preventScroll:true});}}
+function reviewErrorLink(message){const match=message.match(/^第 (\d+) 句(?:第 (\d+) 个空位)?/);if(match)return B(E(message),'review-fix','review-error-link',`data-row="${Number(match[1])-1}" ${match[2]?`data-blank-index="${Number(match[2])-1}"`:''}`);if(/试唱核对/.test(message))return B(E(message),'review-fix','review-error-link','data-target="rehearsed"');if(/词卡|词库/.test(message))return B(E(message),'review-fix','review-error-link','data-target="words"');if(/共创空位|至少一句歌词/.test(message))return B(E(message),'review-fix','review-error-link','data-target="lyrics"');const target=/旋律/.test(message)?'library-open':/名称/.test(message)?'title':/年龄/.test(message)?'age':/水平/.test(message)?'level':/人数/.test(message)?'participants':/主题/.test(message)?'theme':/目标/.test(message)?'tag-languageGoals':null;return target?B(E(message),'review-fix','review-error-link',`data-target="${target}"`):E(message);}
+function fixReviewIssue(target){if(target.target==='lyrics'&&!draft.lines.some(line=>line.text.trim())){openInitialLyrics();return;}if(target.target==='words'||target.blankIndex!==undefined)ui.scoreResourceTab='words';ui.prepView='prepare';if(target.target==='rehearsed'){const checkbox=$('#rehearsed');checkbox?.scrollIntoView({block:'nearest'});checkbox?.focus();return;}ui.workspaceMode='trial';ui.workspaceAdjustment=target.blankIndex!==undefined?'words':'lyrics';ui.workspacePanel='words';close();ui.page='editor';ui.step=2;ui.scoreEdit=null;ui.lyricPick=null;if(target.row!==undefined){ui.row=Math.max(0,Math.min(draft.lines.length-1,+target.row));ui.blankId=row().blanks[+target.blankIndex]?.id||row().blanks[0]?.id;render();const control=target.blankIndex!==undefined?$('#score-new-word'):scoreLineControl();control?.scrollIntoView({block:'center',behavior:'smooth'});control?.focus({preventScroll:true});return;}if(target.target==='song-title'){ui.step=2;render();openSongTitle();return;}if(target.target==='words'){render();$('#score-new-word')?.scrollIntoView({block:'center'});$('#score-new-word')?.focus({preventScroll:true});return;}if(target.target==='lyrics'){ui.row=0;ui.step=draft.lines.length?2:1;render();(draft.lines.length?scoreLineControl():$('[data-action="generate"]'))?.focus();return;}ui.step=1;render();if(target.target==='library-open')openLibrary();else{const control=target.target==='title'?$('[data-field="title"]'):target.target?.startsWith('tag-')?$('#'+target.target):$(`[data-setting="${target.target}"]`);const details=control?.closest?.('details');if(details)details.open=true;control?.scrollIntoView({block:'center',behavior:'smooth'});control?.focus({preventScroll:true});}}
 function exportCurrent(){const content=JSON.stringify({items:items,draft,originalUnreadable:loaded.raw||null},null,2),a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:'application/json'}));a.href=url;a.download='歌曲编唱屋_本地备份.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function about(){dialog('歌曲编唱屋 · 使用说明',`<div class="stack"><p>点击整首歌词中的任一句，就地修改歌词、设置填空或使用 AI 调整。右侧共享词库供整首歌使用，可直接新增词语，或管理词卡与提示图片。</p><p>「预览」单独打开，由学生参与选词、选乐器，教师拖拽或点选操作；词库全歌共用，每句最多 3 个乐器。返回备课恢复原编辑位置；草稿预览进度在当前活动内暂留，重置、离开或刷新后清除；案例与授课版预览退出后清除。</p><p>草稿自动保存，已确认的授课版独立保留。可直接开始授课，也可带着预览中的编唱结果授课；课堂结果单独保存，可继续上次课堂。预览与课堂操作不写回备课模板。</p><p>可在曲库试听旋律，也可生成歌词。采用生成结果前，请先核对语言目标和节奏。</p></div>`,B('知道了','close','primary'));}
 document.addEventListener('input',e=>{const t=e.target;try{if(t.id==='song-title-input'){t.removeAttribute('aria-invalid');const message=$('#song-title-error');if(message)message.textContent='';return;}if(t.id==='blank-replacement-input'&&ui.blankEdit){ui.blankEdit.text=t.value;ui.blankEdit.error='';t.setAttribute('aria-invalid','false');const message=$('#blank-replacement-error');if(message)message.textContent='';return;}if(t.id==='bank-word-text'&&ui.bankWordEdit){ui.bankWordEdit.text=t.value;ui.bankWordEdit.error='';t.setAttribute('aria-invalid','false');const message=$('#bank-word-error');if(message)message.textContent='';return;}if(t.id==='score-lyric-input'){beginScoreEdit();ui.scoreEdit.text=t.value;scoreEditError('');syncSaveState();return;}if(t.id==='score-new-word'){ui.scoreNewWord=t.value;dirty=true;queueAutoSave();ui.scoreWordError='';t.setAttribute('aria-invalid','false');const message=$('#score-word-error');if(message)message.textContent='';return;}if(t.id==='workspace-word-input'){ui.workspaceTemporaryText=t.value;return;}if(t.id==='lyric-source'){if(ui.lyricEditor)ui.lyricEditor.pending=t.value!==ui.lyricEditor.text;return;}if(t.id==='reuse-search'&&validWordTarget()){ui.reuseQuery=t.value;$('#reuse-results').innerHTML=reuseResults();return;}if(t.id==='library-search'&&ui.library){ui.library.query=t.value;ui.library.confirm=false;refreshLibrary();return;}if(t.id==='search'){ui.query=t.value;$('#results').innerHTML=homeResults();return;}if(t.dataset.tags){ui.pendingTags[t.dataset.tags]=t.value;dirty=true;queueAutoSave();const label=$('#dirty-label');if(label)label.textContent=saveText();return;}if(t.id==='prompt'){ui.prompt=t.value;dirty=true;queueAutoSave();return;}if(t.id==='audio-progress'){if(songPlaybackMode()!=='vocal')seekSongAudio(t.value);return;}if(t.id==='audio-volume'){if(songPlaybackMode()==='vocal')return;ui.volume=+t.value;audio.setVolume(ui.volume);return;}if(t.dataset.field==='title'){changed(M.updateTitle(draft,t.value));}else if(t.dataset.setting){changed(M.updateSettings(draft,{[t.dataset.setting]:t.value}));}else if(t.dataset.wordText){stageWord(M.upsertWord(wordEditDraft(),{...wordBy(t.dataset.wordText,wordEditDraft()),text:t.value}));return;}const label=$('#dirty-label');if(label)label.textContent=saveText();}catch(err){if(t.dataset.wordText)t.value=wordBy(t.dataset.wordText,wordEditDraft())?.text||'';toast(err.message);}});
@@ -6812,20 +6859,15 @@ else if(a==='library-back'){ui.library.confirm=false;refreshLibrary();}
 else if(a==='library-mode')setLibraryMode(b.dataset.mode);
 else if(a==='library-listen'){const mode=ui.library.mode||'accompaniment',prior=libraryAudio.getState();libraryAudio.pause();if(!hasSongAudio(b.dataset.id,mode)){ui.library.audioNotice=(M.melodies.find(m=>m.id===b.dataset.id)?.title||'歌曲')+' · '+(mode==='vocal'?'原曲示唱':'伴奏')+'音频待接入。';syncLibraryAudio();}else{ui.library.audioNotice='';if(prior.id!==b.dataset.id||prior.state!=='playing')libraryAudio.play(b.dataset.id);else syncLibraryAudio();}}
 else if(a==='library-use')useLibrary();
-else if(a==='initial-lyrics'){
- const original=songServices?.originalLyrics(draft.melodyId)||[];
- dialog('填写歌词',`<label for="initial-lyrics">每行一句歌词</label><textarea id="initial-lyrics" name="initial-lyrics" rows="8">${E(original.join('\n'))}</textarea><p class="hint">${original.length?'已带入所选旋律在曲库中的歌词，可按本课目标修改。':'可输入或粘贴本课要唱的歌词。'}</p>`,B('取消','close')+B('进入编词与排练','initial-lyrics-use','primary'));
- $('#initial-lyrics')?.focus();
+else if(a==='initial-lyrics')openInitialLyrics();
+else if(a==='initial-lyrics-use')useInitialLyrics();
+else if(a==='generate')await generate();
+else if(a==='local-example')showLocalExample();
+else if(a==='generation-apply'){
+ const g=ui.generation;
+ if(!g||g.draftId!==draft.id||g.revision!==draft.revision)throw new Error('草稿已变化，请重新生成候选。');
+ enterSongRehearsal(g.candidate);
 }
-else if(a==='initial-lyrics-use'){
- const lines=$('#initial-lyrics').value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
- if(!lines.length){toast('请至少填写一句歌词。');$('#initial-lyrics').focus();return;}
- const next=M.setSongLines(draft,lines.map(text=>({text})));next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
- changed(next);ui.step=2;ui.row=0;ui.blankId=row()?.blanks[0]?.id;close();render();
-}
-else if(a==='generate')generate();
-else if(a==='generation-cancel'){ui.generation=null;close();}
-else if(a==='generation-apply'){const g=ui.generation;if(!g||g.draftId!==draft.id||g.revision!==draft.revision)throw new Error('草稿已变化，请重新生成候选。');changed(g.candidate);ui.scoreEdit=null;ui.generation=null;ui.step=2;ui.row=0;ui.blankId=row()?.blanks[0]?.id;close();render();}
 else if(a==='save')await requestSave();
 else if(a==='save-conflict-copy'){const options=ui.saveConflict;close();draft=V.fork(draft,M.uid('song'));ui.scoreEdit=null;ui.scoreError='';ui.saveState='saving';storageError='';delete draft.savedAt;baseline=null;dirty=true;await requestSave(options?.ready,options?.goHome);}
 else if(a==='save-exit'){if(await requestSave(false,true))close();}
@@ -7004,7 +7046,7 @@ document.addEventListener('drop',e=>{
  }catch(error){toast(error.message);}
 });
 window.WBPrepareModuleSwitch=prepareModuleSwitch;
-window.addEventListener('message',e=>{if(e.source!==window.parent||e.source===window||e.origin!==moduleMessageOrigin())return;if(e.data?.type==='wellbeing:visibility'&&e.data.visible===false){audio.pause();libraryAudio.pause();stopReviewMedia();}});
+window.addEventListener('message',e=>{if(e.source!==window.parent||e.source===window||e.origin!==moduleMessageOrigin())return;if(e.data?.type==='wellbeing:language')setActivityLanguage(e.data.language);else if(e.data?.type==='wellbeing:visibility'&&e.data.visible===false){audio.pause();libraryAudio.pause();stopReviewMedia();}});
 window.addEventListener('storage',e=>{if(e.key!==KEY&&e.key!==LEGACY_KEY)return;const latest=M.loadLibrary(storage,KEY,{legacyKey:LEGACY_KEY});if(latest.error){storageError=latest.error;return;}items=latest.items;loaded=latest;if(ui.page==='home'&&!ui.session)render();});
 window.addEventListener('resize',positionScoreSelectionActions);
 window.addEventListener('pagehide',()=>{audio.stop();libraryAudio.stop();stopReviewMedia();});

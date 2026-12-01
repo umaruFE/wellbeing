@@ -1,4 +1,4 @@
-import i18next from 'i18next';
+import { useTranslation } from 'react-i18next';
 import React, { useState, useRef, useCallback } from 'react';
 import { RotateCw, Play, Pause, Music, Copy, Trash2, Type } from 'lucide-react';
 
@@ -23,6 +23,7 @@ export const CanvasAssetRenderer = ({
   onEditingTextContentChange, // (content) => void
   onCanvasClick // 点击画布时的回调，用于取消选择或保存编辑
 }) => {
+  const { t } = useTranslation();
   const [localEditingTextContent, setLocalEditingTextContent] = useState('');
   const [localEditingTextAssetId, setLocalEditingTextAssetId] = useState(null);
 
@@ -111,7 +112,7 @@ export const CanvasAssetRenderer = ({
                     onCopyAsset?.(asset.id);
                   }}
                   className="p-1.5 bg-info-light0 text-white rounded shadow-sm hover:bg-info transition-colors"
-                  title={i18next.t('common.copy')}
+                  title={t('common.copy')}
                 >
                   <Copy className="w-3 h-3" />
                 </button>
@@ -121,7 +122,7 @@ export const CanvasAssetRenderer = ({
                     onDeleteAsset?.(asset.id);
                   }}
                   className="p-1.5 bg-error text-white rounded shadow-sm hover:bg-error transition-colors"
-                  title={i18next.t('common.delete')}
+                  title={t('common.delete')}
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>

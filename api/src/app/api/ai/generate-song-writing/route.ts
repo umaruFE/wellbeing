@@ -75,14 +75,18 @@ export async function POST(request: NextRequest) {
     const melodyReference = melodyReferences[melody] || '暂无专属案例，可根据该旋律的节奏、重复句式和副歌结构自由创编。';
     const basePrompt = buildSongWritingUserPrompt({ age, level, participants, themeText, vocabulary, grammar, melody, melodyReference, adjustmentRequest, currentLines, currentWords });
     const isRevision = Boolean(adjustmentRequest?.trim() && Array.isArray(currentLines) && currentLines.length);
+    const deadline = Date.now() + 300_000;
     let data: any;
     for (let attempt = 0; attempt < (isRevision ? 3 : 1); attempt += 1) {
       const retryInstruction = attempt > 0
         ? `\n上一次候选结果未通过变化校验。第 ${attempt + 1} 次必须改写至少两行固定歌词，并逐项落实“${adjustmentRequest}”；禁止原样返回当前歌词。`
         : '';
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) throw new Error('歌曲生成超时，请重试。');
       data = await generateJsonWithDeepSeek<any>(
         SONG_WRITING_SYSTEM_PROMPTS.join('\n\n'),
         basePrompt + retryInstruction,
+        remainingMs,
       );
       const linesChanged = Array.isArray(data.lines) && JSON.stringify(data.lines) !== JSON.stringify(currentLines);
       const blankCountChangedAsRequested = !adjustmentRequest?.includes('填空太多') || countBlanks(data.lines || []) < countBlanks(currentLines || []);

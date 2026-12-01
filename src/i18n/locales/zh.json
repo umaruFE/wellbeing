@@ -1,5 +1,8 @@
 {
   "common": {
+    "actions": "操作",
+    "play": "播放",
+    "pause": "暂停",
     "expand": "展开",
     "collapse": "收起",
     "listView": "列表视图",
@@ -213,6 +216,7 @@
     "scenarioTask": "情境任务",
     "defaultClassSize": "9-15人",
     "durationMinutes": "{{minutes}}分钟",
+    "ageRangeLabel": "{{range}}岁",
     "classSizeRange": "{{min}}-{{max}}人",
     "classSizeAtMost": "≤{{count}}人",
     "classSizeAtLeast": "≥{{count}}人",
@@ -220,6 +224,7 @@
     "adjustFilters": "调整关键词或筛选条件后再试试。"
   },
   "lesson": {
+    "lessonDetail": "教学环节详情",
     "title": "教案设计",
     "noData": "暂无教案数据",
     "addStep": "添加环节",
@@ -846,6 +851,15 @@
     "permissions": "权限"
   },
   "account": {
+    "roles": {
+      "super_admin": "超级管理员",
+      "org_admin": "机构管理员",
+      "research_leader": "教研组长",
+      "creator": "课件制作人",
+      "picture_song_creator": "绘本歌曲制作人",
+      "viewer": "普通老师"
+    },
+    "unassignedOrganization": "未分配机构",
     "loadFailed": "账号列表加载失败。",
     "loadOrganizationsFailed": "机构列表加载失败。",
     "searchPlaceholder": "搜索账号...",
@@ -1942,6 +1956,12 @@
     "gradeK": "幼儿园/K"
   },
   "musicStudio": {
+    "fillImageGenerateFailed": "AI 生图失败",
+    "previewLabel": "题目效果",
+    "lyricLabel": "歌词",
+    "questionLabel": "题目",
+    "songVersion": "歌曲版本",
+    "songProgress": "歌曲进度",
     "fullSongReconnecting": "查询暂时超时，歌曲任务仍在后台运行，正在重新连接…",
     "editRegenerateSong": "编辑／重新生成歌曲",
     "backingGenerating": "整曲和切句已完成，正在提取同曲伴奏并上传，请稍候…",
@@ -2739,6 +2759,7 @@
     "selectAudio": "选择音频"
   },
   "videoWizard": {
+    "deleteItem": "删除{{item}}",
     "4130da68db": "设置场景",
     "6fcf0d9501": "例：太空场景，宇宙飞船驾驶舱",
     "b76ad92520": "帮我写",
@@ -3788,5 +3809,61 @@
     "chipTeachingSupport": "教学支持",
     "chipTransitions": "过渡衔接",
     "chipTaskOrientation": "任务导向"
+  },
+  "workbench": {
+    "back": "返回工作看板",
+    "retryCover": "重试封面",
+    "transition": "此模块将使用当前小星星工作台版本，整合后在这里开放。",
+    "activities": "活动工作台",
+    "opening": "正在打开{{module}}",
+    "openFailed": "暂时无法打开{{module}}",
+    "leaveBlocked": "当前内容尚未允许离开，请先处理模块中的提示，再重试。",
+    "recovery": "请重试，或返回工作看板。已有活动保留在当前浏览器。",
+    "reload": "重新载入",
+    "storageError": "无法初始化本地活动库",
+    "storageHelp": "请使用支持安全存储的浏览器，并从本地预览或 HTTPS 地址打开。",
+    "leaveExplanation": "当前有尚未保存的内容或进行中的任务。切换工作台菜单后，可以回来继续处理。刷新或关闭标签页可能丢失未保存的进度。",
+    "dismiss": "关闭提示",
+    "leaveYoga": "离开情境瑜伽？",
+    "stay": "留在此页",
+    "leave": "继续离开",
+    "imageHeading": "AI 生成配图",
+    "imageHelp": "请描述图片中的主体、动作、色彩和风格。",
+    "imagePrompt": "生图提示词",
+    "imageExample": "例如：一个开心跳舞的小朋友，儿童绘本风格，黄色背景",
+    "generate": "开始生成"
+  },
+  "motionLibrary": {
+    "teacherCues": {
+      "脚掌踩稳，双手在胸前合十。": "脚掌踩稳，双手在胸前合十。",
+      "重心移到支撑脚，另一只脚轻贴小腿内侧，膝盖向外，手臂慢慢打开。": "重心移到支撑脚，另一只脚轻贴小腿内侧，膝盖向外，手臂慢慢打开。",
+      "双脚分开，手臂向两侧伸开，指尖向远处延伸。": "双脚分开，手臂向两侧伸开，指尖向远处延伸。",
+      "坐稳，双脚掌相对，膝盖向两侧自然打开，双手轻握脚踝。": "坐稳，双脚掌相对，膝盖向两侧自然打开，双手轻握脚踝。",
+      "两脚稍宽，脚尖微向外，膝盖顺着脚尖方向缓缓弯曲，双手合十。": "两脚稍宽，脚尖微向外，膝盖顺着脚尖方向缓缓弯曲，双手合十。",
+      "仰卧，手臂与身体留出空隙，双脚自然向外，轻轻呼吸。": "仰卧，手臂与身体留出空隙，双脚自然向外，轻轻呼吸。",
+      "从侧面示范屈髋屈膝，臀部向后，双脚踩稳，双臂斜向上。": "从侧面示范屈髋屈膝，臀部向后，双脚踩稳，双臂斜向上。",
+      "前脚朝侧面，前膝对齐脚踝，后腿伸展，双臂平展。": "前脚朝侧面，前膝对齐脚踝，后腿伸展，双臂平展。",
+      "双脚踩稳，双臂从身体两侧向上画弧，肩膀放松。": "双脚踩稳，双臂从身体两侧向上画弧，肩膀放松。",
+      "两脚踩稳，一侧手臂上举，再随躯干轻柔侧弯。": "两脚踩稳，一侧手臂上举，再随躯干轻柔侧弯。",
+      "支撑脚踩稳，另一侧脚跟轻贴脚踝，脚尖留在地面。": "支撑脚踩稳，另一侧脚跟轻贴脚踝，脚尖留在地面。",
+      "站稳后抬起一只手，向孩子们招手。": "站稳后抬起一只手，向孩子们招手。"
+    },
+    "title": "角色动作库",
+    "empty": "暂时没有可查看的动作。",
+    "loadFailed": "动作库读取失败。",
+    "counts": "{{roles}} 个角色 · {{clips}} 段动图",
+    "download": "下载动图",
+    "notes": "动作要点",
+    "reload": "重新加载",
+    "list": "动作列表",
+    "first": "回到第一帧",
+    "position": "动作进度",
+    "speed": "播放速度",
+    "loading": "正在读取角色动作",
+    "role": "选择角色",
+    "pose": "选择动作",
+    "pause": "暂停动作",
+    "play": "播放动作",
+    "playLabel": "播放"
   }
 }

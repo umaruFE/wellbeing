@@ -299,7 +299,7 @@
     if(cases&&caseLibrary?.message)return `<div class="wb-library-empty" role="status">${esc(caseLibrary.message)}</div>`;
     const filtered=source.filter(item=>{
       const lesson=cases?(item.lesson||item):item.draft.lesson;
-      return matches(titleOf(lesson),lesson.title,lesson.subtitle,...(lesson.categories||[]).map(category=>category.label));
+      return matches(cases?window.WBExampleSearchText?.('id',item.id,titleOf(item)):'',titleOf(lesson),lesson.title,lesson.subtitle,...(lesson.categories||[]).map(category=>category.label));
     });
     if(!filtered.length)return `<div class="wb-library-empty"><p role="status">${source.length?'未找到匹配的活动。':cases?'暂无已发布的案例。':'暂无我制作的活动。'}</p>${source.length?btn('清除搜索','clear-search'):''}</div>`;
     if(cases)return `<div class="case-grid wb-case-grid">${filtered.map(renderCaseCard).join('')}</div>`;

@@ -9,10 +9,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import apiService from '../../services/api';
 
 export const AccountManagement = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const defaultOrganizationId = searchParams.get('organizationId');
   const { ROLE_NAMES } = useAuth();
+  const roleLabel = role => Object.hasOwn(ROLE_NAMES, role) ? t(`account.roles.${role}`) : role;
   const [searchTerm, setSearchTerm] = useState('');
   const [modal, modalContext] = Modal.useModal();
   const [notifications, notificationContext] = message.useMessage();
@@ -38,9 +39,9 @@ export const AccountManagement = () => {
         username: account.email,
         name: account.name,
         organizationId: account.organization_id,
-        organizationName: account.organization?.name || '未分配机构',
+        organizationName: account.organization?.name || account.organization_name || '',
         role: account.role,
-        createdAt: account.created_at ? new Date(account.created_at).toLocaleDateString('zh-CN') : '-',
+        createdAt: account.created_at,
       })));
     } catch (error) {
       console.error('load accounts failed:', error);
@@ -110,7 +111,7 @@ export const AccountManagement = () => {
 
   const query = searchTerm.trim().toLowerCase();
   const filteredAccounts = accounts.filter(account =>
-    [account.username, account.name, account.organizationName].some(value => value?.toLowerCase().includes(query))
+    [account.username, account.name, account.organizationName || t('account.unassignedOrganization')].some(value => value?.toLowerCase().includes(query))
   );
 
   return (
@@ -144,11 +145,11 @@ export const AccountManagement = () => {
               <tr key={account.id} className="border-b border-[var(--wb-border)] hover:bg-[var(--wb-selected)]">
                 <td className="px-4 py-3 text-sm text-[var(--wb-text)]">{account.username}</td>
                 <td className="px-4 py-3 text-sm text-[var(--wb-muted)]">{account.name}</td>
-                <td className="px-4 py-3 text-sm text-[var(--wb-muted)]">{account.organizationName}</td>
+                <td className="px-4 py-3 text-sm text-[var(--wb-muted)]">{account.organizationName || t('account.unassignedOrganization')}</td>
                 <td className="px-4 py-3 text-sm">
-                  <MetadataTag>{ROLE_NAMES[account.role] || account.role}</MetadataTag>
+                  <MetadataTag>{roleLabel(account.role)}</MetadataTag>
                 </td>
-                <td className="px-4 py-3 text-sm text-[var(--wb-muted)]">{account.createdAt}</td>
+                <td className="px-4 py-3 text-sm text-[var(--wb-muted)]">{account.createdAt ? new Date(account.createdAt).toLocaleDateString(i18n.resolvedLanguage) : '-'}</td>
                 <td className="px-4 py-3 text-right">
                   <button
                     type="button"
@@ -193,7 +194,7 @@ export const AccountManagement = () => {
           <Form.Item name="email" label={t('account.username')} rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
           <Form.Item name="name" label={t('account.name')} rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
           <Form.Item name="role" label={t('admin.role')} rules={[{ required: true }]}>
-            <Select options={Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }))} />
+            <Select options={Object.keys(ROLE_NAMES).map(value => ({ value, label: roleLabel(value) }))} />
           </Form.Item>
           <Form.Item name="organizationId" label={t('account.organization')}>
             <Select allowClear options={organizationOptions} loading={organizationLoading} />

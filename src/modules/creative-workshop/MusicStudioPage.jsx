@@ -417,7 +417,7 @@ function FillEditor({ items, onChange, onPersistVisual, onGenerate, generating }
                   <option value="">Emoji</option>
                   {['🎵', '😊', '❤️', '🌈', '⭐', '☀️', '🌸', '🐻', '👏', '🎤', '🏃', '🌍'].map((emoji) => <option key={emoji} value={emoji}>{emoji}</option>)}
                 </select>
-                <label className="cw-fill-image-upload">{uploadingIndex === idx ? '上传中…' : '上传'}<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={uploadingIndex !== null} onChange={(event) => { uploadImage(idx, event.target.files?.[0]); event.target.value = ''; }} /></label>
+                <label className="cw-fill-image-upload">{uploadingIndex === idx ? t('common.uploading') : t('common.upload')}<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={uploadingIndex !== null} onChange={(event) => { uploadImage(idx, event.target.files?.[0]); event.target.value = ''; }} /></label>
                 <button type="button" className="pbv2-ghost cw-ai-image-button" onClick={() => setImagePrompt({ idx, prompt: item.imagePrompt || '' })}><Sparkles size={14} />AI</button>
                 {item.imageUrl && <button type="button" className="cw-fill-image-remove" onClick={() => updateVisual(idx, { imageUrl: '', emoji: '🎵' })}>{t('musicStudio.removeImage')}</button>}
               </div>
@@ -437,10 +437,10 @@ function FillEditor({ items, onChange, onPersistVisual, onGenerate, generating }
       {imagePrompt && <div className="cw-dialog-backdrop" onClick={() => !generatingImage && setImagePrompt(null)}>
         <div className="cw-dialog" onClick={(event) => event.stopPropagation()}>
           <button type="button" className="cw-icon-button cw-dialog-close" disabled={generatingImage} onClick={() => setImagePrompt(null)}><X size={16} /></button>
-          <h2>AI 生成配图</h2>
-          <p className="cw-dialog-intro">请描述图片中的主体、动作、色彩和风格。</p>
-          <label>生图提示词<textarea value={imagePrompt.prompt} onChange={(event) => setImagePrompt({ ...imagePrompt, prompt: event.target.value })} placeholder="例如：一个开心跳舞的小朋友，儿童绘本风格，黄色背景" autoFocus /></label>
-          <div className="cw-dialog-actions"><button type="button" className="cw-secondary-button" disabled={generatingImage} onClick={() => setImagePrompt(null)}>{t('musicStudio.cancel')}</button><button type="button" className="cw-primary-button" disabled={generatingImage || !imagePrompt.prompt.trim()} onClick={generateImage}>{generatingImage ? <Loader2 className="spin" size={15} /> : <Sparkles size={15} />}{generatingImage ? '生成中…' : '开始生成'}</button></div>
+          <h2>{t('workbench.imageHeading')}</h2>
+          <p className="cw-dialog-intro">{t('workbench.imageHelp')}</p>
+          <label>{t('workbench.imagePrompt')}<textarea value={imagePrompt.prompt} onChange={(event) => setImagePrompt({ ...imagePrompt, prompt: event.target.value })} placeholder={t('workbench.imageExample')} autoFocus /></label>
+          <div className="cw-dialog-actions"><button type="button" className="cw-secondary-button" disabled={generatingImage} onClick={() => setImagePrompt(null)}>{t('musicStudio.cancel')}</button><button type="button" className="cw-primary-button" disabled={generatingImage || !imagePrompt.prompt.trim()} onClick={generateImage}>{generatingImage ? <Loader2 className="spin" size={15} /> : <Sparkles size={15} />}{generatingImage ? t('common.generating') : t('workbench.generate')}</button></div>
         </div>
       </div>}
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image as ImageIcon } from 'lucide-react';
 import './ActivityCover.css';
 
@@ -15,6 +16,7 @@ async function request(path, {method = 'GET', body, signal}) {
 }
 
 export default function ActivityCover({module: moduleId, workId, scope = 'work', title, description, imageUrl, className = '', style, children, interactive = true}) {
+  const { t } = useTranslation();
   const host = useRef(null);
   const [result, setResult] = useState(null);
   const [broken, setBroken] = useState('');
@@ -45,6 +47,6 @@ export default function ActivityCover({module: moduleId, workId, scope = 'work',
     {src && <img className="activity-cover-image" src={src} alt={title || ''} loading="lazy" onError={() => setBroken(src)} />}
     {interactive && state?.status === 'failed' && !src && <button type="button" className="activity-cover-retry" onClick={event => {
       event.stopPropagation(); event.preventDefault(); setAttempt(count => count + 1);
-    }}>重试封面</button>}
+    }}>{t('workbench.retryCover')}</button>}
   </span>;
 }

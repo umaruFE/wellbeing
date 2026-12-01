@@ -1,10 +1,10 @@
 export const INTEGRATED_MODULES = Object.freeze({
-  song: { entry: 'song.html', title: '歌曲编唱屋', path: '/song-writing', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator'] },
-  music: { entry: 'music.html', title: '星光音乐棚', path: '/workshop/music-star-quest', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
-  yoga: { entry: 'yoga.html', title: '情境瑜伽', path: '/workshop/interactive-yoga', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
-  speak: { entry: 'spin-speak-v1/index.html', title: '口语翻翻乐', path: '/workshop/spin-speak', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
-  doodle: { entry: 'doodle-guess-v1/index.html', title: '涂鸦游戏', path: '/workshop/doodle', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
-  'move-match': { entry: 'move-match-v1/index.html', title: '分类游戏', path: '/workshop/move-match', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
+  song: { entry: 'song.html', title: '歌曲编唱屋', titleKey: 'sidebar.songWorkshop', path: '/song-writing', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator'] },
+  music: { entry: 'music.html', title: '星光音乐棚', titleKey: 'sidebar.musicStarQuest', path: '/workshop/music-star-quest', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
+  yoga: { entry: 'yoga.html', title: '情境瑜伽', titleKey: 'sidebar.interactiveYoga', path: '/workshop/interactive-yoga', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
+  speak: { entry: 'spin-speak-v1/index.html', title: '口语翻翻乐', titleKey: 'sidebar.spinSpeak', path: '/workshop/spin-speak', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
+  doodle: { entry: 'doodle-guess-v1/index.html', title: '涂鸦游戏', titleKey: 'sidebar.doodleGame', path: '/workshop/doodle', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
+  'move-match': { entry: 'move-match-v1/index.html', title: '分类游戏', titleKey: 'sidebar.moveMatch', path: '/workshop/move-match', roles: ['super_admin', 'org_admin', 'research_leader', 'creator', 'picture_song_creator', 'viewer'] },
 });
 
 export function moduleAtPath(pathname) {
