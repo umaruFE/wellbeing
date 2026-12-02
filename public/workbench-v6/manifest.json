@@ -11,7 +11,7 @@
   },
   "generator": {
     "path": "scripts/package-workbench.py",
-    "sha256": "c23318a071184920e441053a06fe7ab1089163e2605765bd549575573be8a06d"
+    "sha256": "4e1b8facb02de47e31168dcaccaf582d1124d381000d03f7eebf068cbbd3c794"
   },
   "modules": {
     "song": {
@@ -144,8 +144,8 @@
     },
     "music": {
       "file": "music.html",
-      "sha256": "ed1dfd0ee7a0c4469be7edb41d5aa0ed8a16511f1eddce1f0d2caa94c12cb457",
-      "bytes": 4573675,
+      "sha256": "5b02cf10a5b85c4b709841df52303d6179d9c3dbfe018865517e5fff2e2298af",
+      "bytes": 4573676,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -291,8 +291,8 @@
     },
     "yoga": {
       "file": "yoga.html",
-      "sha256": "980ee0a50d14209490bd475e650cf5f3b0343d1476526f0fba3e9d5f7f13d581",
-      "bytes": 6502596,
+      "sha256": "a33fda7e6f358059acdcea723749c28a2329dcbcd52c051815a6f0f514a28694",
+      "bytes": 6503906,
       "extractedDocument": {
         "sha256": "580890f00d665a5ee678c4642cc0a438f5530023d0cb7aa0fe19afb46dcf931d",
         "bytes": 6406089
@@ -425,8 +425,8 @@
           },
           {
             "path": "workbench-ui/yoga/app.js",
-            "sha256": "4016d76a1519b47dd33bc0f0f9fc10b11eb3320a98ed3733c0dbf1ee1ea3c570",
-            "bytes": 1686545
+            "sha256": "85807050cc2f1e5d8aab05ecb1456d840fcaeab78a6e03769770e7cd0a788eed",
+            "bytes": 1687855
           },
           {
             "path": "workbench-ui/yoga/wonder-case.js",
@@ -622,8 +622,8 @@
         {
           "file": "yoga-existing-backend.js",
           "source": "workbench-ui/yoga/existing-backend.js",
-          "sha256": "071b81fb30e16b249d0eb676acaf0a0d80729d401ec3f7346e0347f925b51074",
-          "bytes": 15799
+          "sha256": "1d1e62cd8705750c3b080952dd62966041da1d638d65500305ac698afd844729",
+          "bytes": 16828
         }
       ]
     }
@@ -1236,7 +1236,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 128,
-    "bytesExcludingManifest": 97331088,
+    "bytesExcludingManifest": 97333428,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1262,8 +1262,8 @@
     {
       "file": "yoga-existing-backend.js",
       "source": "workbench-ui/yoga/existing-backend.js",
-      "sha256": "071b81fb30e16b249d0eb676acaf0a0d80729d401ec3f7346e0347f925b51074",
-      "bytes": 15799
+      "sha256": "1d1e62cd8705750c3b080952dd62966041da1d638d65500305ac698afd844729",
+      "bytes": 16828
     }
   ]
 }

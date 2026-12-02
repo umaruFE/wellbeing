@@ -213,7 +213,7 @@ server.on('error', error => {
 server.listen(port, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${port}/__preview/start`;
   const status = `后台联调模式 · 请求转发至 127.0.0.1:${backendPort}，请使用后台账号登录。`;
-  console.log(`\n小星星 · 完整系统本地预览\n${url}\n\n按 Ctrl+C 停止；请保持此窗口打开。\n${status}\n`);
+  console.log(`\nwellbeing · 完整系统本地预览\n${url}\n\n按 Ctrl+C 停止；请保持此窗口打开。\n${status}\n`);
   if (openBrowser) {
     const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd.exe' : 'xdg-open';
     const browserArgs = process.platform === 'win32' ? ['/d', '/c', 'start', '', url] : [url];

@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 182,
-    "outputBytes": 62452357,
+    "outputBytes": 62452360,
     "scriptChecks": 55,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -1079,7 +1079,7 @@
         "bytes": 72435
       },
       "outputRecord": {
-        "sha256": "27a22c727baa278ee7ea20efca5a572070539cbcbd5e82df58d9e0451b57a328",
+        "sha256": "ab0064e260df94b9def17d730047b4b61c28f08fd5a0b9cf40d08249dbe5c122",
         "bytes": 119646
       },
       "transformations": [
@@ -1127,7 +1127,7 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/app.js",
           "sourceRecord": {
-            "sha256": "5e5620a45a7cbd4e7dfebf126941f5bfd5cde7cf62689690d5a61fee4bb80162",
+            "sha256": "5976f124244996f6361ba3e88a234c4b437ff769f0e12d73b2d106aac2fa3682",
             "bytes": 119070
           },
           "scope": "portable local authoring update"
@@ -2453,8 +2453,8 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "04d4a4ef3a413834d70786b2e67110823618187aeeefc17eecace9ceface981c",
-        "bytes": 2291
+        "sha256": "51a5a8c1582a5caa5d491e2b685cc886ad8dc47ad127e231184e58c081d71de0",
+        "bytes": 2292
       },
       "transformations": [
         {
@@ -2464,7 +2464,7 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "27a22c727baa278e",
+            "app.js": "ab0064e260df94b9",
             "styles.css": "7cf63bf7afd13f57",
             "model.js": "8ce4b6317979134e",
             "../workbench-api.js": "c8af8e786c613d3d"
@@ -2745,8 +2745,8 @@
       "path": "prep-workbench-six-modules-v1/latest.html",
       "source": null,
       "outputRecord": {
-        "sha256": "3c85ff2e3ac66c7d95bc3307fa196cd035ebdf00eac28f6b375c04d90c0e5636",
-        "bytes": 624
+        "sha256": "1e384ab6261a2566f4ec43d62ff28e6db5253b73cfdb140b209a39f526809ecf",
+        "bytes": 626
       },
       "transformations": [
         {
@@ -4342,7 +4342,7 @@
       },
       {
         "path": "move-match-v1/app.js",
-        "sha256": "5e5620a45a7cbd4e7dfebf126941f5bfd5cde7cf62689690d5a61fee4bb80162",
+        "sha256": "5976f124244996f6361ba3e88a234c4b437ff769f0e12d73b2d106aac2fa3682",
         "bytes": 119070
       },
       {

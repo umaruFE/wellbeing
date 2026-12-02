@@ -1,3 +1,4 @@
+import { beginYogaCourse, readYogaCourse } from '@/lib/yoga-course-generation';
 import { generationParams } from '@/lib/yoga-motions';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -8,6 +9,18 @@ import { generateYogaDesign, renderYogaHtml, YogaPlan, YogaPage, YogaResult } fr
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+  const { user } = authenticate(request);
+  if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
+  const jobId = request.nextUrl.searchParams.get('job');
+  if (!jobId || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(jobId) || !/^\d+$/.test(params.id)) {
+    return NextResponse.json({ error: '编排任务编号无效' }, { status: 400 });
+  }
+  const data = await readYogaCourse(Number(params.id), user.id, jobId);
+  if (!data) return NextResponse.json({ error: '未找到当前课程的编排任务，请重新打开课程。' }, { status: 404 });
+  return NextResponse.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
 
 // POST /api/creative-works/[id]/design — 生成互动式情境瑜伽逐页设计（工作室 step 3，结合活动方案）
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
@@ -42,6 +55,10 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const parameters = (work.parameters && typeof work.parameters === 'object') ? work.parameters : {};
     const scalarParams = generationParams(parameters);
     if (work.title && !scalarParams.title) scalarParams.title = work.title;
+    if (preview && input.compose === true) {
+      const data = await beginYogaCourse(numericId, userId, scalarParams);
+      return NextResponse.json({ data }, { status: data.phase === 'complete' ? 200 : 202 });
+    }
     if (preview && input.requirements) scalarParams.requirements = [scalarParams.requirements, input.requirements].filter(Boolean).join('\n');
 
     const existing = (work.result && typeof work.result === 'object') ? work.result as Partial<YogaResult> : {};

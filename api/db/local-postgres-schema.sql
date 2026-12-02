@@ -351,3 +351,14 @@ INSERT INTO ip_characters (is_platform, name, gender, style, description)
 SELECT true, 'Sam同学', '男', '学生', '三年级小学生，好奇好学' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Sam同学');
 INSERT INTO ip_characters (is_platform, name, gender, style, description)
 SELECT true, 'Kitty兔', '动物', '吉祥物', '粉色小兔子，温馨治愈' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Kitty兔');
+CREATE TABLE IF NOT EXISTS yoga_course_generation (
+  work_id bigint PRIMARY KEY REFERENCES creative_works(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  input_hash text NOT NULL,
+  attempt uuid NOT NULL,
+  phase text NOT NULL CHECK (phase IN ('planning','designing','complete','failed')),
+  plan jsonb,
+  design jsonb,
+  error text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

@@ -9,6 +9,7 @@
 
 // 使用习惯埋点：n8nClient.call 是所有 AI 工作流调用的统一入口，
 // 在此埋点一次即可覆盖全部 AI 生成行为（写入 audit_logs，供 ETL 聚合）
+import { longWorkflowResponse } from './long-workflow-response';
 import { recordEvent } from '@/lib/usage-tracking';
 import { MediaSubmissionError, mediaFailureMessage, mediaTaskId } from './media';
 
@@ -80,9 +81,9 @@ class N8NClient {
     console.log(`[n8n.call] ${method} ${webhookUrl}`);
     console.log(`[n8n.call] API Key: ${this.apiKey ? '已设置' : '未设置'}`);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeout);
 
       const fetchOptions: RequestInit = {
         method,
@@ -99,9 +100,9 @@ class N8NClient {
         fetchOptions.body = JSON.stringify(payload);
       }
 
-      const response = await fetch(webhookUrl, fetchOptions);
-
-      clearTimeout(timeoutId);
+      const response = timeout > 300_000
+        ? await longWorkflowResponse(new URL(webhookUrl), fetchOptions, controller.signal)
+        : await fetch(webhookUrl, fetchOptions);
 
       console.log(`[n8n.call] 响应状态: ${response.status}`);
 
@@ -127,6 +128,8 @@ class N8NClient {
         throw new Error(`N8N调用超时: ${timeout}ms`);
       }
       throw error;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

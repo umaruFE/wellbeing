@@ -239,7 +239,7 @@ export async function generateYogaPlan(params: Record<string, string>): Promise<
   if (motions.length) vars.requirements += '\n可选角色体式：' + motions.flatMap(clip => clip.pose ? [clip.pose] : []).join('、');
   const base = await getPromptPair('experience-yoga-plan', {}, vars);
   const { system, user } = { system: await withSpecDocs(base.system, 'lessonPlan', 'content'), user: base.user };
-  const raw = await callLLM(system, user);
+  const raw = await callLLM(system, user, 300_000);
   const parsed = parseJson<YogaPlan>(raw);
 
   if (!parsed.storyTitleEn && !parsed.storyContent) throw new Error('方案生成结果为空，请重试');
@@ -259,7 +259,8 @@ export async function generateYogaPlan(params: Record<string, string>): Promise<
 // ── 工作室流程 step 3：逐页设计（结合活动方案）──────────────────
 export async function generateYogaDesign(
   params: Record<string, string>,
-  plan?: YogaPlan | null
+  plan?: YogaPlan | null,
+  timeout = 300_000,
 ): Promise<{ title: string; pages: YogaPage[] }> {
   const vars = yogaVars(params);
   const motions = await availableYogaMotions(params);
@@ -277,7 +278,7 @@ export async function generateYogaDesign(
     ? `\n本课使用独立的角色动作层。action 页的 pose 必须逐字选择以下可演示的体式：${poseNames.join('、')}。return 页仅在可选列表含 Savasana 时可选它，其余非动作页为 null。教师提示、故事动作和字幕均须与选中的动作一致。imagePrompt 专门用于无字背景层，仅写本课的环境、故事道具、光线和远近构图，可画情节所需的动物。留出前景地面放置角色；人物、引导角色、体式、动作箭头和标题由播放器叠加。\n`
     : '';
   const generate = async (correction = '') => {
-    const raw = await callLLM(system + sceneContract, user + correction);
+    const raw = await callLLM(system + sceneContract, user + correction, timeout);
     const parsed = parseJson<{ title?: string; pages?: YogaPage[] }>(raw);
     const pages = Array.isArray(parsed.pages) ? parsed.pages : [];
     validateYogaPages(pages);

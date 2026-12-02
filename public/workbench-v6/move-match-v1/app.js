@@ -38,7 +38,7 @@
   const caseQuestionCounts=new Map();
   if (!M || !Art || !Linked || !G || !Goals || !Platform || !Array.isArray(bundledTemplates)) { app.innerHTML = '<main class="fatal"><h1>工作台未能加载</h1><p>请检查模块文件是否完整，然后刷新页面。</p></main>'; return; }
   function toast(message) { clearTimeout(noticeTimer); const node=document.querySelector('#notice'); node.textContent=message;node.classList.add('show');noticeTimer=setTimeout(()=>node.classList.remove('show'),3600); }
-  function header(){return `<header class="app-header"><div class="brand"><span class="brand-mark">${icon('star')}</span><strong>小星星</strong><span class="brand-divider"></span><span>分类游戏</span></div><div class="header-note"><span class="badge">摄像头动作识别</span></div></header>`;}
+  function header(){return `<header class="app-header"><div class="brand"><span class="brand-mark">${icon('star')}</span><strong>wellbeing</strong><span class="brand-divider"></span><span>分类游戏</span></div><div class="header-note"><span class="badge">摄像头动作识别</span></div></header>`;}
   function titleOf(template){return template.nameZh || {'articles-four':'冠词分类','articles-two':'a 还是 an','be-three':'be 动词'}[template.id] || template.title;}
   function releasePending(release){return !!release&&release.id===pendingReleaseId&&cloud?.dirty;}
   function activeRelease(a){return a.releases.find(r=>r.id===a.activeReleaseId)||a.releases.at(-1);}

@@ -175,14 +175,39 @@
       })().catch(error=>{change(error.status===409?'conflict':'unsynced',error);return false;}).finally(()=>{job=null;});
       return job;
     }
-    async function generate(id,requirements,signal){
+    async function waitForCourse(signal) {
+      signal?.throwIfAborted();
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve();},2500);
+        function abort(){clearTimeout(timer);reject(signal.reason);}
+        signal?.addEventListener('abort',abort,{once:true});
+      });
+    }
+    async function generate(id,requirements,signal,onProgress){
       if(!await flush())throw lastError||Error('请先完成草稿同步。');
       const workId=known.get(id)?.id;if(!workId)throw Error('未找到后台课程。');
-      const saved=JSON.parse(value).items.find(record=>record.id===id);
-      const plan=requirements?saved?.backendPlan:((await request(`${collection}/${workId}/plan`,{method:'POST',body:{preview:true},signal,timeout:180000})).data?.plan);
-      const {data}=await request(`${collection}/${workId}/design`,{method:'POST',body:{preview:true,plan,requirements},signal,timeout:180000});
-      if(!Array.isArray(data?.pages))throw Error('后台返回的课程设计缺少页面。');
-      return {...data,plan};
+      const path=`${collection}/${workId}/design`;
+      if(requirements){
+        const plan=JSON.parse(value).items.find(record=>record.id===id)?.backendPlan;
+        const {data}=await request(path,{method:'POST',body:{preview:true,plan,requirements},signal,timeout:300000});
+        if(!Array.isArray(data?.pages))throw Error('后台返回的课程设计缺少页面。');
+        return {...data,plan};
+      }
+      let {data}=await request(path,{method:'POST',body:{preview:true,compose:true},signal,timeout:20000});
+      let interruptions=0;
+      while(data?.jobId&&['planning','designing'].includes(data.phase)){
+        onProgress?.(data.phase);
+        await waitForCourse(signal);
+        try{
+          ({data}=await request(path+'?job='+encodeURIComponent(data.jobId),{signal,timeout:15000}));
+          interruptions=0;
+        }catch(error){
+          if(signal?.aborted||error.status&&error.status<500||++interruptions>=3)throw error;
+        }
+      }
+      if(data?.phase==='failed')throw Error(data.error);
+      if(!Array.isArray(data?.pages)||!data.plan)throw Error('后台返回的课程设计不完整，请重试。');
+      return data;
     }
     async function background(course,page,overrides,signal){
       const url=await api.generateImage(backgroundRequest(course,page,overrides),{signal});
