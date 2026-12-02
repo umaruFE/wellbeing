@@ -1,3 +1,4 @@
+import { recordMediaJob, readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
 
     const { executionId } = submitted;
 
+    await recordMediaJob(user.id, 'voice', executionId);
     // 保存到数据库
     try {
       await db.from('prompt_history').insert({
@@ -164,9 +166,6 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const executionId = searchParams.get('executionId');
     const persist = searchParams.get('persist') === 'true';
-    if (persist && !authenticate(request).success) {
-      return NextResponse.json({ error: '请登录后保存配音' }, { status: 401, headers: corsHeaders() });
-    }
 
     if (!executionId) {
       return NextResponse.json(
@@ -174,6 +173,8 @@ export async function GET(request: NextRequest) {
         { status: 400, headers: corsHeaders() }
       );
     }
+    const job = await readMediaJob(request, executionId, ['voice']);
+    if (job instanceof NextResponse) return job;
 
     console.log('[generate-voice] 查询执行状态:', executionId);
 

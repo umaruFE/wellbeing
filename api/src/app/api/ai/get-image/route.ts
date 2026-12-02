@@ -1,3 +1,4 @@
+import { readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 
 const AI_API_BASE_URL = 'http://117.50.218.161:5678';
@@ -74,6 +75,8 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+    const job = await readMediaJob(request, executionId, ['regenerated-image']);
+    if (job instanceof NextResponse) return job;
 
     console.log('查询重新生成图片状态:', executionId);
     

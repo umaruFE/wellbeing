@@ -1,3 +1,5 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
+import { authenticate } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 
@@ -41,6 +43,8 @@ export async function OPTIONS() {
  */
 export async function POST(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const { width, height, role, prompt } = body;
 
@@ -85,6 +89,7 @@ export async function POST(request: NextRequest) {
     const resultData = result as { executionId?: string; id?: string; status?: string };
     const executionId = resultData.executionId || resultData.id;
 
+    await recordMediaJob(user.id, 'regenerated-image', executionId);
     return NextResponse.json({
       success: true,
       data: {

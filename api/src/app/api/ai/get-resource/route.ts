@@ -1,3 +1,4 @@
+import { readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 
@@ -36,6 +37,8 @@ export async function GET(request: NextRequest) {
         { status: 400, headers: corsHeaders() }
       );
     }
+    const job = await readMediaJob(request, executionId, ['audio', 'voice', 'video', 'regenerated-image', 'storyboard']);
+    if (job instanceof NextResponse) return job;
 
     console.log('[get-resource] 查询资源:', executionId);
 

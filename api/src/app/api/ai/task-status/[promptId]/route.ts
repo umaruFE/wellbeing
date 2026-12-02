@@ -1,3 +1,4 @@
+import { readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 import { mediaFailureMessage } from '@/lib/n8n/media';
@@ -154,10 +155,12 @@ export async function GET(
 ) {
   try {
     const { promptId } = params;
+    const job = await readMediaJob(request, promptId, ['image']);
+    if (job instanceof NextResponse) return job;
     const { searchParams } = new URL(request.url);
     const workflowType = searchParams.get('workflowType') || 'image';
     const useComfyUI = searchParams.get('useComfyUI') === 'true';
-    const apiUrl = searchParams.get('apiUrl') || process.env.COMFYUI_URL;
+    const apiUrl = job.source_url || process.env.COMFYUI_URL;
 
     if (!promptId) {
       return NextResponse.json(

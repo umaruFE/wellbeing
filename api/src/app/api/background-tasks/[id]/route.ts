@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { cancelGenerationTask, createGenerationTask, finishGenerationTask, getGenerationTask } from '@/lib/background-tasks';
@@ -25,7 +26,7 @@ export async function GET(
       return NextResponse.json({ error: authResult.error || '认证失败' }, { status: 401, headers: corsHeaders() });
     }
 
-    const task = await getGenerationTask(params.id, authResult.user!.id);
+    const task = await getGenerationTask(params.id, authResult.user!.id, request.headers.get('authorization'));
     if (!task) {
       return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
     }
@@ -56,7 +57,7 @@ export async function POST(
     }
 
     if (body.action === 'complete' || body.action === 'fail') {
-      const originalTask = await getGenerationTask(params.id, authResult.user!.id);
+      const originalTask = await getGenerationTask(params.id, authResult.user!.id, request.headers.get('authorization'));
       if (!originalTask) {
         return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
       }
@@ -70,7 +71,7 @@ export async function POST(
     }
 
     if (body.action === 'retry') {
-      const originalTask = await getGenerationTask(params.id, authResult.user!.id);
+      const originalTask = await getGenerationTask(params.id, authResult.user!.id, request.headers.get('authorization'));
       if (!originalTask) {
         return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
       }
@@ -97,6 +98,7 @@ export async function POST(
         });
         const resultData = n8nResult as { executionId?: string; id?: string; comfyuiUrl?: string };
         externalTaskId = resultData.executionId || resultData.id || null;
+        await recordMediaJob(authResult.user!.id, 'image', externalTaskId, resultData.comfyuiUrl);
         statusUrl = externalTaskId
           ? `/api/ai/task-status/${externalTaskId}?useComfyUI=true${resultData.comfyuiUrl ? `&apiUrl=${encodeURIComponent(resultData.comfyuiUrl)}` : ''}`
           : null;
@@ -112,6 +114,7 @@ export async function POST(
         });
         const resultData = n8nResult as { executionId?: string; id?: string };
         externalTaskId = resultData.executionId || resultData.id || null;
+        await recordMediaJob(authResult.user!.id, 'video', externalTaskId);
         statusUrl = externalTaskId ? `/api/ai/video-status?executionId=${encodeURIComponent(externalTaskId)}` : null;
       } else {
         return NextResponse.json({ error: '当前任务类型暂不支持重试' }, { status: 400, headers: corsHeaders() });

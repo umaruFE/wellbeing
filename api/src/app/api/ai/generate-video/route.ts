@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 import { mediaSubmissionFailure } from '@/lib/n8n/media';
@@ -65,7 +66,6 @@ export async function POST(request: NextRequest) {
       course_id,
       course_title,
       title,
-      organization_id
     } = body;
 
     console.log('[generate-video] 收到生成视频请求:', {
@@ -114,12 +114,13 @@ export async function POST(request: NextRequest) {
     // 调用 N8N Workflow
     const submitted = await n8nClient.submitMedia('gene-video', n8nPayload);
     const { executionId } = submitted;
+    await recordMediaJob(authResult.user!.id, 'video', executionId);
     let backgroundTask = null;
 
     try {
       backgroundTask = await createGenerationTask({
         userId: authResult.user?.id,
-        organizationId: organization_id || authResult.user?.organizationId || null,
+        organizationId: authResult.user?.organizationId || null,
         courseId: course_id || null,
         type: 'video',
         title: title || '视频生成',

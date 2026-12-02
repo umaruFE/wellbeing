@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get('scope') === 'history' ? 'history' : 'active';
-    const tasks = await listGenerationTasks(authResult.user?.id || null, scope);
+    const tasks = await listGenerationTasks(authResult.user?.id || null, scope, request.headers.get('authorization'));
 
     return NextResponse.json({ success: true, data: { tasks } }, { headers: corsHeaders() });
   } catch (error) {

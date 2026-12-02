@@ -1,3 +1,4 @@
+import { readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { mediaFailureMessage } from '@/lib/n8n/media';
 
@@ -141,6 +142,8 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+    const job = await readMediaJob(request, executionId, ['video']);
+    if (job instanceof NextResponse) return job;
 
     console.log('查询视频生成状态:', executionId);
     

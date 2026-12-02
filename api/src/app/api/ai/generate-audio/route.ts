@@ -1,3 +1,4 @@
+import { recordMediaJob, readMediaJob } from '@/lib/media-job-owner';
 import { authenticate } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -95,6 +96,7 @@ export async function POST(request: NextRequest) {
 
     const { executionId } = submitted;
 
+    await recordMediaJob(user.id, 'audio', executionId);
     // 保存到数据库
     try {
       await db.from('prompt_history').insert({
@@ -153,6 +155,8 @@ export async function GET(request: NextRequest) {
         { status: 400, headers: corsHeaders() }
       );
     }
+    const job = await readMediaJob(request, executionId, ['audio']);
+    if (job instanceof NextResponse) return job;
 
     console.log('[generate-music] 查询执行状态:', executionId);
 

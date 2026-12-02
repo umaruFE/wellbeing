@@ -35,7 +35,8 @@ test('course library, recent courses, statistics and copies respect account owne
       );
       CREATE TEMP TABLE course_slides (course_id uuid, page_number int, title text, content jsonb, slide_type text);
       CREATE TEMP TABLE picture_books (user_id uuid, book_data jsonb);
-      CREATE TEMP TABLE ppt_images (user_id uuid, created_at timestamptz);
+      CREATE TEMP TABLE ppt_images (id uuid DEFAULT gen_random_uuid(), user_id uuid, category_id uuid, created_at timestamptz DEFAULT now());
+      CREATE TEMP TABLE ppt_categories (id uuid);
       CREATE TEMP TABLE videos (user_id uuid, created_at timestamptz);
       CREATE TEMP TABLE voice_configs (user_id uuid, created_at timestamptz);
       CREATE TEMP TABLE generation_tasks (user_id uuid, status text, finished_at timestamptz);
@@ -56,6 +57,7 @@ test('course library, recent courses, statistics and copies respect account owne
     const detail = loadRoute('courses/[id]', dependencies);
     const copy = loadRoute('courses/[id]/copy', dependencies);
     const stats = loadRoute('stats', dependencies);
+    const images = loadRoute('ppt-images', dependencies);
     const oldStats = loadRoute('dashboard/stats', dependencies);
     const own = randomUUID(), shared = randomUUID(), orphan = randomUUID();
     await db.query(`INSERT INTO courses(id,user_id,title,is_public,status) VALUES
@@ -68,9 +70,14 @@ test('course library, recent courses, statistics and copies respect account owne
     await db.query("INSERT INTO course_slides VALUES ($1,1,'Welcome','{}','content')", [shared]);
     await db.query("INSERT INTO picture_books VALUES ($1,'{}'),($2,'{}'),($1,'{\"_caseSourceId\":\"source\"}')",
       [teacherA.id, teacherB.id]);
+    await db.query('INSERT INTO ppt_images(user_id) VALUES ($1), ($2), ($2)', [teacherA.id, teacherB.id]);
     const request = query => new Request('http://localhost/api/courses' + query);
     const library = async query => (await list.GET(request(query))).json();
     const ids = page => page.data.map(row => row.id);
+    const mediaList = async () => (await images.GET(request(''))).json();
+    assert.deepEqual((await mediaList()).data.map(row => row.user_id), [teacherA.id]);
+    assert.equal((await mediaList()).pagination.total, 1);
+    assert.equal((await (await stats.GET(request(''))).json()).data.media.images, 1);
     assert.deepEqual(ids(await library('')), [own]);
     const result = await library('?view=library&search=lesson&status=draft&limit=1');
     assert.deepEqual(ids(result), [own]);
@@ -102,6 +109,7 @@ test('course library, recent courses, statistics and copies respect account owne
     }));
     assert.equal((await create.json()).data.user_id, teacherA.id);
     user = teacherB;
+    assert.deepEqual((await mediaList()).data.map(row => row.user_id), [teacherB.id, teacherB.id]);
     assert.equal((await library('?view=library')).counts.all, 2);
     assert.equal((await detail.GET(request(''), { params: { id: shared } })).status, 200);
     assert.equal((await detail.GET(request(''), { params: { id } })).status, 404);

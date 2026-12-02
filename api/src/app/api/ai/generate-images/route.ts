@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
@@ -97,8 +98,6 @@ export async function POST(request: NextRequest) {
       course_id,
       course_title,
       title,
-      user_id,
-      organization_id
     } = body;
 
     // 3. 参数验证
@@ -139,7 +138,7 @@ export async function POST(request: NextRequest) {
       character_name: isYogaBackdrop ? undefined : character_name,
       roles,
       user_id: user?.id,
-      organization_id,
+      organization_id: user?.organizationId,
       timestamp: Date.now()
     };
 
@@ -155,6 +154,7 @@ export async function POST(request: NextRequest) {
 
     const { executionId } = submitted;
 
+    await recordMediaJob(user!.id, 'image', executionId, submitted.comfyuiUrl);
     // 6. 保存到数据库
     try {
       await db.from('prompt_history').insert({

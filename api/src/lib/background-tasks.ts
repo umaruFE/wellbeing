@@ -190,18 +190,18 @@ function normalizeExternalStatus(data: any) {
   };
 }
 
-async function pollTaskStatus(task: any) {
+async function pollTaskStatus(task: any, authorization: string | null) {
   if (!task.status_url || task.status !== 'running') return task;
 
   try {
     const baseUrl = process.env.INTERNAL_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
-    const statusUrl = task.status_url.startsWith('http')
-      ? task.status_url
-      : `${baseUrl}${task.status_url}`;
+    const statusUrl = new URL(task.status_url, baseUrl);
+    const allowed = /^\/api\/ai\/(?:task-status\/[a-zA-Z0-9_-]+|video-task-status\/[a-zA-Z0-9_-]+|video-status|generate-audio|generate-voice|generate-storyboard)$/;
+    if (statusUrl.origin !== new URL(baseUrl).origin || !allowed.test(statusUrl.pathname) || !authorization) return task;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
-    const response = await fetch(statusUrl, { signal: controller.signal });
+    const response = await fetch(statusUrl, { signal: controller.signal, redirect: 'error', headers: { Authorization: authorization } });
     clearTimeout(timeoutId);
 
     if (!response.ok) return task;
@@ -234,7 +234,7 @@ async function pollTaskStatus(task: any) {
   }
 }
 
-export async function listGenerationTasks(userId: string | null, scope: 'active' | 'history') {
+export async function listGenerationTasks(userId: string | null, scope: 'active' | 'history', authorization: string | null) {
   const statuses = scope === 'active'
     ? ['queued', 'running']
     : ['succeeded', 'failed', 'cancelled'];
@@ -251,7 +251,7 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
   if (scope === 'active' && rows[0]?.read_only_session === false) {
     const updated = [];
     for (const task of tasks) {
-      updated.push(await pollTaskStatus(task));
+      updated.push(await pollTaskStatus(task, authorization));
     }
     return updated.filter((task) => statuses.includes(task.status));
   }
@@ -259,14 +259,14 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
   return tasks;
 }
 
-export async function getGenerationTask(id: string, userId: string) {
+export async function getGenerationTask(id: string, userId: string, authorization: string | null) {
   const { rows } = await db.query(
     "SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session FROM generation_tasks WHERE id = $1 AND user_id = $2 AND provider IS DISTINCT FROM 'activity-cover'",
     [id, validUuid(userId)],
   );
   if (!rows.length) return null;
   const { read_only_session, ...task } = rows[0];
-  return read_only_session ? task : pollTaskStatus(task);
+  return read_only_session ? task : pollTaskStatus(task, authorization);
 }
 
 export async function cancelGenerationTask(id: string, userId?: string | null) {

@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import {
@@ -380,8 +381,6 @@ export async function POST(request: NextRequest) {
       assetName,
       prompt,
       options = {},
-      user_id,
-      organization_id,
     } = body;
 
     if (!['image', 'audio', 'video'].includes(assetType)) {
@@ -414,8 +413,8 @@ export async function POST(request: NextRequest) {
       prompt,
       ppt: true,
       options,
-      user_id,
-      organization_id,
+      user_id: authResult.user!.id,
+      organization_id: authResult.user!.organizationId,
       timestamp: Date.now(),
       ...(type === 'image' ? {
         width: imageSize.width,
@@ -448,8 +447,8 @@ export async function POST(request: NextRequest) {
 
     try {
       const backgroundTask = await createGenerationTask({
-        userId: authResult.user?.id || user_id || null,
-        organizationId: organization_id || authResult.user?.organizationId || null,
+        userId: authResult.user!.id,
+        organizationId: authResult.user!.organizationId,
         courseId: body.course_id || null,
         type,
         title: assetName || `${type}素材生成`,
@@ -512,6 +511,12 @@ export async function POST(request: NextRequest) {
       ...item,
       backgroundTaskId,
     }));
+    for (const item of trackedAssets) {
+      if (item.taskId) {
+        const sourceUrl = item.statusUrl && new URL(item.statusUrl, 'http://localhost').searchParams.get('apiUrl');
+        await recordMediaJob(authResult.user!.id, type, item.taskId, sourceUrl || undefined);
+      }
+    }
     const asset = trackedAssets[0];
     if (backgroundTaskId) {
       if (asset?.url) {

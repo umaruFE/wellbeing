@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { n8nClient } from '@/lib/n8n/client';
@@ -46,6 +47,7 @@ export async function POST(request: NextRequest) {
       });
       const promptId = result.executionId || result.id || result.prompt_id;
       if (!promptId) throw new Error('缺少任务编号');
+      await recordMediaJob(auth.user!.id, 'image', promptId, result.comfyuiUrl);
       return { type: 'image-to-image', promptId, apiUrl: result.comfyuiUrl };
     }));
     return NextResponse.json({ success: true, executionId: tasks[0].promptId, tasks, workflowType: 'image-to-image', workflow: 'ai-image-to-image' });

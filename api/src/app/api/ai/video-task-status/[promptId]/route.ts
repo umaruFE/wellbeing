@@ -1,3 +1,4 @@
+import { readMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadFile } from '@/lib/fileUpload';
 
@@ -113,11 +114,13 @@ async function downloadFile(
 
 // GET /api/ai/video-task-status/{promptId} - 查询任务状态并上传到当前持久存储
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: { promptId: string } }
 ) {
   try {
     const { promptId } = params;
+    const job = await readMediaJob(request, promptId, ['video']);
+    if (job instanceof NextResponse) return job;
 
     if (!AI_VIDEO_API_BASE_URL) {
       throw new Error('AI_VIDEO_API_BASE_URL 未配置');

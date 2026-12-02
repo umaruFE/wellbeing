@@ -32,6 +32,28 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS media_job_owners (
+  kind text NOT NULL,
+  external_id text NOT NULL,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source_url text,
+  PRIMARY KEY (kind, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS song_library (
+  id serial PRIMARY KEY,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  is_platform boolean NOT NULL DEFAULT false,
+  name varchar(255) NOT NULL,
+  melody_type varchar(255) NOT NULL,
+  vocal_url text,
+  instrumental_url text,
+  lyrics text,
+  description text,
+  created_at timestamptz DEFAULT now(),
+  updated_at timestamptz DEFAULT now()
+);
+
 -- Original creation workshop storage (yoga and music studios).
 CREATE TABLE IF NOT EXISTS creative_works (
   id SERIAL PRIMARY KEY,

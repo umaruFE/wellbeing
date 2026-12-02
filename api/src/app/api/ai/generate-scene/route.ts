@@ -1,3 +1,4 @@
+import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { n8nClient } from '@/lib/n8n/client';
@@ -151,6 +152,7 @@ export async function POST(request: NextRequest) {
           const resultData = result as { executionId?: string; prompt_id?: string; id?: string; comfyuiUrl?: string };
           const promptId = resultData.executionId || resultData.prompt_id || resultData.id;
           const comfyUrl = resultData.comfyuiUrl || task.comfyuiUrl;
+          await recordMediaJob(authResult.user!.id, 'image', promptId, comfyUrl);
           const historyUrl = `${comfyUrl}/history/${promptId}`;
 
           return {

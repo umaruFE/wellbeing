@@ -1,3 +1,5 @@
+import { recordMediaJob, readMediaJob } from '@/lib/media-job-owner';
+import { authenticate } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { n8nClient } from '@/lib/n8n/client';
 import { mediaSubmissionFailure } from '@/lib/n8n/media';
@@ -43,6 +45,8 @@ export async function OPTIONS() {
  */
 export async function POST(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const { role, videoRatio, story, videoWidth, videoHeight } = body;
 
@@ -81,6 +85,7 @@ export async function POST(request: NextRequest) {
 
     // 调用 N8N Workflow
     const { executionId } = await n8nClient.submitMedia('gene-images', n8nPayload);
+    await recordMediaJob(user.id, 'storyboard', executionId);
     return NextResponse.json({
       success: true,
       data: { executionId, status: 'processing' },
@@ -116,6 +121,8 @@ export async function GET(request: NextRequest) {
         { status: 400, headers: corsHeaders() }
       );
     }
+    const job = await readMediaJob(request, executionId, ['storyboard']);
+    if (job instanceof NextResponse) return job;
 
     console.log('[generate-storyboard] 查询执行状态:', executionId);
 
