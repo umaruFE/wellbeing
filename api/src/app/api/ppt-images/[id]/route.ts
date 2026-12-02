@@ -40,10 +40,10 @@ export async function PUT(
       updates.push(`tags = $${values.length}`);
     }
 
-    values.push(params.id);
+    values.push(params.id, authResult.user!.id);
     const result = await db.query(
       `UPDATE ppt_images SET ${updates.join(', ')}
-       WHERE id = $${values.length}
+       WHERE id = $${values.length - 1} AND user_id = $${values.length}
        RETURNING *`,
       values,
     );

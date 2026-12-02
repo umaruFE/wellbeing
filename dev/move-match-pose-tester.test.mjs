@@ -24,7 +24,7 @@ function stream() {
   const track = { ...events(), readyState: 'live', stops: 0, stop() { this.stops++; this.readyState = 'ended'; } };
   return { track, getTracks: () => [track], getVideoTracks: () => [track] };
 }
-function fixture({ acquireStream, detectorFactory } = {}) {
+function fixture({ acquireStream, detectorFactory, getQuestion, onAnswer } = {}) {
   const states = [], landmarks = [], requests = [], models = [], evaluated = [], frames = new Map(), timers = new Map();
   let next = 0, match = true, people = 1;
   const document = { ...events(), hidden: false, currentScript: { src: 'http://localhost/classroom/pose-tester.js' } };
@@ -48,7 +48,7 @@ function fixture({ acquireStream, detectorFactory } = {}) {
     return detector;
   }
   const controller = root.MMClassroomPoseTest.create({
-    onState: s => states.push(s), onLandmarks: p => landmarks.push(p), acquireStream,
+    onState: s => states.push(s), onLandmarks: p => landmarks.push(p), acquireStream, getQuestion, onAnswer,
     createDetector: detectorFactory || (() => makeDetector()),
   });
   return { root, document, video, controller, states, landmarks, requests, models, evaluated, frames, timers, makeDetector,
@@ -193,4 +193,43 @@ test('disconnected test video and inference errors terminate testing and close t
     f.frame(0); assert.equal(captured.track.stops, 1); assert.equal(f.models[0].closes, 1); assert.equal(f.frames.size, 0);
     assert.equal(f.controller.getState().status, fault === 'detached' ? 'stopped' : 'error'); f.controller.dispose();
   }
+});
+
+test('classroom submits the observed category once, allows correction and requires release across cards', async () => {
+  let gesture = 'right', key = 'card1', accept = true;
+  const answers = [];
+  const f = fixture({
+    getQuestion: () => key ? { actions: ['left','right'], seated: true, key, accept } : null,
+    onAnswer: (action, question) => answers.push([action, question]),
+  });
+  f.root.MMClassroomPoseClassifier.evaluate = (_, options) => {
+    assert.equal(options.seated, true);
+    const matched = options.gesture === gesture;
+    return { matched, status: matched ? 'matched' : 'adjust' };
+  };
+  await f.open({});
+  let now = 0;
+  const sample = count => { for (let i = 0; i < count; i++, now += 100) f.frame(now); };
+  f.setPeople(2); sample(10);
+  f.setPeople(0); sample(10);
+  f.setPeople(1); sample(5);
+  f.frame(now + 500, false); now += 600;
+  assert.equal(f.controller.getState().status, 'waiting');
+  sample(6); assert.deepEqual(answers, []);
+  sample(8); assert.deepEqual(answers, [['right', 'card1']]);
+  gesture = 'left'; sample(8);
+  key = 'flying'; accept = false; sample(8);
+  accept = true;
+  key = 'card2'; sample(10);
+  assert.deepEqual(answers, [['right','card1'], ['left','card1']]);
+  gesture = null; sample(4);
+  gesture = 'left'; sample(8);
+  assert.deepEqual(answers.at(-1), ['left','card2']);
+  key = 'flying2'; accept = false; gesture = null; sample(4);
+  gesture = 'left'; sample(8);
+  key = 'card3'; accept = true; sample(8);
+  assert.deepEqual(answers.at(-1), ['left','card3']);
+  assert.equal(answers.length, 4);
+  assert.equal(f.models.length, 1);
+  f.controller.dispose();
 });

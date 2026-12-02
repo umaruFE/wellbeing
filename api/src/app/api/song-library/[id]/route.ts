@@ -18,6 +18,9 @@ export async function PUT(
       );
     }
 
+    const user = authResult.user!;
+    if (!['super_admin', 'org_admin'].includes(user.role)) return NextResponse.json({ error: '需要管理员权限' }, { status: 403 });
+
     const body = await request.json();
     const updates: string[] = ['updated_at = NOW()'];
     const values: unknown[] = [];
@@ -48,10 +51,10 @@ export async function PUT(
       values.push(body.description);
     }
 
-    values.push(params.id);
+    values.push(params.id, user.id, user.role);
     const result = await db.query(
       `UPDATE song_library SET ${updates.join(', ')}
-       WHERE id = $${paramIndex}
+       WHERE id = $${paramIndex} AND (user_id = $${paramIndex+1} OR (is_platform AND $${paramIndex+2} = 'super_admin'))
        RETURNING *`,
       values,
     );
@@ -81,7 +84,14 @@ export async function DELETE(
       );
     }
 
-    await db.query('DELETE FROM song_library WHERE id = $1', [params.id]);
+    const user = authResult.user!;
+    if (!['super_admin', 'org_admin'].includes(user.role)) return NextResponse.json({ error: '需要管理员权限' }, { status: 403 });
+
+    const result = await db.query(
+      "DELETE FROM song_library WHERE id=$1 AND (user_id=$2 OR (is_platform AND $3='super_admin'))",
+      [params.id, user.id, user.role],
+    );
+    if (!result.rowCount) return NextResponse.json({ error: 'Song not found' }, { status: 404 });
 
     return NextResponse.json({ success: true });
   } catch (error) {

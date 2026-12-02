@@ -141,6 +141,7 @@ CREATE TABLE IF NOT EXISTS ppt_categories (
 
 -- PPT images
 CREATE TABLE IF NOT EXISTS ppt_images (
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   category_id UUID REFERENCES ppt_categories(id) ON DELETE SET NULL,
   name VARCHAR(255) NOT NULL,
@@ -156,6 +157,8 @@ CREATE TABLE IF NOT EXISTS ppt_images (
 
 -- IP characters
 CREATE TABLE IF NOT EXISTS ip_characters (
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  is_platform boolean NOT NULL DEFAULT false,
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name VARCHAR(255) NOT NULL,
   gender VARCHAR(20),
@@ -172,6 +175,7 @@ CREATE TABLE IF NOT EXISTS ip_characters (
 
 -- Videos
 CREATE TABLE IF NOT EXISTS videos (
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name VARCHAR(255) NOT NULL,
   description TEXT,
@@ -187,6 +191,18 @@ CREATE TABLE IF NOT EXISTS videos (
 -- =====================================================
 -- VOICE CONFIGURATIONS
 -- =====================================================
+
+CREATE TABLE IF NOT EXISTS audio_assets (
+  id uuid PRIMARY KEY,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  audio_url text NOT NULL,
+  duration text,
+  tags text[],
+  description text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 -- Voice configurations
 CREATE TABLE IF NOT EXISTS voice_configs (
@@ -303,13 +319,13 @@ INSERT INTO ppt_categories (name, display_order)
 SELECT '图标', 4 WHERE NOT EXISTS (SELECT 1 FROM ppt_categories WHERE name = '图标');
 
 -- Insert sample IP characters
-INSERT INTO ip_characters (name, gender, style, description)
-SELECT '小英老师', '女', '教师', '英语教师形象，友善亲切' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = '小英老师');
-INSERT INTO ip_characters (name, gender, style, description)
-SELECT 'Tommy猫', '动物', '吉祥物', '蓝色卡通猫，活泼可爱' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Tommy猫');
-INSERT INTO ip_characters (name, gender, style, description)
-SELECT 'Lily老师', '女', '教师', '年轻女教师，温柔专业' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Lily老师');
-INSERT INTO ip_characters (name, gender, style, description)
-SELECT 'Sam同学', '男', '学生', '三年级小学生，好奇好学' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Sam同学');
-INSERT INTO ip_characters (name, gender, style, description)
-SELECT 'Kitty兔', '动物', '吉祥物', '粉色小兔子，温馨治愈' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Kitty兔');
+INSERT INTO ip_characters (is_platform, name, gender, style, description)
+SELECT true, '小英老师', '女', '教师', '英语教师形象，友善亲切' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = '小英老师');
+INSERT INTO ip_characters (is_platform, name, gender, style, description)
+SELECT true, 'Tommy猫', '动物', '吉祥物', '蓝色卡通猫，活泼可爱' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Tommy猫');
+INSERT INTO ip_characters (is_platform, name, gender, style, description)
+SELECT true, 'Lily老师', '女', '教师', '年轻女教师，温柔专业' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Lily老师');
+INSERT INTO ip_characters (is_platform, name, gender, style, description)
+SELECT true, 'Sam同学', '男', '学生', '三年级小学生，好奇好学' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Sam同学');
+INSERT INTO ip_characters (is_platform, name, gender, style, description)
+SELECT true, 'Kitty兔', '动物', '吉祥物', '粉色小兔子，温馨治愈' WHERE NOT EXISTS (SELECT 1 FROM ip_characters WHERE name = 'Kitty兔');

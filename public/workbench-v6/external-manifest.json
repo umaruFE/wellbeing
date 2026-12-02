@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 182,
-    "outputBytes": 62458344,
+    "outputBytes": 62452357,
     "scriptChecks": 55,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -560,16 +560,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "move-match-v1/classroom/pose-classifier.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "move-match-v1/classroom/pose-tester.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "move-match-v1/classroom/vendor/tasks-vision/vision_bundle.mjs",
       "inline": null,
       "nodeCheck": "passed"
@@ -581,16 +571,6 @@
     },
     {
       "path": "move-match-v1/classroom/vendor/tasks-vision/wasm/vision_wasm_nosimd_internal.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "move-match-v1/classroom/camera-controller.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "move-match-v1/classroom/runtime.generated.js",
       "inline": null,
       "nodeCheck": "passed"
     },
@@ -675,12 +655,32 @@
       "nodeCheck": "passed"
     },
     {
+      "path": "spin-speak-v1/app.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
       "path": "move-match-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
     },
     {
-      "path": "spin-speak-v1/app.js",
+      "path": "move-match-v1/classroom/camera-controller.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "move-match-v1/classroom/pose-classifier.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "move-match-v1/classroom/pose-tester.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "move-match-v1/classroom/runtime.generated.js",
       "inline": null,
       "nodeCheck": "passed"
     }
@@ -1079,8 +1079,8 @@
         "bytes": 72435
       },
       "outputRecord": {
-        "sha256": "559b01597d0b11ab41220693046dd74cb4349456695c73a838d78cecc552ca45",
-        "bytes": 119745
+        "sha256": "27a22c727baa278ee7ea20efca5a572070539cbcbd5e82df58d9e0451b57a328",
+        "bytes": 119646
       },
       "transformations": [
         {
@@ -1127,8 +1127,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/app.js",
           "sourceRecord": {
-            "sha256": "2a46f9a5c003f83f8b289a0ab3f71dc23694a1a4669774bad1588379e3327a48",
-            "bytes": 119169
+            "sha256": "5e5620a45a7cbd4e7dfebf126941f5bfd5cde7cf62689690d5a61fee4bb80162",
+            "bytes": 119070
           },
           "scope": "portable local authoring update"
         }
@@ -1984,15 +1984,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/classroom/camera-controller.js",
           "sourceRecord": {
-            "sha256": "bdbb8b4584a70b39819013414caa9161933b818e8fc28a90a56163c95eb48476",
-            "bytes": 7400
+            "sha256": "4b398987ab90bf1dece24b1848f41431001065c7d29863be6d2ed7cb4968ce9d",
+            "bytes": 7374
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "bdbb8b4584a70b39819013414caa9161933b818e8fc28a90a56163c95eb48476",
-        "bytes": 7400
+        "sha256": "4b398987ab90bf1dece24b1848f41431001065c7d29863be6d2ed7cb4968ce9d",
+        "bytes": 7374
       },
       "dependencies": []
     },
@@ -2060,7 +2060,7 @@
         "bytes": 451
       },
       "outputRecord": {
-        "sha256": "893204db27abff61b6c5d797c6bdcd6e02db4117a94810d434a3af94b8bc8869",
+        "sha256": "2eef94dd621659ccb885f3b251c52b8dc7d765e3908d2fa944d228ad6cf552b6",
         "bytes": 1269
       },
       "transformations": [
@@ -2072,7 +2072,7 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/classroom/index.html",
           "sourceRecord": {
-            "sha256": "795adbf2063135e86e5a62cd73dbfe656f2ef2eabc104b9ec287dc66b0c7171c",
+            "sha256": "3f0e2d5ca6c259d7b6391f6f2ad489bb942e6eec36d7d56580b14c42c5701e68",
             "bytes": 622
           },
           "scope": "portable local authoring update"
@@ -2085,10 +2085,10 @@
             "move-match-v1/classroom/bridge.js": "148a0b8bd66be312",
             "move-match-v1/question-context.js": "1041810d17085187",
             "move-match-v1/classroom/audio-controller.js": "0626380d1d425690",
-            "move-match-v1/classroom/camera-controller.js": "bdbb8b4584a70b39",
-            "move-match-v1/classroom/pose-classifier.js": "5c182295fad7de68",
-            "move-match-v1/classroom/pose-tester.js": "369f0dbc6ca8f950",
-            "move-match-v1/classroom/runtime.generated.js": "a9a3a585b9fb5607"
+            "move-match-v1/classroom/camera-controller.js": "4b398987ab90bf1d",
+            "move-match-v1/classroom/pose-classifier.js": "cb483b9e74f00d79",
+            "move-match-v1/classroom/pose-tester.js": "71b95d7bf98d91b4",
+            "move-match-v1/classroom/runtime.generated.js": "94cca601d1037a89"
           }
         }
       ],
@@ -2134,15 +2134,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/classroom/pose-classifier.js",
           "sourceRecord": {
-            "sha256": "5c182295fad7de681c30b12eb495f04f9682874aa03b24c5f2e4a0eee53e3f78",
-            "bytes": 6766
+            "sha256": "cb483b9e74f00d791b5a4816bc1efd5d1f8a625d8d7e8184568756d2b81c074d",
+            "bytes": 6747
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "5c182295fad7de681c30b12eb495f04f9682874aa03b24c5f2e4a0eee53e3f78",
-        "bytes": 6766
+        "sha256": "cb483b9e74f00d791b5a4816bc1efd5d1f8a625d8d7e8184568756d2b81c074d",
+        "bytes": 6747
       },
       "dependencies": []
     },
@@ -2155,15 +2155,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/classroom/pose-tester.js",
           "sourceRecord": {
-            "sha256": "369f0dbc6ca8f950ea0d91333c132474eac5cc0b99235cdefb59c297095b38bb",
-            "bytes": 8307
+            "sha256": "71b95d7bf98d91b4d62d0f593b04584b2de9e2fad37f0c9f2d3b41fe5df33181",
+            "bytes": 11242
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "369f0dbc6ca8f950ea0d91333c132474eac5cc0b99235cdefb59c297095b38bb",
-        "bytes": 8307
+        "sha256": "71b95d7bf98d91b4d62d0f593b04584b2de9e2fad37f0c9f2d3b41fe5df33181",
+        "bytes": 11242
       },
       "dependencies": [
         "move-match-v1/classroom/models/pose_landmarker_lite.task",
@@ -2179,16 +2179,16 @@
         "bytes": 1110439
       },
       "outputRecord": {
-        "sha256": "a9a3a585b9fb56079d97571ac07778ad6004741abd5f97d4f21c4ff884e2d603",
-        "bytes": 1144227
+        "sha256": "94cca601d1037a89a2e9d768f8cdafcaa5bbf3c1ae62088f36c4928732ce3478",
+        "bytes": 1135449
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/classroom/runtime.generated.js",
           "sourceRecord": {
-            "sha256": "a9a3a585b9fb56079d97571ac07778ad6004741abd5f97d4f21c4ff884e2d603",
-            "bytes": 1144227
+            "sha256": "94cca601d1037a89a2e9d768f8cdafcaa5bbf3c1ae62088f36c4928732ce3478",
+            "bytes": 1135449
           },
           "scope": "portable local authoring update"
         }
@@ -2453,7 +2453,7 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "fa903a3d9f0e01031e28c6bbe0551a66403295f08791fe01c01f8697de9e582a",
+        "sha256": "04d4a4ef3a413834d70786b2e67110823618187aeeefc17eecace9ceface981c",
         "bytes": 2291
       },
       "transformations": [
@@ -2464,7 +2464,7 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "559b01597d0b11ab",
+            "app.js": "27a22c727baa278e",
             "styles.css": "7cf63bf7afd13f57",
             "model.js": "8ce4b6317979134e",
             "../workbench-api.js": "c8af8e786c613d3d"
@@ -4342,8 +4342,8 @@
       },
       {
         "path": "move-match-v1/app.js",
-        "sha256": "2a46f9a5c003f83f8b289a0ab3f71dc23694a1a4669774bad1588379e3327a48",
-        "bytes": 119169
+        "sha256": "5e5620a45a7cbd4e7dfebf126941f5bfd5cde7cf62689690d5a61fee4bb80162",
+        "bytes": 119070
       },
       {
         "path": "move-match-v1/classroom/action-poses-cutout.png",
@@ -4382,8 +4382,8 @@
       },
       {
         "path": "move-match-v1/classroom/camera-controller.js",
-        "sha256": "bdbb8b4584a70b39819013414caa9161933b818e8fc28a90a56163c95eb48476",
-        "bytes": 7400
+        "sha256": "4b398987ab90bf1dece24b1848f41431001065c7d29863be6d2ed7cb4968ce9d",
+        "bytes": 7374
       },
       {
         "path": "move-match-v1/classroom/camera-tree-frame-collapsed.svg",
@@ -4397,7 +4397,7 @@
       },
       {
         "path": "move-match-v1/classroom/index.html",
-        "sha256": "795adbf2063135e86e5a62cd73dbfe656f2ef2eabc104b9ec287dc66b0c7171c",
+        "sha256": "3f0e2d5ca6c259d7b6391f6f2ad489bb942e6eec36d7d56580b14c42c5701e68",
         "bytes": 622
       },
       {
@@ -4407,18 +4407,18 @@
       },
       {
         "path": "move-match-v1/classroom/pose-classifier.js",
-        "sha256": "5c182295fad7de681c30b12eb495f04f9682874aa03b24c5f2e4a0eee53e3f78",
-        "bytes": 6766
+        "sha256": "cb483b9e74f00d791b5a4816bc1efd5d1f8a625d8d7e8184568756d2b81c074d",
+        "bytes": 6747
       },
       {
         "path": "move-match-v1/classroom/pose-tester.js",
-        "sha256": "369f0dbc6ca8f950ea0d91333c132474eac5cc0b99235cdefb59c297095b38bb",
-        "bytes": 8307
+        "sha256": "71b95d7bf98d91b4d62d0f593b04584b2de9e2fad37f0c9f2d3b41fe5df33181",
+        "bytes": 11242
       },
       {
         "path": "move-match-v1/classroom/runtime.generated.js",
-        "sha256": "a9a3a585b9fb56079d97571ac07778ad6004741abd5f97d4f21c4ff884e2d603",
-        "bytes": 1144227
+        "sha256": "94cca601d1037a89a2e9d768f8cdafcaa5bbf3c1ae62088f36c4928732ce3478",
+        "bytes": 1135449
       },
       {
         "path": "move-match-v1/classroom/vendor/tasks-vision/LICENSE.txt",

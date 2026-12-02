@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const task = await createGenerationTask({
       userId: authResult.user?.id,
-      organizationId: body.organizationId || authResult.user?.organizationId || null,
+      organizationId: authResult.user?.organizationId || null,
       courseId: body.courseId || null,
       type: body.type || 'image',
       title: body.title || 'AI 生成任务',

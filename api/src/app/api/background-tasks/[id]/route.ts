@@ -25,12 +25,9 @@ export async function GET(
       return NextResponse.json({ error: authResult.error || '认证失败' }, { status: 401, headers: corsHeaders() });
     }
 
-    const task = await getGenerationTask(params.id);
+    const task = await getGenerationTask(params.id, authResult.user!.id);
     if (!task) {
       return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
-    }
-    if (task.user_id && task.user_id !== authResult.user?.id) {
-      return NextResponse.json({ error: '无权访问该任务' }, { status: 403, headers: corsHeaders() });
     }
 
     return NextResponse.json({ success: true, data: { task } }, { headers: corsHeaders() });
@@ -59,12 +56,9 @@ export async function POST(
     }
 
     if (body.action === 'complete' || body.action === 'fail') {
-      const originalTask = await getGenerationTask(params.id);
+      const originalTask = await getGenerationTask(params.id, authResult.user!.id);
       if (!originalTask) {
         return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
-      }
-      if (originalTask.user_id && originalTask.user_id !== authResult.user?.id) {
-        return NextResponse.json({ error: '无权操作该任务' }, { status: 403, headers: corsHeaders() });
       }
       const task = await finishGenerationTask(
         params.id,
@@ -76,12 +70,9 @@ export async function POST(
     }
 
     if (body.action === 'retry') {
-      const originalTask = await getGenerationTask(params.id);
+      const originalTask = await getGenerationTask(params.id, authResult.user!.id);
       if (!originalTask) {
         return NextResponse.json({ error: '任务不存在' }, { status: 404, headers: corsHeaders() });
-      }
-      if (originalTask.user_id && originalTask.user_id !== authResult.user?.id) {
-        return NextResponse.json({ error: '无权操作该任务' }, { status: 403, headers: corsHeaders() });
       }
 
       const input = originalTask.input || {};

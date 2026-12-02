@@ -17,9 +17,9 @@ export async function GET(
     }
 
     const { id } = params;
-    const own = request.nextUrl.searchParams.get('scope') === 'mine';
     const result = await db.query(
-      `SELECT * FROM picture_books WHERE id = $1${own ? ' AND user_id = $2' : ''}`, own ? [id, authResult.user!.id] : [id],
+      "SELECT * FROM picture_books WHERE id = $1 AND user_id = $2 AND NOT (COALESCE(book_data, '{}'::jsonb) ? '_caseSourceId')",
+      [id, authResult.user!.id],
     );
 
     if (!result.rows.length) {

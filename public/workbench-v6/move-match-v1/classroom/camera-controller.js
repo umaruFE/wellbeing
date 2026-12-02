@@ -1,4 +1,4 @@
-/* Local live view only: video capture is never recorded, uploaded or used for answers. */
+/* Video-only capture for local pose recognition and preview. */
 (function (root) {
   'use strict';
 

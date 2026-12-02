@@ -1,18 +1,16 @@
-import { v4 as uuidv4 } from 'uuid';
+import { authenticate } from '@/lib/auth';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const { user_id, organization_id, prompt_type, original_prompt, generated_result, execution_time, success, error_message } = await request.json();
-
-    let processed_user_id = user_id;
-    if (typeof user_id === 'number' || (typeof user_id === 'string' && !isNaN(Number(user_id)) && user_id !== '')) {
-      processed_user_id = null;
-    }
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
+    const { prompt_type, original_prompt, generated_result, execution_time, success, error_message } = await request.json();
 
     const { data, error } = await db.from('prompt_history').insert({
-      user_id: processed_user_id,
-      organization_id,
+      user_id: user.id,
+      organization_id: user.organizationId,
       prompt_type,
       original_prompt,
       generated_result,
@@ -33,29 +31,22 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const { searchParams } = new URL(request.url);
-    const user_id = searchParams.get('user_id');
     const prompt_type = searchParams.get('prompt_type');
     const limit = searchParams.get('limit') || '10';
-
-    if (!user_id) {
-      return new Response(JSON.stringify({ error: 'user_id is required' }), { status: 400 });
-    }
-
-    let processed_user_id = user_id;
-    if (!isNaN(Number(user_id))) {
-      processed_user_id = user_id;
-    }
 
     const query = db
       .from('prompt_history')
       .select('*', { count: 'exact' })
-      .eq('user_id', processed_user_id)
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(parseInt(limit));
 
+    if (prompt_type) query.eq('prompt_type', prompt_type);
     const { data, error } = await query;
 
     if (error) {

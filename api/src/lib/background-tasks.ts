@@ -239,20 +239,13 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
     ? ['queued', 'running']
     : ['succeeded', 'failed', 'cancelled'];
 
-  const params: any[] = [statuses];
-  let where = "status = ANY($1) AND provider IS DISTINCT FROM 'activity-cover'";
-  if (validUuid(userId)) {
-    params.push(userId);
-    where += ` AND user_id = $${params.length}`;
-  }
-
   const { rows } = await db.query(`
     SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session
     FROM generation_tasks
-    WHERE ${where}
+    WHERE status = ANY($1) AND user_id=$2 AND provider IS DISTINCT FROM 'activity-cover'
     ORDER BY created_at DESC
     LIMIT 100
-  `, params);
+  `, [statuses, validUuid(userId)]);
 
   const tasks = rows.map(({ read_only_session, ...task }) => task);
   if (scope === 'active' && rows[0]?.read_only_session === false) {
@@ -266,10 +259,10 @@ export async function listGenerationTasks(userId: string | null, scope: 'active'
   return tasks;
 }
 
-export async function getGenerationTask(id: string) {
+export async function getGenerationTask(id: string, userId: string) {
   const { rows } = await db.query(
-    "SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session FROM generation_tasks WHERE id = $1 AND provider IS DISTINCT FROM 'activity-cover'",
-    [id],
+    "SELECT generation_tasks.*, current_setting('transaction_read_only') = 'on' AS read_only_session FROM generation_tasks WHERE id = $1 AND user_id = $2 AND provider IS DISTINCT FROM 'activity-cover'",
+    [id, validUuid(userId)],
   );
   if (!rows.length) return null;
   const { read_only_session, ...task } = rows[0];
@@ -278,17 +271,11 @@ export async function getGenerationTask(id: string) {
 
 export async function cancelGenerationTask(id: string, userId?: string | null) {
   await ensureGenerationTasksTable();
-  const params: any[] = [id];
-  let userFilter = '';
-  if (validUuid(userId)) {
-    params.push(userId);
-    userFilter = ` AND user_id = $${params.length}`;
-  }
   const { rows } = await db.query(`
     UPDATE generation_tasks
     SET status = 'cancelled', progress = 100, finished_at = now(), updated_at = now()
-    WHERE id = $1 ${userFilter} AND provider IS DISTINCT FROM 'activity-cover' AND status IN ('queued','running')
+    WHERE id = $1 AND user_id = $2 AND provider IS DISTINCT FROM 'activity-cover' AND status IN ('queued','running')
     RETURNING *
-  `, params);
+  `, [id, validUuid(userId)]);
   return rows[0] || null;
 }

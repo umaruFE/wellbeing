@@ -8,7 +8,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   const user = authenticate(request).user;
-  if (!user) return NextResponse.json({ error: '请登录后复制课程。' }, { status: 401 });
+  if (!user?.id) return NextResponse.json({ error: '请登录后复制课程。' }, { status: 401 });
   if (!['super_admin', 'org_admin', 'research_leader', 'creator', 'viewer'].includes(user.role)) {
     return NextResponse.json({ error: '当前账号没有复制完整课程的权限。' }, { status: 403 });
   }

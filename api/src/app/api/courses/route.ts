@@ -5,18 +5,13 @@ import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
 import { persistComfyImagesInValue } from '@/lib/persistRemoteImage';
 
+export const dynamic = 'force-dynamic';
+
 // GET /api/courses - Get courses list
 export async function GET(request: NextRequest) {
   try {
-    console.log('GET /api/courses - 开始认证');
-    const authResult = await authenticate(request);
-    console.log('GET /api/courses - 认证结果:', authResult.success ? '成功' : '失败', authResult.error || '');
-    if (!authResult.success) {
-      return NextResponse.json(
-        { error: authResult.error || '认证失败' },
-        { status: 401 }
-      );
-    }
+    const { user, error } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: error || '请先登录。' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
@@ -24,11 +19,12 @@ export async function GET(request: NextRequest) {
     const library = searchParams.get('view') === 'library';
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1') || 1);
     const limit = Math.max(1, Number.parseInt(searchParams.get('limit') || '10') || 10);
-    const conditions: string[] = [];
-    const values: (string | number)[] = [];
-    const where = () => conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+    // The workspace opens owned courses. Only the inspiration square requests the public catalogue.
+    const publicCatalogue = !library && searchParams.get('public') === 'true';
+    const conditions: string[] = publicCatalogue ? ["is_public IS TRUE", "status = 'published'"] : ['user_id = $1'];
+    const values: (string | number)[] = publicCatalogue ? [] : [user.id];
+    const where = () => 'WHERE ' + conditions.join(' AND ');
     if (userId) conditions.push(`user_id = $${values.push(userId)}`);
-    if (searchParams.get('public') === 'true') conditions.push('is_public IS TRUE');
 
     // Tab totals describe the entire visible catalogue, including later pages.
     let counts;
@@ -56,7 +52,7 @@ export async function GET(request: NextRequest) {
       data: result.rows,
       ...(library ? { counts } : {}),
       pagination: { page, limit, total: count, totalPages: Math.ceil(count / limit) },
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching courses:', error);
     return NextResponse.json(
@@ -69,15 +65,15 @@ export async function GET(request: NextRequest) {
 // POST /api/courses - Create a new course
 export async function POST(request: NextRequest) {
   try {
-    const authResult = await authenticate(request);
-    if (!authResult.success) {
+    const authResult = authenticate(request);
+    const user = authResult.user;
+    if (!user?.id) {
       return NextResponse.json(
         { error: authResult.error || '认证失败' },
         { status: 401 }
       );
     }
 
-    const user = authResult.user;
     const body = await request.json();
     const { 
       title, 
@@ -96,8 +92,8 @@ export async function POST(request: NextRequest) {
       : await persistComfyImagesInValue(courseData, 'course-images');
 
     const courseRecord = {
-      user_id: user!.id,
-      organization_id: user!.organizationId || null,
+      user_id: user.id,
+      organization_id: user.organizationId || null,
       title,
       description,
       age_group: ageGroup,
@@ -117,7 +113,7 @@ export async function POST(request: NextRequest) {
     const { rows: [data] } = await withAuthorWorkWrite(client => client.query(
       `INSERT INTO courses (${columns.join(', ')}) VALUES (${values.map((_, i) => '$' + (i + 1)).join(', ')}) RETURNING *`, values,
     ));
-    scheduleActivityCover('courses', data.id, 'work', user!.id);
+    scheduleActivityCover('courses', data.id, 'work', user.id);
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     console.error('Error creating course:', error);

@@ -189,7 +189,7 @@ export function IntegratedModuleHost() {
             ref={node => attach(id, node)}
             src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${workLaunches[id]?.search || ''}`}
             title={moduleTitle(id)}
-            allow="fullscreen"
+            allow={id === 'move-match' ? 'camera; fullscreen' : 'fullscreen'}
             onLoad={() => loaded(id)}
           />
           {status[id] !== 'ready' && (

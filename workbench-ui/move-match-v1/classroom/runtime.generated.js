@@ -902,151 +902,48 @@ function MM36ThinkingProgress({variant='frame',phase,fraction,expired=false,froz
   el('path',{className:'mm36-thinking-line',d:outline,pathLength:100,strokeDasharray:'100 100',strokeDashoffset:100*(1-value)})));
 }
 
-/* Move & Match V38 — landmark rules and temporal gating.
- * Coordinates are anatomical (MediaPipe left/right), never swapped for preview mirroring.
- * Quality is landmark visibility, not a trained gesture probability.
- */
-/* V39: Explicit camera simulation. No sensor, network, model or permission is used.
-   Synthetic moves follow the current question's configured answer only for preview.
-   A question-scoped latch prevents repeated submissions. Pauses freeze elapsed time. */
-function useMM39Simulation(options){
- const opts=(0,F.useRef)(options);opts.current=options;
- const [enabled,setEnabled]=(0,F.useState)(window.MMClassroom.progress?.simulation?.enabled!==false);
- const [scenario,setScenario]=(0,F.useState)(['smooth','retry','away','wait'].includes(window.MMClassroom.progress?.simulation?.scenario)?window.MMClassroom.progress.simulation.scenario:'smooth');
- const [state,setState]=(0,F.useState)({ready:enabled,calibrated:true,status:enabled?'ready':'off',message:enabled?'Simulated camera ready.':'Simulated camera is off.',hold:0,gesture:null});
- const sim=(0,F.useRef)({key:null,elapsed:0,wrongSent:false,sent:false,last:0,signature:''});
- const enabledRef=(0,F.useRef)(enabled);enabledRef.current=enabled;
- const scenarioRef=(0,F.useRef)(scenario);scenarioRef.current=scenario;
- const publish=(0,F.useCallback)(patch=>{
-  const next={ready:true,calibrated:true,status:'ready',message:'Simulated camera ready.',hold:0,gesture:null,...patch};
-  const signature=JSON.stringify(next);
-  if(sim.current.signature!==signature){sim.current.signature=signature;setState(next);}
- },[]);
- const resetClock=()=>{sim.current.key=null;sim.current.elapsed=0;sim.current.sent=false;sim.current.wrongSent=false;};
- const enable=()=>{resetClock();enabledRef.current=true;setEnabled(true);publish({});};
- const stop=()=>{resetClock();enabledRef.current=false;setEnabled(false);publish({ready:false,status:'off',message:'Simulated camera is off.'});};
- const selectScenario=value=>{if(!['smooth','retry','away','wait'].includes(value))return;resetClock();setScenario(value);publish({});};
+function useMMClassroomCamera(getQuestion,onAnswer){
+ const [state,setState]=(0,F.useState)({status:'idle',message:'开启摄像头后，用动作选择分类。',progress:0,cameraLive:false});
+ const video=(0,F.useRef)(null),controller=(0,F.useRef)(null),callbacks=(0,F.useRef)({});
+ callbacks.current={getQuestion,onAnswer};
  (0,F.useEffect)(()=>{
-  let raf=0,live=true;
-  const frame=now=>{
-   if(!live)return;
-   const o=opts.current,s=sim.current;
-   const dt=s.last?Math.min(100,Math.max(0,now-s.last)):0;s.last=now;
-   const later=()=>{raf=requestAnimationFrame(frame);};
-   if(!enabledRef.current){later();return;}
-   if(o.phase==='ready'||o.phase==='complete'){publish({message:o.phase==='complete'?'Preview complete.':'Simulated camera ready.'});later();return;}
-   if(o.phase==='revealed'){publish({status:'accepted',message:'Move confirmed · Answer accepted',hold:1,gesture:o.targetAction});later();return;}
-   if(o.phase==='flying'){publish({status:'sorting',message:'Sorting into the matching group…',hold:1,gesture:o.targetAction});later();return;}
-   if(o.phase!=='answering'||!o.accept){later();return;}
-   if(s.key!==o.questionKey){s.key=o.questionKey;s.elapsed=0;s.wrongSent=false;s.sent=false;}
-   if(s.sent){later();return;}
-   s.elapsed+=dt;
-   let t=s.elapsed;
-   const base=Math.max(1000,Math.min(3600,Number(o.seconds||6)*430));
-   let wait=base;
-   const which=scenarioRef.current;
-   const showRead=()=>publish({status:t<450?'release':'reading',message:t<450?'Relaxing before the next move…':o.wordMode?'Reading the word…':'Reading the sentence…'});
-   const showCandidate=(action,position)=>{
-    const holding=position>=420;
-    const progress=holding?Math.min(1,Math.round((position-420)/760*20)/20):0;
-    const label=(o.seated?no[action]?.seatedEn:no[action]?.en)||'Move';
-    publish({status:holding?'holding':'detecting',message:holding?'Holding the move…':`Recognizing: ${label}`,hold:progress,gesture:action});
-   };
-   if(which==='away'){
-    const awayStart=base,awayEnd=base+2400;
-    if(t>=awayStart&&t<awayEnd){publish({ready:false,status:'missing',message:'Player out of frame · Game is waiting'});later();return;}
-    if(t>=awayEnd&&t<awayEnd+700){publish({status:'returned',message:'Player back · Ready again'});later();return;}
-    wait=awayEnd+700;
-   }
-   if(which==='wait')wait=Number(o.seconds||6)*1000+1500;
-   if(which==='retry'){
-    const wrong=(o.actions||[]).find(a=>a!==o.targetAction),wrongStart=Math.min(base,1000),wrongEnd=wrongStart+1180;
-    if(t>=wrongStart&&t<wrongEnd){showCandidate(wrong,t-wrongStart);later();return;}
-    if(t>=wrongEnd&&!s.wrongSent){s.wrongSent=true;o.onPose?.(wrong);}
-    if(t>=wrongEnd&&t<wrongEnd+350){publish({status:'retry',message:'Not this group · Try again before time is up',gesture:null});later();return;}
-    wait=wrongEnd+350;
-   }
-   if(t<wait){showRead();later();return;}
-   if(t<wait+1180){showCandidate(o.targetAction,t-wait);later();return;}
-   // Send one synthetic action. A correct action immediately enters the existing answer pipeline.
-   s.sent=true;
-   publish({status:'accepted',message:'Move confirmed · Answer accepted',hold:1,gesture:o.targetAction});
-   o.onPose?.(o.targetAction);
-   later();
-  };
-  raf=requestAnimationFrame(frame);
-  return()=>{live=false;cancelAnimationFrame(raf);};
- },[publish]);
- return {...state,phase:enabled?'running':'off',enabled,scenario,enable,stop,selectScenario,stream:null};
-}
-function MM39Avatar({gesture,seated=false,missing=false}){
- const el=MM35_EL;
- return el('div',{className:`mm39-avatar ${missing?'is-missing':''}`,'aria-hidden':true},
-  gesture?el(MM30PoseView,{gesture,seated}):el(kt,{}));
-}
-function MM39CameraDialog({motion,seated,starting,onDone,onClose}){
- const el=MM35_EL;
- const choices=[
-  ['smooth','All correct','Recognize a move, then sort automatically.'],
-  ['retry','Retry once','Try a wrong move, then correct it before time runs out.'],
-  ['away','Step out & back','Pause detection, then resume when the player returns.'],
-  ['wait','Time out','Make no move before the timer finishes.']
- ];
- return el(ti,{kind:'mm39-camera',title:'Camera simulation',onClose},
-  el('section',{className:'mm39-camera-panel'},
-   el('header',{},el('span',{className:'mm39-mode-label'},'SIMULATION'),el('h2',{},'Preview simulated moves'),el('p',{},'These scenarios simulate answers. Live camera video is a separate preview.')),
-   el('div',{className:'mm39-setup-grid'},
-    el('div',{className:'mm39-preview-frame'},
-     el('div',{className:'mm39-preview-top'},el('i',{'data-on':String(motion.enabled)}),motion.enabled?'Simulated camera on':'Simulated camera off'),
-     el('div',{className:'mm39-preview-stage'},el('span',{className:'mm39-focus-corners'}),el(MM39Avatar,{gesture:motion.enabled?motion.gesture:null,seated,missing:motion.status==='missing'})),
-     el('span',{className:'mm39-preview-caption'},'Illustrated preview · Not live video')),
-    el('div',{className:'mm39-options'},el('h3',{},'Choose a preview scenario'),
-     ...choices.map(([value,title,description])=>el('button',{type:'button',key:value,'aria-pressed':motion.scenario===value,className:'mm39-scenario',onClick:()=>motion.selectScenario(value)},
-      el('i',{'aria-hidden':true},motion.scenario===value?el(Ja,{}):null),el('span',{},el('strong',{},title),el('small',{},description))))
-    )),
-   el('footer',{className:'mm39-setup-footer'},
-    el('button',{type:'button',className:'mm39-toggle','aria-pressed':motion.enabled,onClick:motion.enabled?motion.stop:motion.enable},el('span',{className:'mm39-switch'},el('i')),motion.enabled?'Simulated camera on':'Simulated camera off'),
-    el('button',{type:'button',className:'mm38-primary',onClick:()=>{if(!motion.enabled){motion.enable();return;}onDone();}},motion.enabled?(starting?'Start preview':'Back to game'):'Turn simulation on',el(Lt,{}))
-   )
-  ));
-}
-function MM39SimulationStatus({motion,seated,paused,phase,outcome,onOpen}){
- const el=MM35_EL;
- const state=paused?'paused':motion.status;
- const title=paused?'Game paused':phase==='ready'?'Simulation ready · Click Start game':motion.message;
- return el('aside',{className:`mm39-live-strip ${phase==='ready'?'is-ready':''}`,'data-state':state,'aria-label':'Camera simulation status'},
-  phase!=='ready'&&el(MM39Avatar,{gesture:motion.gesture,seated,missing:motion.status==='missing'}),
-  el('div',{className:'mm39-status-copy'},el('span',{className:'mm39-mode-label'},'SIMULATED MOVES'),el('strong',{role:'status','aria-live':'polite'},title),
-   el('div',{className:'mm39-stability','data-show':String(state==='holding'),'aria-hidden':true},el('i',{style:{transform:`scaleX(${motion.hold||0})`}}))),
-  el('button',{type:'button',className:'mm39-settings',onClick:onOpen,'aria-label':'Camera simulation settings',title:'Camera simulation settings'},el(kt,{}))
- );
-}
-function useMMLiveCamera(){
- const [state,setState]=(0,F.useState)({status:'off',message:'摄像头未开启'});
- const video=(0,F.useRef)(null),controller=(0,F.useRef)(null);
- (0,F.useEffect)(()=>{
-  if(!window.MMClassroomCamera){setState({status:'error',message:'摄像头组件未载入，请重新进入课堂。'});return;}
-  const instance=window.MMClassroomCamera.create({onState:setState});controller.current=instance;
+  if(!window.MMClassroomPose){setState(s=>({...s,status:'error',message:'动作识别组件未载入，请重新进入课堂。'}));return;}
+  const instance=window.MMClassroomPose.create({
+   onState:setState,getQuestion:()=>callbacks.current.getQuestion(),
+   onAnswer:(action,key)=>callbacks.current.onAnswer(action,key)
+  });
+  controller.current=instance;
   return()=>{controller.current=null;instance.dispose();};
  },[]);
- const stop=()=>controller.current?.stop();
- return {...state,video,stop,start:()=>controller.current?.start(video.current)};
+ const start=()=>{
+  const instance=controller.current;
+  if(instance&&['idle','stopped','error'].includes(instance.getState().status))void instance.start(video.current);
+ };
+ return {...state,video,start,stop:()=>controller.current?.stop(),ready:['tracking','holding'].includes(state.status)};
+}
+function MMClassroomMotionStatus({camera,phase}){
+ const el=MM35_EL;
+ const message=phase==='flying'||phase==='revealed'?'正在将卡片放入分类筐…'
+  :phase==='ready'&&camera.ready?'摄像头已就绪，可以开始游戏。':camera.message;
+ return el('aside',{className:`mm39-live-strip ${phase==='ready'?'is-ready':''}`,'data-state':camera.status,'aria-label':'动作识别'},
+  el('div',{className:'mm39-status-copy'},el('strong',{role:'status'},message),
+   el('div',{className:'mm39-stability','data-show':String(camera.status==='holding'),'aria-hidden':true},el('i',{style:{transform:`scaleX(${camera.progress})`}}))));
 }
 function MMLiveCameraPanel({camera}){
- const el=MM35_EL,live=camera.status==='live',requesting=camera.status==='requesting';
+ const el=MM35_EL,live=camera.cameraLive,requesting=camera.status==='opening';
  return el('aside',{className:'mm-live-camera','data-camera-status':camera.status,'aria-label':'摄像头预览',onKeyDown:event=>{if(event.key!=='Tab')event.stopPropagation();}},
   el('img',{className:'mm-live-camera-frame',src:'camera-tree-frame.svg',alt:'','aria-hidden':true,draggable:false}),
   el('header',{className:'mm-live-camera-heading'},
    el('span',{className:'mm-live-camera-title','aria-label':live?'课堂观察窗，摄像头已开启':'课堂观察窗，摄像头未开启'},el('i',{'aria-hidden':true,'data-live':live}),'课堂观察窗'),
    (live||requesting)&&el('div',{className:'mm-live-camera-actions'},
-    el('button',{type:'button',onClick:camera.stop},requesting?'取消开启':'停止取景'))),
+    el('button',{type:'button',onClick:camera.stop},requesting?'取消开启':'关闭摄像头'))),
   el('div',{className:'mm-live-camera-body'},
    el('video',{ref:camera.video,muted:true,autoPlay:true,playsInline:true,hidden:!live,'aria-label':'摄像头实时画面'}),
    !live&&el('div',{className:'mm-live-camera-placeholder'},
     el(kt,{'aria-hidden':true}),
-    el('p',{role:'status','aria-live':'polite'},requesting?'请在浏览器中允许摄像头权限':camera.status==='error'?camera.message:'开启后显示实时画面'),
+    el('p',{role:'status','aria-live':'polite'},requesting?'请在浏览器中允许摄像头权限':camera.status==='error'?camera.message:'开启后可用动作答题'),
     el('button',{type:'button',className:'mm-live-camera-start',disabled:requesting,onClick:camera.start},requesting?'正在开启…':camera.status==='error'?'重试摄像头':'开启摄像头'))),
-  el('p',{className:'mm-live-camera-note'},live?'仅取景 · 动作判定仍为模拟':'画面仅在本机显示'));
+  el('p',{className:'mm-live-camera-note'},'画面仅在本机识别'));
 }
 /* Per-card result stays separate from whether the card has reached its tray. */
 function MMOutcomeOf(record){return record.outcome||'success';}
@@ -1146,7 +1043,7 @@ function MMPauseMoment({collected,total,phase,onResume}){
   el('p',{className:'mm-break-shortcut'},'也可以按 ',el('kbd',{},'P'),' 继续'));
 }
 
-function MM35Game({lesson,onLesson,demo=false}){
+function MM35Game({lesson,onLesson}){
  const el=MM35_EL,adapter=window.MMClassroom,wordMode=lesson.mode==='word-sort';
  const [game,setGame]=(0,F.useState)(()=>{
   const saved=adapter.initialGame();
@@ -1159,24 +1056,27 @@ function MM35Game({lesson,onLesson,demo=false}){
  const [fullscreen,setFullscreen]=(0,F.useState)(!!document.fullscreenElement);
  const [reviewCategory,setReviewCategory]=(0,F.useState)(null),[flight,setFlight]=(0,F.useState)(null);
  const sound=useMMAdapterSound(adapter.settings.sound),speech=(0,F.useRef)(null),docks=(0,F.useRef)({}),task=(0,F.useRef)(null),gameRef=(0,F.useRef)(game),gate=(0,F.useRef)({});
- const camera=useMMLiveCamera();
  gameRef.current=game;
  const item=lesson.items[game.index],category=lesson.categories.find(c=>c.id===item.categoryId);
  const displayContext=window.MMQuestionContext.text(item,lesson);
  const done=game.phase==='complete',resolved=game.phase==='revealed'||game.phase==='flying'||done;
  const interactionBlocked=paused||dialog!==null||speaking||hidden;
  const submitRef=(0,F.useRef)(null);
- const motion=useMM39Simulation({
-  actions:lesson.categories.map(c=>c.action),seated,itemId:item.id,wordMode,
-  phase:game.phase,seconds,targetAction:category.action,questionKey:lesson.id+':'+game.index+':'+game.epoch,
-  context:lesson.id+':'+game.index+':'+game.phase+':'+seated+':'+interactionBlocked,
-  scan:!hidden&&(dialog==='camera'||!interactionBlocked&&!done),
-  accept:!demo&&!interactionBlocked&&game.phase==='answering',
-  onPose:action=>{const target=lesson.categories.find(c=>c.action===action);if(target)submitRef.current?.(target.id,'camera');}
- });
+ const questionKey=lesson.id+':'+game.index+':'+game.epoch;
+ const camera=useMMClassroomCamera(
+  ()=>!interactionBlocked&&['answering','flying'].includes(game.phase)
+   ? {key:questionKey,actions:lesson.categories.map(c=>c.action),seated,accept:game.phase==='answering'}:null,
+  (action,key)=>{
+   const current=gameRef.current;
+   if(key!==lesson.id+':'+current.index+':'+current.epoch)return;
+   const target=lesson.categories.find(c=>c.action===action);
+   if(target)submitRef.current?.(target.id);
+  }
+ );
+ (0,F.useEffect)(()=>{if(done)camera.stop();},[done]);
 
  const progressRef=(0,F.useRef)(null);
- const progressSnapshot={schemaVersion:1,lessonId:lesson.id,game,paused,settings:{seconds,seated,sound:sound.enabled},simulation:{enabled:motion.enabled,scenario:motion.scenario},timedOut,hint};
+ const progressSnapshot={schemaVersion:1,lessonId:lesson.id,game,paused,settings:{seconds,seated,sound:sound.enabled},simulation:{enabled:false,scenario:'smooth'},timedOut,hint};
  progressRef.current=progressSnapshot;
  const captureProgress=()=>{
   const current=gameRef.current,key=`${lesson.id}:${current.index}:${current.phase}:${current.epoch}`;
@@ -1192,7 +1092,7 @@ function MM35Game({lesson,onLesson,demo=false}){
   progressRef.current={...captureProgress(),paused:true};
   setPaused(true);stopPlayback();adapter.report(progressRef.current);
  };
- (0,F.useEffect)(()=>{adapter.report(captureProgress())},[game,paused,seconds,seated,sound.enabled,motion.enabled,motion.scenario,timedOut,hint]);
+ (0,F.useEffect)(()=>{adapter.report(captureProgress())},[game,paused,seconds,seated,sound.enabled,timedOut,hint]);
  (0,F.useEffect)(()=>{
   const receive=event=>{
    if(!adapter.accepts(event))return;
@@ -1206,7 +1106,7 @@ function MM35Game({lesson,onLesson,demo=false}){
   adapter.send('move-match:ready');
   return()=>{window.removeEventListener('message',receive);window.removeEventListener('pagehide',suspend)};
  },[]);
- const blocking=interactionBlocked;
+ const blocking=interactionBlocked||(game.phase==='answering'&&!camera.ready);
  (0,F.useEffect)(()=>{
   sound.setPace(seconds);
   sound.setRunning(!blocking&&['answering','revealed','flying'].includes(game.phase),{finishEffect:game.phase==='complete'&&!paused&&!hidden});
@@ -1215,14 +1115,14 @@ function MM35Game({lesson,onLesson,demo=false}){
  gate.current={blocking,phase:game.phase,epoch:game.epoch};
  const runMusicFromGesture=({resume=false,closing=false}={})=>{
   const phase=gameRef.current.phase;
-  const running=!document.hidden&&!hidden&&!speaking&&(resume||!paused)&&(closing||dialog===null)&&['answering','revealed','flying'].includes(phase)&&(demo||phase!=='answering'||motion.ready);
+  const running=!document.hidden&&!hidden&&!speaking&&(resume||!paused)&&(closing||dialog===null)&&['answering','revealed','flying'].includes(phase)&&(phase!=='answering'||camera.ready);
   sound.setPace(seconds);sound.setRunning(running);
   if(running)void sound.activate();
  };
- const resume=()=>{setDialog(null);setPaused(false);runMusicFromGesture({resume:true,closing:true});};
- const close=()=>{if(dialog==='camera'&&motion.phase!=='running')motion.stop();setDialog(null);runMusicFromGesture({closing:true});};
+ const resume=()=>{if(gameRef.current.phase==='answering')camera.start();setDialog(null);setPaused(false);runMusicFromGesture({resume:true,closing:true});};
+ const close=()=>{setDialog(null);runMusicFromGesture({closing:true});};
  const start=()=>{
-  if(!demo&&!motion.ready){setDialog('camera');return;}
+  camera.start();
   // Request audible playback in the Start click itself, before React effects.
   sound.restart();sound.setPace(seconds);sound.setRunning(!document.hidden&&!hidden&&!speaking);
   if(!document.hidden&&!hidden&&!speaking)void sound.activate();
@@ -1244,24 +1144,13 @@ function MM35Game({lesson,onLesson,demo=false}){
   setHint(expired?'Time is up. Sorting into the correct group.':correct?'':'Not this group. Try again before time is up.');
   return next.outcome==='success';
  };
- const submit=(categoryId,source='demo')=>{
+ const submit=categoryId=>{
   const g=gameRef.current;if(g.phase!=='answering'||gate.current.blocking)return false;
   if(!lesson.categories.some(c=>c.id===categoryId))return false;
   if(clockRef.current?.getRemainingMs()<=0)return finishAnswer(false,true);
   return finishAnswer(categoryId===lesson.items[g.index].categoryId);
  };
  submitRef.current=submit;
- (0,F.useEffect)(()=>{
-  const detected=e=>{if(!demo)return;const payload=e.detail||{};if(payload.source==='mediapipe-local')return;const g=gameRef.current,current=lesson.items[g.index];
-   if(payload.itemId&&payload.itemId!==current.id)return;
-   if(Number.isFinite(payload.confidence)&&payload.confidence<.8)return;
-   const action=payload.action||payload.gesture,cat=lesson.categories.find(c=>c.action===action);
-   if(cat)submitRef.current(cat.id,'camera');
-  };
-  window.addEventListener('move-match:pose-detected',detected);
-  return()=>window.removeEventListener('move-match:pose-detected',detected);
- },[lesson,demo]);
- /* Simulation stays ready for replay; no device is held. */
  (0,F.useEffect)(()=>{
   const visibility=()=>{setHidden(document.hidden);if(document.hidden)suspend()},fs=()=>setFullscreen(!!document.fullscreenElement);
   document.addEventListener('visibilitychange',visibility);document.addEventListener('fullscreenchange',fs);
@@ -1272,12 +1161,11 @@ function MM35Game({lesson,onLesson,demo=false}){
    if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
    if(e.key==='Escape'){if(dialog){e.preventDefault();close()}else if(paused){resume()}return;}
    if(dialog)return;
-   if(demo&&/^[1-6]$/.test(e.key)){const cat=lesson.categories[Number(e.key)-1];if(cat){e.preventDefault();submitRef.current(cat.id,'keyboard')}return;}
    if(e.key.toLowerCase()==='p'||e.code==='Space'&&!e.target.closest?.('button,a,[role=button]')){
     e.preventDefault();if(gameRef.current.phase==='ready')start();else pause();
    }
   };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
- },[dialog,paused,demo,lesson,motion.ready,seconds,speaking,hidden]);
+ },[dialog,paused,lesson,camera.ready,seconds,speaking,hidden]);
  const firstItemEffect=(0,F.useRef)(true);
  (0,F.useEffect)(()=>{
   if(firstItemEffect.current)firstItemEffect.current=false;else{setTimedOut(false);setHint('');}
@@ -1329,12 +1217,12 @@ function MM35Game({lesson,onLesson,demo=false}){
   el(V7ToolButton,{key:'pause',label:paused?'Resume game':'Pause game',className:'v7-pause',pressed:paused,disabled:['ready','complete'].includes(game.phase)||!!dialog,icon:el(paused?St:Or,{}),onClick:pause}),
   el(V7ToolButton,{key:'reset',label:'Restart game',className:'v7-reset',disabled:game.phase==='ready'||!!dialog,icon:el(It,{}),onClick:()=>setDialog('restart')}),
   el('span',{key:'line',className:'v7-tool-divider','aria-hidden':true}),
-  el(V7ToolButton,{key:'camera',label:camera.status==='requesting'?'取消开启摄像头':camera.status==='live'?'停止摄像头取景':'开启摄像头取景',className:'v7-camera mm38-camera-tool',pressed:camera.status==='live',icon:el(F.Fragment,{},el(kt,{}),el('i',{className:'mm38-camera-dot','data-state':camera.status==='live'?'ready':camera.status,'aria-hidden':true})),onClick:camera.status==='live'||camera.status==='requesting'?camera.stop:camera.start}),
+  el(V7ToolButton,{key:'camera',label:camera.status==='opening'?'取消开启摄像头':camera.cameraLive?'关闭摄像头':'开启摄像头',className:'v7-camera mm38-camera-tool',pressed:camera.cameraLive,icon:el(F.Fragment,{},el(kt,{}),el('i',{className:'mm38-camera-dot','data-state':camera.cameraLive?'ready':camera.status,'aria-hidden':true})),onClick:camera.cameraLive||camera.status==='opening'?camera.stop:camera.start}),
   el(V7ToolButton,{key:'poses',label:'Moves',className:'v7-poses',icon:el(qr,{}),onClick:()=>setDialog('rules')}),
   el(V7ToolButton,{key:'lessons',label:wordMode?'Sample activities':'Sentence activities',className:'v7-examples',icon:el(Pa,{}),onClick:()=>setDialog('lessons')}),
   el(V7ToolButton,{key:'full',label:fullscreen?'Exit full screen':'Enter full screen',className:'v7-fullscreen',icon:el(fullscreen?Vl:Wl,{}),onClick:toggleFullscreen})
  ];
- return el('div',{className:'reference-viewport'},el('main',{className:`classroom-stage classroom-stage--reference mm35-game ${wordMode?'mm-word-sort':''} phase-${stagePhase} ${paused?'is-paused':''} ${blocking?'reference-is-locked':''}`,'data-phase':game.phase,'data-content-mode':lesson.mode,'data-mode':'simulation','data-question-id':item.id,style:{'--category-count':lesson.categories.length}},
+ return el('div',{className:'reference-viewport'},el('main',{className:`classroom-stage classroom-stage--reference mm35-game ${wordMode?'mm-word-sort':''} phase-${stagePhase} ${paused?'is-paused':''} ${blocking?'reference-is-locked':''}`,'data-phase':game.phase,'data-content-mode':lesson.mode,'data-mode':'camera','data-question-id':item.id,style:{'--category-count':lesson.categories.length}},
   el(dh,{className:'reference-scenery'}),
   el('header',{className:'reference-header'},
    el('div',{className:'stage-brand'},el('span',{className:'brand-symbol','aria-hidden':true},el('i'),el('i'),el('i'),el('i')),el('span',{},'Move',el('span',{className:'brand-amp'},'&'),'Match',el('small',{},wordMode?'Word Sorting Studio':'Sentence Sorting Studio'))),
@@ -1359,10 +1247,9 @@ function MM35Game({lesson,onLesson,demo=false}){
    onDock:(id,node,placement)=>{docks.current[id]=node?{node,placement}:null},disabled:blocking||game.phase==='flying'}),
   game.phase==='ready'&&el('footer',{className:'reference-controls'},el('button',{className:'reference-primary',onClick:start},el('span',{},'Start game'),el(Lt,{}))),
   done&&el('footer',{className:'reference-controls'},el('button',{className:'reference-primary',onClick:()=>review(null)},el('span',{},wordMode?'Review words':'Review sentences'),el(Ct,{}))),
-  !done&&el(MM39SimulationStatus,{motion,seated,paused,phase:game.phase,outcome:game.outcome,onOpen:()=>setDialog('camera')}),
+  !done&&el(MMClassroomMotionStatus,{camera,phase:game.phase}),
   flight&&game.phase==='flying'&&(0,Ys.createPortal)(el('div',{className:'mm35-flying','aria-hidden':true,style:{left:flight.x,top:flight.y,width:flight.w,height:flight.h,'--flight-x':flight.dx+'px','--flight-y':flight.dy+'px',animationPlayState:blocking?'paused':'running',zIndex:flight.placement.zIndex+1}},el(Vs,{word:archiveItem,placement:flight.placement,latest:true,presentationOnly:true})),flight.host),
   paused&&!dialog&&el(ti,{kind:'mm35-break',title:'游戏已暂停',onClose:resume},el(MMPauseMoment,{collected:game.collected.length,total:lesson.items.length,phase:game.phase,onResume:resume})),
-  dialog==='camera'&&el(MM39CameraDialog,{motion,seated,starting:game.phase==='ready',onClose:close,onDone:game.phase==='ready'?start:close}),
   dialog==='rules'&&el(ti,{kind:'rules',title:'Moves',onClose:close},el(MM28RulesContent,{categories:lesson.categories,seated,onSeated:setSeated,starting:game.phase==='ready',onDone:game.phase==='ready'?start:close,acquireStream:constraints=>{const stream=camera.video.current?.srcObject;return stream?.getVideoTracks().some(track=>track.readyState==='live')?stream.clone():navigator.mediaDevices.getUserMedia(constraints);}})),
   dialog==='review'&&el(ti,{kind:'mm35-review',title:wordMode?'Word collection':'Sentence collection',onClose:close},el(MM35Review,{lesson,records:game.records,initialCategory:reviewCategory,onClose:close})),
   dialog==='restart'&&el(ti,{kind:'mm35-pause',title:'Restart game',onClose:close},el('div',{className:'mm35-pause-content'},el(It,{}),el('h2',{},'Start a new round?'),el('p',{},wordMode?'This clears the words collected in this round.':'This clears the sentences collected in this round.'),el('div',{className:'mm35-confirm-actions'},el('button',{className:'mm35-secondary',onClick:close},'Keep playing'),el('button',{className:'mm30-primary',onClick:start},'Restart game')))),
@@ -1375,7 +1262,7 @@ function MM35Game({lesson,onLesson,demo=false}){
 function MM35Root(){
  const adapter=window.MMClassroom;
  if(!adapter.valid)return MM35_EL('section',{className:'mm-adapter-error',role:'alert'},MM35_EL('h1',{},'课堂暂时无法打开'),MM35_EL('p',{},adapter.error),MM35_EL('a',{href:'../index.html',target:'_top'},'返回分类游戏'));
- return MM35_EL(MM35Game,{lesson:adapter.lesson,demo:false,onLesson:id=>adapter.requestCase(id)});
+ return MM35_EL(MM35Game,{lesson:adapter.lesson,onLesson:id=>adapter.requestCase(id)});
 }
 function jd(){return MM35_EL(MM35Root,{})}var Nh=W(ge());(0,Hh.createRoot)(document.getElementById('root')).render((0,Nh.jsx)(jd,{}));})();
 /*! Bundled license information:

@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { persistComfyImagesInValue } from '@/lib/persistRemoteImage';
 
+export const dynamic = 'force-dynamic';
+
 // Ensure course_data column exists
 async function ensureCourseDataColumn() {
   try {
@@ -64,28 +66,14 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params;
-
-    const { data, error } = await db.from('courses').select('*', { count: 'exact' }).eq('id', id);
-
-    if (error) {
-      console.error('Error fetching course:', error);
-      return NextResponse.json(
-        { error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
-    if (!data || data.length === 0) {
-      return NextResponse.json(
-        { error: 'Course not found' },
-        { status: 404 }
-      );
-    }
-
-    const course = data[0];
-
-    return NextResponse.json({ data: course });
+    const user = authenticate(request).user;
+    if (!user?.id) return NextResponse.json({ error: '请先登录。' }, { status: 401 });
+    const { rows } = await db.query(
+      'SELECT * FROM courses WHERE id = $1 AND user_id = $2',
+      [params.id, user.id],
+    );
+    if (!rows.length) return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+    return NextResponse.json({ data: rows[0] }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching course:', error);
     return NextResponse.json(
@@ -185,18 +173,12 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params;
-
-    const { error } = await db.from('courses').delete().eq('id', id);
-
-    if (error) {
-      console.error('Error deleting course:', error);
-      return NextResponse.json(
-        { error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
+    const user = authenticate(request).user;
+    if (!user?.id) return NextResponse.json({ error: '请先登录。' }, { status: 401 });
+    const result = await withAuthorWorkWrite(client => client.query(
+      'DELETE FROM courses WHERE id = $1 AND user_id = $2 RETURNING id', [params.id, user.id],
+    ));
+    if (!result.rowCount) return NextResponse.json({ error: 'Course not found' }, { status: 404 });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Error deleting course:', error);

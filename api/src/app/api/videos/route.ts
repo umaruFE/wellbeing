@@ -1,33 +1,26 @@
-import { NextResponse } from 'next/server';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
+import { authenticate } from '@/lib/auth';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '20');
     const search = searchParams.get('search') || '';
 
-    let query = db
-      .from('videos')
-      .select('*', { count: 'exact' })
-      .order('created_at', { ascending: false });
-
-    if (search) {
-      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
-    }
-
-    const { data: videos, error, count } = await query
-      .range((page - 1) * limit, page * limit - 1);
-
-    if (error) {
-      console.error('Error fetching videos:', error);
-      return NextResponse.json(
-        { success: false, error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
+    const params = search ? [user.id, `%${search}%`] : [user.id];
+    const where = 'user_id = $1' + (search ? ' AND (name ILIKE $2 OR description ILIKE $2)' : '');
+    const [items, totals] = await Promise.all([
+      db.query(`SELECT * FROM videos WHERE ${where} ORDER BY created_at DESC, id LIMIT $${params.length+1} OFFSET $${params.length+2}`,
+        [...params, limit, (page-1)*limit]),
+      db.query(`SELECT count(*)::int AS count FROM videos WHERE ${where}`, params),
+    ]);
+    const videos = items.rows;
+    const count = totals.rows[0].count;
     return NextResponse.json({
       success: true,
       data: videos || [],
@@ -47,8 +40,10 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const { name, description, video_url, thumbnail_url, duration, tags } = body;
 
@@ -59,48 +54,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: existingRows, error: existingError } = await db
-      .from('videos')
-      .select('*')
-      .eq('video_url', video_url)
-      .limit(1);
-
-    if (existingError) {
-      return NextResponse.json(
-        { success: false, error: (existingError as Error).message },
-        { status: 500 }
+    const saved = await withAuthorWorkWrite(async client => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [user.id + ':' + video_url]);
+      const existing = await client.query('SELECT * FROM videos WHERE user_id=$1 AND video_url=$2 LIMIT 1', [user.id, video_url]);
+      if (existing.rowCount) return { data: existing.rows[0], existing: true };
+      const created = await client.query(
+        'INSERT INTO videos (user_id, name, description, video_url, thumbnail_url, duration, tags) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
+        [user.id, name, description, video_url, thumbnail_url, duration, tags],
       );
-    }
-    if (existingRows?.[0]) {
-      return NextResponse.json({ success: true, data: existingRows[0], existing: true });
-    }
-
-    const { data, error } = await db
-      .from('videos')
-      .insert({
-        name,
-        description,
-        video_url,
-        thumbnail_url,
-        duration,
-        tags
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating video:', error);
-      return NextResponse.json(
-        { success: false, error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      data,
-      message: 'Video created successfully'
+      return { data: created.rows[0], existing: false };
     });
+    return NextResponse.json({ success: true, ...saved }, { status: saved.existing ? 200 : 200 });
   } catch (error) {
     console.error('Error in POST /api/videos:', error);
     return NextResponse.json(
@@ -110,8 +74,10 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const { id, ...updateData } = body;
 
@@ -122,21 +88,15 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { data, error } = await db
-      .from('videos')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating video:', error);
-      return NextResponse.json(
-        { success: false, error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
+    const fields = ['name', 'description', 'video_url', 'thumbnail_url', 'duration', 'tags', 'view_count']
+      .filter(field => updateData[field] !== undefined);
+    const updates = [...fields.map((field, i) => `${field} = $${i + 3}`), 'updated_at = NOW()'];
+    const result = await db.query(
+      `UPDATE videos SET ${updates.join(', ')} WHERE id=$1 AND user_id=$2 RETURNING *`,
+      [id, user.id, ...fields.map(field => updateData[field])],
+    );
+    const data = result.rows[0];
+    if (!data) return NextResponse.json({ success: false, error: 'Video not found' }, { status: 404 });
     return NextResponse.json({
       success: true,
       data,
@@ -151,8 +111,10 @@ export async function PUT(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+export async function DELETE(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
@@ -163,19 +125,8 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const { error } = await db
-      .from('videos')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('Error deleting video:', error);
-      return NextResponse.json(
-        { success: false, error: (error as Error).message },
-        { status: 500 }
-      );
-    }
-
+    const result = await db.query('DELETE FROM videos WHERE id=$1 AND user_id=$2', [id, user.id]);
+    if (!result.rowCount) return NextResponse.json({ success: false, error: 'Video not found' }, { status: 404 });
     return NextResponse.json({
       success: true,
       message: 'Video deleted successfully'

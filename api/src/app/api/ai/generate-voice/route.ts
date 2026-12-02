@@ -63,6 +63,8 @@ async function saveVoiceRecording(source: string): Promise<string> {
  */
 export async function POST(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const {
       text,
@@ -70,8 +72,6 @@ export async function POST(request: NextRequest) {
       speed = 1.0,
       pitch = 1.0,
       emotion_prompt,
-      user_id,
-      organization_id
     } = body;
 
     console.log('[generate-voice] 收到生成语音请求:', {
@@ -97,8 +97,8 @@ export async function POST(request: NextRequest) {
       speed,
       pitch,
       emotion_prompt,
-      user_id,
-      organization_id,
+      user_id: user.id,
+      organization_id: user.organizationId,
       timestamp: Date.now()
     };
 
@@ -114,13 +114,9 @@ export async function POST(request: NextRequest) {
 
     // 保存到数据库
     try {
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const validUserId = (user_id && uuidRegex.test(user_id)) ? user_id : null;
-      const validOrganizationId = (organization_id && uuidRegex.test(organization_id)) ? organization_id : null;
-
       await db.from('prompt_history').insert({
-        user_id: validUserId,
-        organization_id: validOrganizationId,
+        user_id: user!.id,
+        organization_id: user!.organizationId,
         prompt_type: 'voice_generation',
         original_prompt: text,
         generated_result: null,

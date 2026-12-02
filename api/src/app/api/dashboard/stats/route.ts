@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticate } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const authResult = await authenticate(request);
-    if (!authResult.success) {
+    if (!authResult.user?.id) {
       return NextResponse.json(
         { error: authResult.error || '认证失败' },
         { status: 401 }
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest) {
     let todayVoices = 0;
 
     try {
-      const coursesCount = await db.query('SELECT COUNT(*) as count FROM courses');
+      const coursesCount = await db.query('SELECT COUNT(*) as count FROM courses WHERE user_id = $1', [user.id]);
       totalCourses = parseInt(coursesCount.rows[0]?.count || '0');
     } catch (e) {
       console.error('Error counting courses:', e);
@@ -33,8 +35,8 @@ export async function GET(request: NextRequest) {
 
     try {
       const todayCoursesResult = await db.query(
-        "SELECT COUNT(*) as count FROM courses WHERE created_at >= $1",
-        [today]
+        "SELECT COUNT(*) as count FROM courses WHERE created_at >= $1 AND user_id = $2",
+        [today, user.id]
       );
       todayCourses = parseInt(todayCoursesResult.rows[0]?.count || '0');
     } catch (e) {
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const pptImagesCount = await db.query('SELECT COUNT(*) as count FROM ppt_images');
+      const pptImagesCount = await db.query('SELECT COUNT(*) as count FROM ppt_images WHERE user_id = $1', [user.id]);
       totalPptImages = parseInt(pptImagesCount.rows[0]?.count || '0');
     } catch (e) {
       console.error('Error counting ppt_images:', e);
@@ -50,8 +52,8 @@ export async function GET(request: NextRequest) {
 
     try {
       const todayPptImagesResult = await db.query(
-        "SELECT COUNT(*) as count FROM ppt_images WHERE created_at >= $1",
-        [today]
+        "SELECT COUNT(*) as count FROM ppt_images WHERE created_at >= $1 AND user_id = $2",
+        [today, user.id]
       );
       todayPptImages = parseInt(todayPptImagesResult.rows[0]?.count || '0');
     } catch (e) {
@@ -59,7 +61,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const videosCount = await db.query('SELECT COUNT(*) as count FROM videos');
+      const videosCount = await db.query('SELECT COUNT(*) as count FROM videos WHERE user_id = $1', [user.id]);
       totalVideos = parseInt(videosCount.rows[0]?.count || '0');
     } catch (e) {
       console.error('Error counting videos:', e);
@@ -67,8 +69,8 @@ export async function GET(request: NextRequest) {
 
     try {
       const todayVideosResult = await db.query(
-        "SELECT COUNT(*) as count FROM videos WHERE created_at >= $1",
-        [today]
+        "SELECT COUNT(*) as count FROM videos WHERE created_at >= $1 AND user_id = $2",
+        [today, user.id]
       );
       todayVideos = parseInt(todayVideosResult.rows[0]?.count || '0');
     } catch (e) {
@@ -76,7 +78,7 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const voicesCount = await db.query('SELECT COUNT(*) as count FROM voice_configs');
+      const voicesCount = await db.query('SELECT COUNT(*) as count FROM voice_configs WHERE user_id = $1', [user.id]);
       totalVoices = parseInt(voicesCount.rows[0]?.count || '0');
     } catch (e) {
       console.error('Error counting voice_configs:', e);
@@ -84,8 +86,8 @@ export async function GET(request: NextRequest) {
 
     try {
       const todayVoicesResult = await db.query(
-        "SELECT COUNT(*) as count FROM voice_configs WHERE created_at >= $1",
-        [today]
+        "SELECT COUNT(*) as count FROM voice_configs WHERE created_at >= $1 AND user_id = $2",
+        [today, user.id]
       );
       todayVoices = parseInt(todayVoicesResult.rows[0]?.count || '0');
     } catch (e) {
@@ -112,7 +114,7 @@ export async function GET(request: NextRequest) {
           todayVoices,
         },
       },
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching dashboard stats:', error);
     return NextResponse.json(

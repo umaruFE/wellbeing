@@ -41,26 +41,18 @@ export async function GET(request: NextRequest) {
       );
       return NextResponse.json({ data: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    const userId = searchParams.get('scope') === 'mine' ? authResult.user!.id : searchParams.get('userId');
     const status = searchParams.get('status');
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '12');
-
-    const filters: string[] = searchParams.get('scope') === 'mine'
-      ? ["NOT (COALESCE(book_data, '{}'::jsonb) ? '_caseSourceId')"] : [];
-    const params: any[] = [];
-    let paramIndex = 1;
-
-    if (userId) {
-      filters.push(`user_id = $${paramIndex++}`);
-      params.push(userId);
-    }
+    const filters = ["user_id = $1", "NOT (COALESCE(book_data, '{}'::jsonb) ? '_caseSourceId')"];
+    const params: string[] = [authResult.user!.id];
+    let paramIndex = 2;
     if (status && status !== 'all') {
       filters.push(`status = $${paramIndex++}`);
       params.push(status);
     }
 
-    const whereClause = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : '';
+    const whereClause = `WHERE ${filters.join(' AND ')}`;
     const offset = (page - 1) * limit;
 
     const countResult = await db.query(`SELECT COUNT(*)::int as count FROM picture_books ${whereClause}`, params);

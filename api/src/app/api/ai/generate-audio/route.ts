@@ -1,3 +1,4 @@
+import { authenticate } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { n8nClient } from '@/lib/n8n/client';
@@ -45,6 +46,8 @@ export async function OPTIONS() {
  */
 export async function POST(request: NextRequest) {
   try {
+    const { user } = authenticate(request);
+    if (!user?.id) return NextResponse.json({ error: '请先登录' }, { status: 401 });
     const body = await request.json();
     const {
       prompt,
@@ -53,8 +56,6 @@ export async function POST(request: NextRequest) {
       o3ics,
       duration = 30,
       workflow = 'gene-music',
-      user_id,
-      organization_id
     } = body;
 
     console.log('[generate-music] 收到生成音乐请求:', {
@@ -79,8 +80,8 @@ export async function POST(request: NextRequest) {
       count,
       o3ics,
       duration,
-      user_id,
-      organization_id,
+      user_id: user.id,
+      organization_id: user.organizationId,
       timestamp: Date.now()
     };
 
@@ -96,13 +97,9 @@ export async function POST(request: NextRequest) {
 
     // 保存到数据库
     try {
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const validUserId = (user_id && uuidRegex.test(user_id)) ? user_id : null;
-      const validOrganizationId = (organization_id && uuidRegex.test(organization_id)) ? organization_id : null;
-
       await db.from('prompt_history').insert({
-        user_id: validUserId,
-        organization_id: validOrganizationId,
+        user_id: user!.id,
+        organization_id: user!.organizationId,
         prompt_type: 'audio_generation',
         original_prompt: prompt,
         generated_result: null,

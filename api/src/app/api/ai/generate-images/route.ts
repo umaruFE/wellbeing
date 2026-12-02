@@ -157,13 +157,9 @@ export async function POST(request: NextRequest) {
 
     // 6. 保存到数据库
     try {
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const validUserId = (user_id && uuidRegex.test(user_id)) ? user_id : null;
-      const validOrganizationId = (organization_id && uuidRegex.test(organization_id)) ? organization_id : null;
-
       await db.from('prompt_history').insert({
-        user_id: validUserId,
-        organization_id: validOrganizationId,
+        user_id: user!.id,
+        organization_id: user!.organizationId,
         prompt_type: 'image_generation',
         original_prompt: effectivePrompt,
         generated_result: null,
@@ -188,7 +184,7 @@ export async function POST(request: NextRequest) {
     try {
       backgroundTask = await createGenerationTask({
         userId: user?.id,
-        organizationId: organization_id || user?.organizationId || null,
+        organizationId: user?.organizationId || null,
         courseId: course_id || null,
         type: 'image',
         title: title || character_name || name || '图片生成',

@@ -1,4 +1,4 @@
-/* Geometric pose checks for the opt-in practice view, never a game answer source.
+/* Geometric pose checks shared by classroom play and practice.
    MediaPipe indexes are anatomical left/right, before the preview is mirrored.
    x is normalized by image width and y by height: pass the video aspect ratio. */
 (function (root) {
