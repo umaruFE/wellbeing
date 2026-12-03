@@ -3812,6 +3812,10 @@
     "chipTaskOrientation": "Task Orientation"
   },
   "workbench": {
+    "fullscreen": "Expand activity",
+    "exitFullscreen": "Exit full screen",
+    "deleteCase": "Delete example",
+    "confirmDeleteCase": "Remove “{{title}}” from the example library?",
     "back": "Back to workspace",
     "retryCover": "Retry cover image",
     "transition": "This module will open here when it is integrated into the workspace.",

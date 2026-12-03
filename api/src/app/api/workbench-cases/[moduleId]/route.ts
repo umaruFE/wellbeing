@@ -1,3 +1,4 @@
+import { canDeleteCase, removePublishedCase } from '@/lib/case-management';
 import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     );
     return NextResponse.json({
       data: rows.map(row => row.payload),
+      canDelete: canDeleteCase(auth.user.role),
       canPublish: auth.user.role === 'super_admin',
     }, { headers });
   } catch (error) {
@@ -124,4 +126,15 @@ export async function POST(request: NextRequest, { params }: Context) {
   } finally {
     connection?.release();
   }
+}
+
+export async function DELETE(request: NextRequest, { params }: Context) {
+  const body = await request.json().catch(() => null);
+  if (!modules.has(params.moduleId) || typeof body?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(body.id)) {
+    return NextResponse.json({ error: '案例编号无效。' }, { status: 400 });
+  }
+  return removePublishedCase(request, client => client.query(
+    'UPDATE workbench_cases SET published=FALSE WHERE module_id=$1 AND case_id=$2 AND published',
+    [params.moduleId, body.id],
+  ));
 }

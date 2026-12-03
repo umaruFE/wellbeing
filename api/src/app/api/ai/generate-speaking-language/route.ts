@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const { system, user: prompt } = await getPromptPair('ai.speaking-language', {}, { input: JSON.stringify(input) });
-    const generated = await generateJsonWithDeepSeek<GeneratedLanguage>(system, prompt, generationTimeout);
+    const generated = await generateJsonWithDeepSeek<GeneratedLanguage>(system + "\n节奏挑战的目标句应有自然的英语重音，优先使用重复词组、平行短句及可拍手的停顿；保留学生原课文的主题和语言水平。", prompt, generationTimeout);
     return NextResponse.json({ success: true, data: normalizePack(generated) });
   } catch (error) {
     return generationFailure(error, '后台未能生成操练语言，请稍后重试。');

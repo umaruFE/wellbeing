@@ -11,15 +11,15 @@
   const adjust = message => result('adjust', message);
   const matched = () => result('matched', '动作正确，请保持一下。');
 
-  function evaluate(landmarks, { gesture, seated = false, aspectRatio = 1 } = {}) {
+  function evaluate(landmarks, { gesture, seated = false, aspectRatio = 1, separateClap = true } = {}) {
     if (!actions.has(gesture)) return adjust('请先选择要测试的动作。');
     if (!Array.isArray(landmarks) || landmarks.length < 33) return missing('请站到摄像头前，让身体进入画面。');
     const aspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
     const visible = index => {
       const p = landmarks[index];
-      return p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0.005 && p.x <= 0.995 && p.y >= 0.005 && p.y <= 0.995 &&
-        Number.isFinite(p.visibility) && p.visibility >= 0.55 &&
-        (p.presence === undefined || (Number.isFinite(p.presence) && p.presence >= 0.55));
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 &&
+        Number.isFinite(p.visibility) && p.visibility >= 0.42 &&
+        (p.presence === undefined || (Number.isFinite(p.presence) && p.presence >= 0.42));
     };
     const has = names => names.every(name => visible(I[name]));
     if (!has(['ls', 'rs'])) return missing('请面向摄像头，让双肩完整进入画面。');
@@ -28,8 +28,7 @@
     const length = v => Math.hypot(v.x, v.y);
     const distance = (a, b) => length(delta(a, b));
     const width = distance(p.ls, p.rs);
-    if (width < 0.065) return missing('请靠近一些，并面向摄像头露出双肩。');
-    if (Math.abs(p.ls.y - p.rs.y) > width * 0.6) return adjust('请保持身体直立、双肩平稳。');
+    if (width < 0.05) return missing('请靠近一些，并面向摄像头露出双肩。');
     const angle = (a, b, c) => {
       const u = delta(a, b), v = delta(c, b), denominator = length(u) * length(v);
       if (denominator < 0.00001) return NaN;
@@ -37,22 +36,38 @@
     };
     const upperBody = () => has(['le', 're', 'lw', 'rw']);
     const armsMissing = () => missing('请让双肩、手肘和双手完整进入画面。');
-    const up = side => p[side + 'w'].y < p[side + 's'].y - width * 0.25 && p[side + 'e'].y < p[side + 's'].y + width * 0.2;
-    const down = side => p[side + 'w'].y > p[side + 's'].y + width * 0.25;
+    function armState(side) {
+      const wrist = p[side + 'w'], shoulder = p[side + 's'], elbow = p[side + 'e'];
+      if (visible(I[side + 'w'])) {
+        if (wrist.y < shoulder.y - width * .14) return 'raised';
+        if (wrist.y > shoulder.y + width * .06) return 'lowered';
+        return 'level';
+      }
+      // The elbow corroborates a crop or occlusion. Never infer a hand from its shoulder alone.
+      if (!visible(I[side + 'e']) || !Number.isFinite(wrist?.y)) return 'unknown';
+      if (elbow.y > shoulder.y + width * .3 && wrist.y >= elbow.y) return 'lowered';
+      if (elbow.y < shoulder.y - width * .14 && wrist.y < 0 && wrist.x >= 0 && wrist.x <= 1) return 'raised';
+      return 'unknown';
+    }
 
     if (gesture === 'left' || gesture === 'right' || gesture === 'both') {
-      if (!upperBody()) return armsMissing();
       if (gesture === 'both') {
-        if (!up('l') || !up('r')) return adjust('请把两只手都举到肩膀上方。');
-        if (distance(p.lw, p.rw) < width * 0.6) return adjust('请将举起的双手稍微分开。');
+        const left = armState('l'), right = armState('r');
+        if (left === 'unknown' || right === 'unknown') return missing('请让举起的双手和手肘进入画面。');
+        if (left !== 'raised' || right !== 'raised') return adjust('请把两只手都举到肩膀上方。');
+        if (separateClap && distance(p.lw, p.rw) < width * 0.32) return adjust('请将举起的双手稍微分开。');
         return matched();
       }
       const side = gesture === 'left' ? 'l' : 'r', other = side === 'l' ? 'r' : 'l';
-      if (!up(side)) return adjust(gesture === 'left' ? '请举起自己的左手，超过肩膀。' : '请举起自己的右手，超过肩膀。');
-      if (!down(other)) return adjust(gesture === 'left' ? '左手保持举起，请放下右手。' : '右手保持举起，请放下左手。');
+      const active = armState(side), resting = armState(other);
+      if (active === 'unknown') return missing('请让举起的手和手肘进入画面。');
+      if (active !== 'raised') return adjust(gesture === 'left' ? '请举起自己的左手，超过肩膀。' : '请举起自己的右手，超过肩膀。');
+      if (resting === 'unknown') return missing('请让另一侧的手肘进入画面。');
+      if (resting !== 'lowered') return adjust(gesture === 'left' ? '左手保持举起，请放下右手。' : '右手保持举起，请放下左手。');
       return matched();
     }
 
+    if (Math.abs(p.ls.y - p.rs.y) > width * 0.6) return adjust('请保持身体直立、双肩平稳。');
     if (gesture === 'clap') {
       if (!upperBody()) return armsMissing();
       const shoulderY = (p.ls.y + p.rs.y) / 2, handY = (p.lw.y + p.rw.y) / 2;

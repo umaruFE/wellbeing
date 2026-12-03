@@ -5517,7 +5517,7 @@ body.reduce-motion .hunter-victory .award-collection-item {animation:none!import
 body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subtitle) {white-space:normal;overflow-wrap:anywhere}
 @media(min-width:961px){body[data-case-preview] .journey-prologue h1 {width:max-content;max-width:65vw}}
 </style>
-</head>
+<style>.stage-beat-rings{position:absolute;z-index:3;bottom:2%;left:0;right:0;display:flex;justify-content:center;gap:1rem}.stage-beat-rings span{display:grid;place-items:center;background:#fff5e9;color:#432a50;border:3px solid #d0bce1;border-radius:50%;min-width:64px;padding:5px;transition:transform .12s}.stage-beat-rings svg,.stage-beat-rings img{width:56px;height:50px;object-fit:contain}.stage-beat-rings .on{background:#ffda69;border-color:#a45136;transform:scale(1.23)}@media(prefers-reduced-motion:reduce){.stage-beat-rings .on{transform:none}}</style><style>#teacher-fullscreen,[data-star-action="fullscreen"]{display:none!important}</style></head>
 <body>
   <a href="#main-content" class="skip-link">跳到活动内容</a>
   <main id="main-content" tabindex="-1"></main>
@@ -7910,6 +7910,11 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
           '<div class="ms-instrument-art" role="img" aria-label="' + e(material('instrument', item.id).label) + '">' + stageArtwork(item, 72) + '</div></li>';
       }).join('') : '<li class="ms-empty-instruments">这一句不使用乐器</li>') + '</ul></section>';
   }
+  function beatRingMarkup(){
+    const score=S.caseActivity?.beatScore, slots=score?.slots;
+    if(!slots?.some(Boolean))return '';
+    return '<div class="stage-beat-rings" aria-label="四拍动作">'+slots.map((id,i)=>'<span data-song-beat="'+i+'">'+(id?(S.character?S.character(id,state().character,72):''):'')+'<b>'+e((S.data.actions||[]).find(a=>a.id===id)?.label||id||'—')+'</b></span>').join('')+'</div>';
+  }
   function performanceMarkup() {
     var line = current();
     if (!line) return '<div class="cmp-no-lines">还没有可表演的歌词。</div>';
@@ -7922,7 +7927,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<span class="cmp-show-counter">第 ' + (activeLine + 1) + ' / ' + lines().length + ' 句</span></div>' +
       '<div class="ms-theater"><div class="ms-lyrics">' +
       '<h2 class="ms-lyric" lang="en">' + stageLyric(line.text) + '</h2></div>' +
-      '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + '</div>' +
+      '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + beatRingMarkup() + '</div>' +
       '<div class="ms-next-line"><span class="ms-next-line-label">' + (next ? '下一句' : '最后一句') + '</span>' +
       '<span' + (next ? ' lang="en"' : '') + '>' + (next ? e(next.text) : '一起完成这段表演！') + '</span></div></div>' +
       '<div class="cmp-show-controls"><div class="cmp-show-transport"><button type="button" class="button secondary" data-cmp="previous"' + (!activeLine ? ' disabled' : '') + ' aria-label="上一句">' + icon('chevron-left', 18) + '<span>上一句</span></button>' +
@@ -7991,6 +7996,29 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     cueIndex = 0;
     paintAll();
     startCueCycle();
+    const score=S.caseActivity?.beatScore, source=S.caseActivity?.tracks?.vocal?.url;
+    if (source && [4,8].includes(score?.count) && score.bpm>0) {
+      const audio=new Audio(source), perBeat=60/score.bpm;
+      const start=activeLine*4*perBeat, end=Math.min(score.count*perBeat,start+4*perBeat);
+      let raf;
+      function updateBeat(){
+        if(run!==token || audio.paused)return;
+        host.querySelectorAll('[data-song-beat]').forEach(node=>node.classList.toggle('on',Number(node.dataset.songBeat)===Math.floor(audio.currentTime/perBeat)%4));
+        if(audio.currentTime>=end-.015){ended();return;}
+        raf=requestAnimationFrame(updateBeat);
+      }
+      function ended(){
+        if(run!==token || !playing)return;
+        stop();if(continueAfter && pacing==='auto' && activeLine+1<lines().length){activeLine++;playLine(true);}
+        else{paintAll();announce('本段演唱完成。');}
+      }
+      audio.playbackRate=speed;audio.volume=volume;audio.currentTime=start;
+      const resume=()=>audio.play().then(updateBeat).catch(()=>{if(run===token){stop();paintAll();announce('原唱暂时无法播放。');}});
+      audio.onended=ended;
+      speechHandle={cancel(){cancelAnimationFrame(raf);audio.onended=null;audio.pause();audio.removeAttribute('src');audio.load();},
+        pause(){cancelAnimationFrame(raf);audio.pause();},resume};
+      resume();return;
+    }
     if (!S.speak) { stop(); if (performance) updatePerformancePlayback(); else paintAll(); announce('本设备没有可用的朗读功能，请由教师领唱。'); return; }
     var handle = S.speak(current().text, {
       rate: speed,

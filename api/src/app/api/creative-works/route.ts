@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     );
     return NextResponse.json({
       data: result.rows,
-      canDelete: !previewAuthorWrites() && !previewYogaWrites(),
+      canDelete: previewAuthorWrites() || !previewYogaWrites(),
       ...((moduleId === yogaModuleId && previewYogaWrites()) || previewAuthorWrites() ? { canWrite: true } : {}),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

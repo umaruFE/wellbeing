@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
          FROM picture_books b JOIN users u ON u.id::text = b.user_id::text
          WHERE b.status = 'published' AND u.role = 'super_admin'
            AND NOT EXISTS (SELECT 1 FROM picture_books snapshot WHERE snapshot.user_id = b.user_id
-                           AND snapshot.status='published' AND snapshot.book_data->>'_caseSourceId' = b.id::text)
+                           AND snapshot.book_data->>'_caseSourceId' = b.id::text)
          ORDER BY b.updated_at DESC, b.id DESC`
       );
       return NextResponse.json({ data: result.rows }, { headers: { 'Cache-Control': 'no-store' } });

@@ -59,6 +59,7 @@ function starlightCasePreview(draft) {
     ? {src:line.audio.src, start:0, end:null} : window.WBLyricAudio.excerpt(draft, {line:i}));
   return {
     title:draft.title, name:draft.activityName || draft.title, lines, questions, actions, instruments, tracks, clips,
+    beatScore:{count:draft.beatCount,bpm:draft.bpm,slots:draft.moverSlots?.[character]||[]},
     state:{composer, echo:{masks, firstLetter:true, mode:'prepare', current:0}, star:{roles, assignments, current:0, mirror:true, source:'teacher'}},
     playLine(row, callbacks) {
       const player = window.WBLyricAudio.createPlayer({onChange:({status, error}) => {

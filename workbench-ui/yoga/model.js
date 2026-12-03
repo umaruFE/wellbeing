@@ -84,9 +84,9 @@
   const KINDS = ['background', 'voice', 'motion'];
   // Local listening styles for the interaction prototype, not cloud TTS voices.
   const VOICES = Object.freeze([
-    { id: 'gentle', name: '温柔讲述', description: '轻柔、清晰', rate: 0.82, pitch: 1.08 },
-    { id: 'bright', name: '活力带读', description: '明快、有节奏', rate: 0.95, pitch: 1.18 },
-    { id: 'calm', name: '舒缓引导', description: '平稳、慢速', rate: 0.72, pitch: 0.9 }
+    { id: 'gentle', name: '温柔讲述', description: '轻柔、清晰', rate: 0.96, pitch: 1 },
+    { id: 'bright', name: '活力带读', description: '明快、有节奏', rate: 1.02, pitch: 1.04 },
+    { id: 'calm', name: '舒缓引导', description: '平稳、慢速', rate: 0.9, pitch: 0.98 }
   ].map(Object.freeze));
   function teacherNarrates(course, page) {
     return course?.settings.teacherNarration === true && (page.assets.voice !== 'ready'
@@ -225,6 +225,19 @@
     }
     return result;
   }
+  function targetRanges(text,settings) {
+    return globalThis.YogaTargetRanges(text,LanguageGoals.read(settings));
+  }
+  function highlightLanguage(text, settings) {
+    const escape = value => value.replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
+    text = String(text ?? '');
+    let html = '', offset = 0;
+    for (const [start,end] of targetRanges(text,settings)) {
+      html += escape(text.slice(offset,start)) + '<mark class="yoga-language-target">' + escape(text.slice(start,end)) + '</mark>';
+      offset = end;
+    }
+    return html + escape(text.slice(offset));
+  }
   function targetSentence(settings, word) {
     let sentence = settings.sentence.replace(/\.{3}|…+|___+|\{word\}/g, word);
     // The ocean demo uses seaweed as a mass noun; keep count-noun templates intact.
@@ -235,7 +248,20 @@
   function actionEnglish(settings, page, mode) {
     const action = getAction(page.actionId);
     if(!action)return page.english;
-    return `${targetSentence(settings, page.focus)} ${mode === 'short' ? action.short : action.instruction}`;
+    const target = targetSentence(settings, page.focus);
+    const age = Number.parseInt(settings.age,10);
+    if (mode === 'short' || age <= 4) return `${target} ${action.short}`;
+    if (age >= 6) {
+      const prompts = {
+        mountain: ['Can you reach above your head?', 'How does your body feel when you reach a little higher?'],
+        tree: ['Where can your branches reach?', 'What helps you stay steady when your branches move?'],
+        star: ['How wide is your star?', 'How does your star change when you bring your arms closer?'],
+        butterfly: ['Can your wings move slowly?', 'How would your butterfly move if a breeze came along?'],
+      };
+      const pair = prompts[page.actionId] || ['How does this feel?', 'What do you notice when you hold this pose?'];
+      return `${target} ${action.short} ${pair[age >= 8 ? 1 : 0]}`;
+    }
+    return `${target} ${action.instruction}`;
   }
   function pageEnglish(settings, page, mode, key) {
     const source = wonderPage(page);
@@ -245,7 +271,12 @@
     }
     if (page.kind === 'action') return actionEnglish(settings, page, mode);
     const theme = THEMES[key], field = page.kind === 'cover' ? 'opening' : 'ending';
-    return theme[mode === 'short' ? `${field}Short` : field];
+    const age = Number.parseInt(settings.age,10);
+    if (mode === 'short' || age <= 4) return theme[`${field}Short`];
+    const place = key === 'ocean' ? 'ocean' : 'forest';
+    if (age >= 8) return field === 'opening' ? `What might we discover as we explore the ${place} together?` : 'Which movement helped you imagine your favourite part of our journey?';
+    if (age >= 6) return field === 'opening' ? `What can you find in the ${place} today?` : 'Which part of our adventure did you like?';
+    return theme[field];
   }
   function teacherText(settings, page) {
     const source = wonderPage(page);
@@ -302,6 +333,15 @@
       result.theme = /海底|海洋|ocean|\b(?:fish|seaweed|starfish|shell)\b/i.test(hints) ? THEMES.ocean.name : THEMES.forest.name;
     }
     const theme = THEMES[themeKey(result.theme, backend)];
+    if (!backend && Array.isArray(result.languageGoals)) {
+      const goals = LanguageGoals.read(result);
+      const phrases = goals.filter(goal => /^[A-Za-z]/.test(goal));
+      const frame = phrases.find(goal => /\.{3}|…|_{2,}|\{word\}/.test(goal));
+      const words = phrases.filter(goal => goal !== frame && goal.split(/\s+/).length <= 2 && !/[.?!]/.test(goal));
+      if (words.length) result.words = words;
+      const sentence = phrases.find(goal => goal !== frame && !words.includes(goal));
+      if (frame || sentence) result.sentence = frame || sentence;
+    }
     if (!String(result.title || '').trim()) result.title = theme.title;
     if (!String(result.context || '').trim()) result.context = theme.context;
     if (!String(result.goal || '').trim()) result.goal = DEFAULT_SETTINGS.goal;
@@ -613,6 +653,14 @@
           page.teacher = teacherText(after.settings, page);
         });
       }
+      if (!draft.backend && !isWonderCourse(draft) && !themeChanged && after.settings.age !== draft.settings.age) {
+        for (const page of after.pages) {
+          const previous = findPage(draft,page.id);
+          if (previous.english === pageEnglish(draft.settings,previous,previous.englishMode,draft.themeKey)) {
+            page.english = pageEnglish(after.settings,page,page.englishMode,key);
+          }
+        }
+      }
     } else if (opts.target === 'page') {
       const page = findPage(after, opts.pageId), fields = ['title', 'english', 'story', 'scene', 'teacher'];
       if (Object.keys(values).some(key => !fields.includes(key))) fail('只可直接编辑标题、字幕、画面描述和教师教学引导。');
@@ -684,7 +732,7 @@
     const pageIds = opts.pageIds || draft.pages.map(page => page.id);
     if (!Array.isArray(pageIds) || !pageIds.length || new Set(pageIds).size !== pageIds.length) fail('请选择有效且不重复的素材页面。');
     const tasks = pageIds.map(id => {
-      const page = findPage(draft, id), kinds = KINDS.filter(kind => (!opts.kinds || opts.kinds.includes(kind)) && page.assets[kind] !== 'na' && (page.assets[kind] !== 'ready' || page.assetSources[kind] !== sourceStamp(draft, page, kind)));
+      const page = findPage(draft, id), kinds = KINDS.filter(kind => (!opts.kinds || opts.kinds.includes(kind)) && page.assets[kind] !== 'na' && (opts.regenerateVoice && kind === 'voice' || page.assets[kind] !== 'ready' || page.assetSources[kind] !== sourceStamp(draft, page, kind)));
       return { pageId: id, kinds, sources: Object.fromEntries(kinds.map(kind => [kind, sourceStamp(draft, page, kind)])) };
     }).filter(task => task.kinds.length);
     if (!tasks.length) fail('所选页面的素材已就绪，无需重复生成。');
@@ -889,5 +937,5 @@
       fail('保存的数据结构不完整或格式无效，请保留原数据后重新开始。');
     }
   }
-  return { MUSIC_TRACKS, musicOptions, selectMusic, VOICES, selectVoice, selectTeacherNarration, teacherNarrates, languageGoals:LanguageGoals.read, mergeLanguageGoals:LanguageGoals.merge, clone, get ACTIONS() { return allActions(); }, CHARACTERS, WONDER_TEMPLATE_ID, createState, createWonderState, getAvailableActions, getAvailableCharacters, generateCourse, useBackendCourse, proposeBackendChange, actionForPose, pageAction, installMotionLibrary, motionClip, clipForPage, actionsForCharacter, get supportedMotionPoses() { return backendActions.map(action => action.pose); }, attachBackendMotion, safeMediaUrl, proposeChange, applyCandidate, editContent, applyBackgroundCandidate, canUndo, undoLastChange, discardCandidate, confirmContent, startAssets, finishAssets, cancelJob, publish, forkDraft, restoreVersion, readiness, validateState };
+  return { MUSIC_TRACKS, musicOptions, selectMusic, VOICES, selectVoice, selectTeacherNarration, teacherNarrates, highlightLanguage, targetRanges, languageGoals:LanguageGoals.read, mergeLanguageGoals:LanguageGoals.merge, clone, get ACTIONS() { return allActions(); }, CHARACTERS, WONDER_TEMPLATE_ID, createState, createWonderState, getAvailableActions, getAvailableCharacters, generateCourse, useBackendCourse, proposeBackendChange, actionForPose, pageAction, installMotionLibrary, motionClip, clipForPage, actionsForCharacter, get supportedMotionPoses() { return backendActions.map(action => action.pose); }, attachBackendMotion, safeMediaUrl, proposeChange, applyCandidate, editContent, applyBackgroundCandidate, canUndo, undoLastChange, discardCandidate, confirmContent, startAssets, finishAssets, cancelJob, publish, forkDraft, restoreVersion, readiness, validateState };
 });

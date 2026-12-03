@@ -12,7 +12,8 @@ function loadRig() {
 }
 
 function bakeSvg(rig, characterId, motion, durationMs, count) {
-  const drawings = Array.from({length: count}, (_, index) => rig.renderFrame(characterId, motion.id, index / count));
+  const last = Math.ceil((count - 1) * .52);
+  const drawings = Array.from({length: last + 1}, (_, index) => rig.renderFrame(characterId, motion.id, index / (count - 1)));
   const vectorShape = /<(?:path|ellipse|circle)\b[^<>]{95,}?\/>/g;
   const uses = new Map();
   for (const drawing of drawings) {
@@ -23,16 +24,20 @@ function bakeSvg(rig, characterId, motion, durationMs, count) {
   const frames = [];
   const playback = [];
   for (let frame = 0; frame < count; frame++) {
+    if (frame > last) {
+      frames.push('<g id="f' + frame + '"><use href="#f' + last + '"/></g>');
+      continue;
+    }
     const markup = drawings[frame].replace(vectorShape, tag => {
       if (uses.get(tag) === 1) return tag;
       if (!paths.has(tag)) paths.set(tag, 'p' + paths.size);
       return '<use href="#' + paths.get(tag) + '"/>';
     });
     frames.push('<g id="f' + frame + '">' + markup + '</g>');
-    const start = (frame / count).toFixed(7), end = ((frame + 1) / count).toFixed(7);
-    const keys = frame === 0 ? '0;' + end + ';1' : frame === count - 1 ? '0;' + start + ';1' : '0;' + start + ';' + end + ';1';
-    const values = frame === 0 ? 'visible;hidden;hidden' : frame === count - 1 ? 'hidden;visible;hidden' : 'hidden;visible;hidden;hidden';
-    playback.push('<use href="#f' + frame + '" visibility="' + (frame ? 'hidden' : 'visible') + '"><animate attributeName="visibility" calcMode="discrete" dur="' + durationMs + 'ms" repeatCount="indefinite" keyTimes="' + keys + '" values="' + values + '"/></use>');
+    const start = Math.round(frame * durationMs / count);
+    const end = Math.round((frame + 1) * durationMs / count);
+    const timing = frame === last ? 'fill="freeze"' : 'dur="' + (end - start) + 'ms"';
+    playback.push('<use href="#f' + frame + '" visibility="hidden"><set attributeName="visibility" to="visible" begin="' + start + 'ms" ' + timing + '/></use>');
   }
   const shapes = [...paths].map(([tag,id]) => tag.replace(' ', ' id="' + id + '" '));
   const title = characterId[0].toUpperCase() + characterId.slice(1) + ' · ' + motion.name;

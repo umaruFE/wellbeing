@@ -82,7 +82,8 @@
     const attrs = `data-id="${id}"`;
     let actions;
     if (isCase) actions = B('预览案例','case-preview','primary',attrs+' data-wb-button="primary"')
-      + B('制作同款','copy-case','secondary',attrs+' data-wb-button="secondary"');
+      + B('制作同款','copy-case','secondary',attrs+' data-wb-button="secondary"')
+      + (caseLibrary?.canDelete ? B('删除案例','delete-case','danger',attrs) : '');
     else actions = (published && !changed ? B(`开始授课 · V${published.version}`,'teach','primary',attrs) : B(published ? '更新授课版' : '确认授课版','review-saved','primary',attrs))
       + B('继续备课','edit','secondary',attrs) + (published&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary',attrs):'') + B(icon('more'),'more','quiet',`${attrs} class="lh-more" aria-label="${E(config.title || '未命名活动')}的更多操作"`);
     return `<article class="lh-card${isCase?' wb-case-card':''}" aria-label="${E(config.title || '未命名活动')}"><button type="button" class="lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs} aria-label="${isCase ? '预览案例' : '编辑'}：${E(config.title || '未命名活动')}">${isCase&&M.CASES.some(item=>item.id===config.id)?`<img src="assets/case-${config.id}.jpg" alt="${modeName(config.mode)}画板界面" loading="lazy">`:`<div class="doodle-word-cover">${config.words.slice(0,3).map(word=>`<span>${E(word)}</span>`).join('')||'<span>添加目标词</span>'}</div>`}${api?.cover?.('doodle',config.id,isCase?'case':'work')||''}</button><div class="lh-card-body${isCase?' wb-case-body':''}">${!isCase ? `<div class="lh-card-state"><span class="lh-status ${published ? 'ready' : 'draft'}">${published ? `授课版 V${published.version}` : '修改草稿'}</span><small>${changed ? '有修改未更新' : timeName(config.updatedAt)}</small></div>` : ''}<h2 class="lh-card-heading${isCase?' wb-case-title':''}"><button type="button" class="lh-card-title" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs}>${E(config.title || '未命名活动')}</button></h2><div class="lh-metadata">${isCase?`<span>${E(config.age)}</span>`:''}<span>${config.words.length} 个目标词</span></div><div class="lh-word-tags">${config.words.slice(0,5).map(word=>`<span>${E(word)}</span>`).join('')}${config.words.length>5?`<span>+${config.words.length-5}</span>`:''}</div><div class="lh-card-actions${isCase?' wb-case-actions':''}">${actions}</div></div></article>`;
@@ -443,6 +444,7 @@
     else if(action==='word-say')sayWord(draft.words[Number(button.dataset.index)]);
     else if(action==='new'){if(save())edit(M.blank());}
     else if(action==='copy-case')edit(M.fromCase(id,casesList()),true);
+    else if(action==='delete-case')void caseLibrary?.remove(id).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));
     else if(action==='publish-case')void caseLibrary?.publish(id).then(published=>{
       if(published){ui.tab='cases';ui.query='';ui.filter='all';render();toast('已发布到平台案例库。');}
     }).catch(error=>toast(error.message));

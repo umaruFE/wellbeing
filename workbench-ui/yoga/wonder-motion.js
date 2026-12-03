@@ -210,16 +210,15 @@
     if (!Object.prototype.hasOwnProperty.call(definitions, kind)) throw new RangeError('Unknown yoga motion pose: ' + kind);
     const numeric = Number(progress), p = Number.isNaN(numeric) ? 0 : clamp(numeric);
     const reduced = options?.reducedMotion === true;
-    const phaseIndex = reduced ? 2 : p < .14 ? 0 : p < .50 ? 1 : p < .68 ? 2 : 3;
-    const amount = reduced ? 0 : p === 1 ? 1 : p < .14 ? 1 : p < .50 ? 1 - smoother((p - .14) / .36)
-      : p < .68 ? 0 : smoother((p - .68) / .32);
+    const phaseIndex = reduced || p >= .50 ? 2 : p < .14 ? 0 : 1;
+    const amount = reduced ? 0 : 1 - smoother((p - .14) / .36);
     const positions = new Float32Array(uvs.length), field = fields[kind];
     for (let index = 0; index < uvs.length; index++) positions[index] = uvs[index] + field[index] * amount;
     return {
       positions,
       uvs: new Float32Array(uvs),
       indices: new Uint16Array(indices),
-      phase: ['prepare', 'extend', 'hold', 'return'][phaseIndex],
+      phase: ['prepare', 'extend', 'hold'][phaseIndex],
       phaseLabel: definitions[kind].phaseLabels[phaseIndex],
     };
   }

@@ -66,7 +66,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       ? Object.fromEntries(['storyTitleEn', 'storyTitleZh', 'storyContent', 'englishGoal', 'wellbeingGoal', 'outputGoal', 'materials']
           .map(key => [key, typeof input.plan[key] === 'string' ? input.plan[key].slice(0, 3000) : ''])) as YogaPlan
       : null;
-    const { title, pages } = await generateYogaDesign(scalarParams, previewPlan || existing.plan || null);
+    const editedPage = preview && input.requirements && Number.isInteger(input.editedPage) &&
+      input.editedPage >= 1 && input.editedPage <= 32 ? input.editedPage as number : undefined;
+    const { title, pages } = await generateYogaDesign(scalarParams, previewPlan || existing.plan || null, undefined, editedPage);
     if (preview) return NextResponse.json({ data: { title, pages } });
 
     const nextResult: Partial<YogaResult> = { ...existing, title: title || existing.title || work.title, pages };

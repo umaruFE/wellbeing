@@ -8,6 +8,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { headers } from 'next/headers';
+import targetRanges from './yogaTargets';
+import { yogaLanguagePrompt, longYogaSubtitles } from './yogaLanguage';
 import { getPromptPair } from '@/prompts/registry';
 import { loadWikiPage } from '@/lib/prompt-library';
 import { YOGA_POSE_LIBRARY_TEXT, findYogaPose } from '@/lib/experience/yogaPoses';
@@ -21,6 +23,7 @@ export interface YogaPage {
   subtitle: string;
   teacherLang: string;
   motionRef?: YogaMotionRef;
+  subtitleHighlights?: number[][];
   expression?: string;
   action?: string;
   /** 中文画面描述（供 AI 插图） */
@@ -239,7 +242,7 @@ export async function generateYogaPlan(params: Record<string, string>): Promise<
   if (motions.length) vars.requirements += '\n可选角色体式：' + motions.flatMap(clip => clip.pose ? [clip.pose] : []).join('、');
   const base = await getPromptPair('experience-yoga-plan', {}, vars);
   const { system, user } = { system: await withSpecDocs(base.system, 'lessonPlan', 'content'), user: base.user };
-  const raw = await callLLM(system, user, 300_000);
+  const raw = await callLLM(system + yogaLanguagePrompt(vars.age, params.languageTargets || params.goals || ''), user, 300_000);
   const parsed = parseJson<YogaPlan>(raw);
 
   if (!parsed.storyTitleEn && !parsed.storyContent) throw new Error('方案生成结果为空，请重试');
@@ -261,6 +264,7 @@ export async function generateYogaDesign(
   params: Record<string, string>,
   plan?: YogaPlan | null,
   timeout = 300_000,
+  editedPage?: number,
 ): Promise<{ title: string; pages: YogaPage[] }> {
   const vars = yogaVars(params);
   const motions = await availableYogaMotions(params);
@@ -277,8 +281,10 @@ export async function generateYogaDesign(
   const sceneContract = poses.length
     ? `\n本课使用独立的角色动作层。action 页的 pose 必须逐字选择以下可演示的体式：${poseNames.join('、')}。return 页仅在可选列表含 Savasana 时可选它，其余非动作页为 null。教师提示、故事动作和字幕均须与选中的动作一致。imagePrompt 专门用于无字背景层，仅写本课的环境、故事道具、光线和远近构图，可画情节所需的动物。留出前景地面放置角色；人物、引导角色、体式、动作箭头和标题由播放器叠加。\n`
     : '';
+  const targets = params.languageTargets || params.goals || '';
+  const languagePrompt = yogaLanguagePrompt(vars.age, targets);
   const generate = async (correction = '') => {
-    const raw = await callLLM(system + sceneContract, user + correction, timeout);
+    const raw = await callLLM(system + sceneContract + languagePrompt, user + correction, timeout);
     const parsed = parseJson<{ title?: string; pages?: YogaPage[] }>(raw);
     const pages = Array.isArray(parsed.pages) ? parsed.pages : [];
     validateYogaPages(pages);
@@ -287,16 +293,26 @@ export async function generateYogaDesign(
   const unsupported = (pages: YogaPage[]) => poses.length && pages.some(page =>
     page.type === 'action' ? !poseNames.includes(page.pose || '') :
       page.pose && !(page.type === 'return' && page.pose === 'Savasana' && poseNames.includes(page.pose)));
+  const feedback = (pages: YogaPage[]) => {
+    const long = longYogaSubtitles(pages, vars.age, targets).filter(number => !editedPage || number === editedPage);
+    return [
+      unsupported(pages) && '请逐字使用可演示体式列表中的英文全名，并同步动作口令。',
+      long.length && `第 ${long.join('、')} 页的字幕超出此年龄段的单句长度。请重写这些长句，保留教学目标。`,
+    ].filter(Boolean).join(' ');
+  };
   let parsed = await generate();
-  if (unsupported(parsed.pages)) {
-    parsed = await generate('\n上一次返回了播放器无法示范的体式。请使用可演示体式列表中的英文全名重新编排，并同步动作口令。');
-    if (unsupported(parsed.pages)) throw new Error('编排结果含有尚无角色示范的体式，请重新生成。');
+  const correction = feedback(parsed.pages);
+  if (correction) {
+    parsed = await generate('\n' + correction);
+    const remaining = feedback(parsed.pages);
+    if (remaining) throw new Error('课程编排需要调整：' + remaining);
   }
 
   const title = parsed.title || plan?.storyTitleEn || params.theme || params.title || '情境瑜伽活动';
   const pages = normalizeYogaPages(parsed.pages).map(page => {
     // The server selects the executable asset; generated text only supplies a canonical pose name.
     delete page.motionRef;
+    page.subtitleHighlights = targetRanges(page.subtitle, targets.split('\n').filter(Boolean));
     if (motions.length) page.motionRef = pageYogaMotion(page, motions);
     return page;
   });

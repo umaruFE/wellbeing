@@ -1,8 +1,8 @@
 /* Versioned illustration adapter. Existing courses keep their original renderer. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
-  else root.YogaScene = factory(root.YogaScene, root.YogaWonderCase, root.YogaWonderMotionRenderer);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (original, W, motion) {
+  else root.YogaScene = factory(root.YogaScene, root.YogaWonderCase, root.YogaWonderMotionRenderer, root.YogaModel);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (original, W, motion, model) {
   'use strict';
   const escape = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const specification = page => page?.wonder?.templateId === W.templateId && Number.isInteger(page.wonder.source)
@@ -41,6 +41,15 @@
       if (!unchangedCopy) caption = escape(page.english);
     } else if (!unchangedCopy) {
       heading = escape(page.english); caption = '';
+    }
+    if (model) {
+      // The book uses spans for line breaks. Paint only the text between those known tags.
+      const paint = text => model.highlightLanguage(text, settings);
+      const bookCopy = html => html.replace(/<\/?mark>/g,'').split(/(<\/?span>)/g)
+        .map(part => /^<\/?span>$/.test(part) ? part : paint(part)).join('');
+      if (unchangedCopy) { heading = bookCopy(heading); caption = bookCopy(caption); }
+      else if (page.kind === 'action') caption = paint(page.english);
+      else heading = paint(page.english);
     }
     return `<section class="yoga-scene yoga-wonder yw-${escape(spec.kind)}${page.kind === 'action' ? ' yw-action' : ''}${options.compact ? ' yw-compact' : ''}${page.look === 'bright' ? ' yw-bright' : ''}${!unchangedAction ? ' yw-custom-pose' : ''}${!unchangedCopy && page.kind !== 'action' ? ' yw-edited-copy' : ''}" data-yoga-scene data-wonder-source="${spec.source}" aria-label="${escape(page.title)}">
       ${options.backgroundMarkup || backgroundMarkup(page, settings, spec)}${heading ? `<h2 class="yw-headline" lang="en">${heading}</h2>` : ''}<div class="yw-mat" aria-hidden="true"></div>${actorMarkup(actor)}

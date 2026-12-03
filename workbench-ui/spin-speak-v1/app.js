@@ -6,7 +6,7 @@ const generationTimeout=225000;
 const caseLibrary=window.WBWorkbenchApi?.caseLibrary?.('spin-speak');
 const cases=()=>caseLibrary?.items??M.games;
 const readOnlyActions = new Set([
-  'module', 'platform-return', 'home', 'tab', 'mine', 'resume', 'edit', 'case-preview', 'publish-case', 'clear-search',
+  'module', 'platform-return', 'home', 'tab', 'mine', 'resume', 'edit', 'case-preview', 'publish-case', 'delete-case', 'clear-search',
   'step', 'back', 'preview-large', 'review-ready', 'teach', 'teach-current', 'export',
 ]);
 const isReadOnly = () => cloud?.readOnly === true;
@@ -73,6 +73,7 @@ function libraryResults(){
         <h3 class="wb-case-title">${E(example.game?example.title:example.name)}</h3><div class="en">${E(game.en)}</div><p>${E(example.description||game.description)}</p>
         <div class="row game-actions wb-case-actions">
           ${B('预览案例', 'case-preview', 'primary', `data-game="${E(example.id)}" data-wb-button="primary"`)}
+          ${caseLibrary?.canDelete ? B('删除案例','delete-case','danger',`data-game="${E(example.id)}"`) : ''}
           ${B('制作同款', 'use-case', 'secondary', `data-game="${E(example.id)}" data-wb-button="secondary"`)}
         </div>
       </div>
@@ -93,6 +94,7 @@ function libraryResults(){
         <div class="lh-card-actions">
         ${B(readOnly ? '查看备课' : '继续备课', item.id===draft.id ? 'resume' : 'edit', 'secondary', attrs)}
         ${item.published&&!awaiting ? B('开始授课', 'teach', 'primary', attrs) : ''}
+        ${!readOnly ? B('删除作品','delete-work','danger',`data-id="${E(item.id)}"`) : ''}
         ${item.published&&!awaiting&&index>=0&&caseLibrary?.canPublish ? B('发布为案例','publish-case','',attrs) : ''}
         </div></div></article>`;
   });
@@ -102,7 +104,7 @@ function home(){
   const sources=[['cases','案例库',cases().length],['mine','我制作的',personalEntries().length]];
   return `<main class="library-home library-main speak-library">
     <header class="lh-header wb-library-header">
-      <div><h1>口语翻翻乐</h1></div>
+      <div><h1>口语翻翻乐</h1><p>进入活动后，看到「正在收音」就朗读。读完点 COMPLETE，分数会出现在游戏下方。</p></div>
       <div class="lh-header-actions">${B(uiIcon('plus')+'新建活动','new','primary','data-wb-create')}</div>
     </header>
     <div class="lh-library-head wb-library-tools"><div class="lh-tabs wb-library-tabs" role="tablist" aria-label="活动来源">
@@ -190,7 +192,7 @@ function offlineExample(id){
 function releaseSession(owner){const key=sessionOwners.get(owner);if(key){try{sessionStorage.removeItem(key);}catch(e){}sessionOwners.delete(owner);}}
 function sessionURL(id,content,owner){releaseSession(owner);const token='s'+Date.now()+'-'+(++session);try{const key='wellbeing-six-modules-v1-speak-session:'+token;sessionStorage.setItem(key,JSON.stringify(content));sessionOwners.set(owner,key);}catch(e){throw Error('无法创建试玩快照，请检查浏览器存储后重试。');}return 'games/'+(['volume','energy'].includes(id)?id+'-v3':id)+'.html?session='+token+(id==='tempo'?'&v=152':id==='volume'?'&v=24':id==='energy'?'&v=16':'');}
 function derivedFields(){const c=draft.preview;let fields=[];if(draft.game==='energy'){fields=[['问句','question',c.question],...c.answers.map((a,i)=>[a.label,'answer-'+i,a.text])];}else if(draft.game==='flip'){fields=c.qa.flatMap((q,i)=>[['提示 '+(i+1),'hint-'+i,q.hint]]).concat([['揭晓句','reveal',c.reveal]]);}else if(draft.game==='words'){fields=c.acts.filter(a=>!a.own).map((a,i)=>['候选词 '+(i+1),'act-'+i,a.text]);}else if(draft.game==='silly'){fields=c.poolA.map((a,i)=>['动作 '+(i+1),'poolA-'+i,a.text]);}else return '';return `<div class="content-review wb-authoring-panel"><details ${draft.game==='energy'?'open':''}><summary>${draft.game==='energy'?'核对 6 档情绪答句':'调整游戏内容'}</summary><div class="wb-form-stack speak-derived-fields">${fields.map(([l,k,v])=>`<label class="derived-field wb-field"><span>${E(l)}</span><input class="text-input" data-derived="${k}" value="${E(draft.previewEdits?.[k]??v)}"></label>`).join('')}</div><div class="row speak-derived-actions">${B('应用修改并重新预览','apply-preview')}<span class="status wb-status" id="derived-status">${draft.previewDirty?'修改待应用':''}</span></div></details></div>`;}
-function previewStep(){let url='';try{url=sessionURL(draft.game,draft.preview,'inline');}catch(e){error=e.message;}return `<section class="speak-preview-step"><div class="intro wb-panel-heading"><h2>试玩一下，再带进课堂</h2><p>${game().name} · ${game().en}</p></div><div class="preview-layout"><div class="preview-column"><dialog open class="speak-preview-window" aria-label="${E(game().name)}试玩"><div class="preview-stage"><iframe src="${E(url)}" id="inline-game" title="${game().name}预览" allow="microphone"></iframe></div><div class="preview-toolbar"><span class="muted">预览中的操作不会写入授课版</span>${B('放大试玩','preview-large','','aria-expanded="false"')}</div></dialog>${derivedFields()}</div><aside class="review-panel wb-authoring-panel"><div class="wb-panel-heading"><h2>授课前核对</h2></div><ul class="speak-review-points"><li>目标语言是否正确？</li><li>抽取、翻牌和完成是否符合预期？</li><li>${draft.game==='energy'?'逐条确认情绪答句与问题匹配。':'让学生要说的内容保持清晰。'}</li></ul><label class="review-check"><input type="checkbox" id="reviewed" ${draft.reviewed?'checked':''} ${draft.previewDirty?'disabled':''}><span>我已核对内容，可以用于本课</span></label>${draft.published?'<div class="notice wb-notice">之前的授课版仍保留，确认后会新增一个版本。</div>':''}</aside></div></section>`;}
+function previewStep(){let url='';try{url=sessionURL(draft.game,draft.preview,'inline');}catch(e){error=e.message;}return `<section class="speak-preview-step"><div class="intro wb-panel-heading"><h2>试玩一下，再带进课堂</h2><p>${game().name} · ${game().en}</p></div><div class="preview-layout"><div class="preview-column"><dialog open class="speak-preview-window" aria-label="${E(game().name)}试玩"><div class="preview-stage"><iframe src="${E(url)}" id="inline-game" title="${game().name}预览" allow="microphone"></iframe></div><div class="preview-toolbar"><span class="muted">预览中的操作不会写入授课版</span>${B('放大试玩','preview-large','', 'aria-expanded="false"' + (new URLSearchParams(location.search).get('embedded') === '1' ? ' hidden' : ''))}</div></dialog>${derivedFields()}</div><aside class="review-panel wb-authoring-panel"><div class="wb-panel-heading"><h2>授课前核对</h2></div><ul class="speak-review-points"><li>目标语言是否正确？</li><li>抽取、翻牌和完成是否符合预期？</li><li>${draft.game==='energy'?'逐条确认情绪答句与问题匹配。':'让学生要说的内容保持清晰。'}</li></ul><label class="review-check"><input type="checkbox" id="reviewed" ${draft.reviewed?'checked':''} ${draft.previewDirty?'disabled':''}><span>我已核对内容，可以用于本课</span></label>${draft.published?'<div class="notice wb-notice">之前的授课版仍保留，确认后会新增一个版本。</div>':''}</aside></div></section>`;}
 function finalContent(){const c=draft.preview;switch(draft.game){case 'tempo':return c.lines;case 'volume':case 'role':return [c.line];case 'words':return [c.words.join(' '),'候选：'+c.acts.map(a=>a.text).join(' · ')];case 'energy':return [c.question,...c.answers.map(a=>a.label+' · '+a.text)];case 'silly':return [c.question,'We like ___ with ___.','动作池：'+c.poolA.map(a=>a.text).join(' · ')];default:return [...c.qa.map(q=>q.q+' → '+q.a),c.reveal];}}
 function doneStep(){
  const phase=releasePhase();
@@ -311,6 +313,20 @@ $('#app').addEventListener('click',async e=>{
  if(a==='new'){stashDraft();draft=M.initial();view='edit';persist();render();return;}
  if(a==='resume'){view='edit';render();return;}
  if(a==='preset'){rememberPreview();draft.input=M.samples[b.dataset.preset].input;draft.pack=null;M.invalidate(draft);draft.step=1;persist();render();return;}
+ if(a==='delete-case'){
+  try { if(await caseLibrary?.remove(b.dataset.game)) render(); } catch(e) { notify(e.message); }
+  return;
+ }
+ if(a==='delete-work'){
+  const id=b.dataset.id;
+  if(!window.confirm('确定删除这份口语作品及其授课版？'))return;
+  const previous=saved,previousDraft=draft;
+  saved=saved.filter(item=>item.id!==id);
+  if(draft.id===id)draft=M.initial();
+  if(!persist()){saved=previous;draft=previousDraft;}
+  render();
+  return;
+ }
  if(a==='publish-case'){
   const item=saved[+b.dataset.index];
   try{if(item&&await caseLibrary?.publish(item.id)){tab='cases';query='';render();notify('已发布到平台案例库。');}}catch(e){notify(e.message);}
@@ -327,7 +343,7 @@ $('#app').addEventListener('click',async e=>{
  }
  if(a==='case-preview'){
   const item=caseLibrary?caseLibrary.find(b.dataset.game):offlineExample(b.dataset.game);
-  if(item)openPlayer(item.game||item.id,item.preview,item.title);
+  if(item)openPlayer(item.game||item.id,item.preview,item.title,false);
   return;
  }
  if(a==='step'){const n=+b.dataset.step;if(canStep(n))move(n);return;}
@@ -466,7 +482,7 @@ function initialize(){
   const data=JSON.parse(lastStored||'null');
   if(data){
    if(!data.draft||!Array.isArray(data.items))throw Error('活动数据格式有误。');
-   saved=data.items;draft=data.draft;
+   saved=data.items;draft=data.draft.id ? data.draft : M.initial();
    cloud?.importLocal();
   }
  }catch(e){storageError='已有内容未能读取，当前编辑不会覆盖原记录。';}

@@ -4,21 +4,89 @@
 
   const scriptURL = document.currentScript?.src || new URL('pose-tester.js', root.location.href).href;
   const localURL = path => new URL(path, scriptURL).href;
-  const HOLD_MS = 600, FRAME_INTERVAL = 100, MAX_FRAME_GAP = 350;
+  const HOLD_MS = 420, FRAME_INTERVAL = 75, MAX_FRAME_GAP = 850;
+  const gestureNames = { left: '举左手', right: '举右手', both: '举双手', squat: '下蹲', clap: '合掌', balance: '保持平衡' };
 
-  async function createLocalDetector() {
-    const vision = await import(localURL('./vendor/tasks-vision/vision_bundle.mjs'));
-    const files = await vision.FilesetResolver.forVisionTasks(localURL('./vendor/tasks-vision/wasm'));
-    return vision.PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: localURL('./models/pose_landmarker_lite.task'), delegate: 'CPU' },
-      runningMode: 'VIDEO', numPoses: 2,
-      minPoseDetectionConfidence: 0.6, minPosePresenceConfidence: 0.6,
-      minTrackingConfidence: 0.6, outputSegmentationMasks: false,
+  const downloadListeners = new Set();
+  let resourcePromise, downloadMessage = '';
+  function loadResources() {
+    if (resourcePromise) return resourcePromise;
+    const controller = new AbortController();
+    const loaded = {engine:0, model:0}, sizes = {engine:0, model:0};
+    async function asset(url, key) {
+      let timer;
+      const heartbeat = () => {
+        root.clearTimeout(timer);
+        timer = root.setTimeout(() => controller.abort(), 90000);
+      };
+      heartbeat();
+      try {
+        const response = await fetch(url, {signal:controller.signal, cache:'force-cache'});
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        sizes[key] = Number(response.headers.get('content-length')) || 0;
+        if (!response.body?.getReader) return await response.blob();
+        const reader = response.body.getReader(), chunks = [];
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          heartbeat();
+          chunks.push(value); loaded[key] += value.length;
+          const total = sizes.engine + sizes.model;
+          const bytes = loaded.engine + loaded.model;
+          const progress = sizes.engine && sizes.model ? Math.min(100, Math.floor(bytes / total * 100)) + '%'
+            : (bytes / 1048576).toFixed(1) + ' MB';
+          const message = '正在下载动作识别资源 ' + progress;
+          if (message !== downloadMessage) {
+            downloadMessage = message;
+            for (const listener of downloadListeners) listener(message);
+          }
+        }
+        return new Blob(chunks);
+      } finally { root.clearTimeout(timer); }
+    }
+    const engine = (async () => {
+      const vision = await import(localURL('./vendor/tasks-vision/vision_bundle.mjs'));
+      const files = await vision.FilesetResolver.forVisionTasks(localURL('./vendor/tasks-vision/wasm'));
+      const binary = await asset(files.wasmBinaryPath + '?v=0.10.21', 'engine');
+      return {vision, files, binary};
+    })();
+    const model = asset(localURL('./models/pose_landmarker_lite.task?v=59929e1d'), 'model')
+      .then(async blob => new Uint8Array(await blob.arrayBuffer()));
+    resourcePromise = Promise.all([engine, model]).catch(error => {
+      controller.abort(); resourcePromise = null; downloadMessage = ''; throw error;
     });
+    return resourcePromise;
+  }
+
+  async function createLocalDetector(onProgress, onInitialize, isActive) {
+    downloadListeners.add(onProgress);
+    let resources;
+    try {
+      onProgress(downloadMessage || '正在下载动作识别资源…');
+      resources = await loadResources();
+    } finally { downloadListeners.delete(onProgress); }
+    if (!isActive()) return null;
+    onInitialize();
+    const [{vision, files, binary}, modelAssetBuffer] = resources;
+    const wasmURL = URL.createObjectURL(binary.slice(0, binary.size, 'application/wasm'));
+    try {
+      return await vision.PoseLandmarker.createFromOptions({...files, wasmBinaryPath:wasmURL}, {
+        baseOptions: { modelAssetBuffer, delegate:'CPU' },
+        runningMode:'VIDEO', numPoses:2,
+        minPoseDetectionConfidence:.5, minPosePresenceConfidence:.5,
+        minTrackingConfidence:.5, outputSegmentationMasks:false,
+      });
+    } finally { URL.revokeObjectURL(wasmURL); }
+  }
+
+  // Load the two static resources while the class is on the start screen.
+  // Camera permission continues to be requested only by the Start action.
+  if (document.getElementById?.('root') && /\/classroom\//.test(root.location.pathname)) {
+    loadResources().catch(() => {});
   }
 
   function create({ onState = () => {}, onLandmarks = () => {}, acquireStream,
-    getQuestion, onAnswer, createDetector = createLocalDetector, modelTimeoutMs = 25000 } = {}) {
+    getQuestion, onAnswer, createDetector = createLocalDetector, modelTimeoutMs = 90000 } = {}) {
     let state = { status: 'idle', message: getQuestion ? '开始游戏后，用动作选择分类。' : '点击测试，跟随示意图做动作。', progress: 0, cameraLive: false };
     let active = null, disposed = false;
     const publish = (status, message, progress = 0, cameraLive = false) => {
@@ -53,6 +121,18 @@
         else if (value.status === 'off') finish('stopped', value.message || '测试已停止。');
       },
     });
+    // A larger foreground pupil can answer even when a distant person is also visible.
+    // Similar-sized people still require a single participant in the camera area.
+    function participants(people, aspect) {
+      if (people.length < 2) return people;
+      const ranked = people.map(points => {
+        const a=points[11], b=points[12];
+        const size=a && b && a.visibility >= .42 && b.visibility >= .42
+          ? Math.hypot((a.x-b.x)*aspect,a.y-b.y) : 0;
+        return {points,size};
+      }).sort((a,b)=>b.size-a.size);
+      return ranked[0].size > 0 && ranked[0].size > ranked[1].size * 1.5 ? [ranked[0].points] : people;
+    }
     function resetHold(run) {
       run.holdSince = null;
       run.matches = 0;
@@ -70,11 +150,21 @@
         publish('tracking', '摄像头已就绪。', 0, true);
         return;
       }
+      const separateClap = question.actions.includes('clap');
       const poses = people.length === 1 ? question.actions.map(gesture => ({
-        gesture, ...root.MMClassroomPoseClassifier.evaluate(people[0], { gesture, seated: question.seated, aspectRatio }),
+        gesture, ...root.MMClassroomPoseClassifier.evaluate(people[0], { gesture, seated: question.seated, aspectRatio, separateClap }),
       })) : [];
       const matches = poses.filter(pose => pose.matched);
-      const gesture = matches.length === 1 ? matches[0].gesture : null;
+      // Bent knees can coexist with a deliberate hand signal. The raised hands take priority.
+      const raisedHand = matches.some(pose => ['left', 'right', 'both'].includes(pose.gesture));
+      const choices = raisedHand ? matches.filter(pose => pose.gesture !== 'squat') : matches;
+      const gesture = choices.length === 1 ? choices[0].gesture : null;
+      const name = gesture === 'squat' && question.seated ? '双手放在腿上' : gestureNames[gesture];
+      const unavailable = people.length !== 1 || poses.every(pose => pose.status === 'missing');
+      const guidance = people.length > 1 ? '画面中请只保留一位同学。'
+        : !people.length ? '请站到摄像头前，让身体进入画面。'
+        : choices.length > 1 ? '请一次只做一个分类动作。'
+        : unavailable ? poses[0]?.message : '请按分类筐的图示做动作，举手时让手腕高过肩膀。';
       // A held answer can cross a card boundary. Rearm after a visible release
       // or accept a different sustained move, including a correction on this card.
       if (run.latched && poses.find(pose => pose.gesture === run.latched)?.status === 'adjust') {
@@ -86,21 +176,22 @@
       // A player may lower their arms while the previous card flies to its tray.
       if (!question.accept) {
         resetHold(run);
-        publish('tracking', '摄像头已就绪。', 0, true);
+        if (question.preview) {
+          publish(unavailable ? 'waiting' : 'tracking', gesture ? '已识别' + name + '，点击开始游戏即可答题。' : guidance, 0, true);
+        } else {
+          publish('tracking', '摄像头已就绪。', 0, true);
+        }
         return;
       }
       if (!gesture || gesture === run.latched) {
+        if (!gesture && !matches.length && run.candidate && now - run.lastMatch < 160) return;
         resetHold(run);
-        const message = people.length > 1 ? '画面中请只保留一位同学。'
-          : !people.length ? '请站到摄像头前，让身体进入画面。'
-          : gesture ? '请先放松，再做下一个动作。'
-          : matches.length > 1 ? '请一次只做一个分类动作。'
-          : poses.every(p => p.status === 'missing') ? poses[0]?.message : '请做出所选分类对应的动作。';
-        publish('tracking', message, 0, true);
+        publish(unavailable ? 'waiting' : 'tracking', gesture ? '已识别' + name + '，请先放松再做下一个动作。' : guidance, 0, true);
         return;
       }
       if (run.candidate !== gesture) resetHold(run);
       run.candidate = gesture;
+      run.lastMatch = now;
       run.holdSince ??= now;
       run.matches++;
       const progress = Math.min(1, (now - run.holdSince) / HOLD_MS);
@@ -110,7 +201,7 @@
         resetHold(run);
         onAnswer(gesture, key);
       } else {
-        publish('holding', '请保持这个动作…', progress, true);
+        publish('holding', '已识别' + name + '，请保持片刻…', progress, true);
       }
     }
     function schedule(run) {
@@ -144,7 +235,7 @@
         // detectForVideo is synchronous; never overlap inferences or count a frame twice.
         const result = run.detector.detectForVideo(video, now);
         if (active !== run || disposed) return;
-        const people = result?.landmarks || [];
+        const people = participants(result?.landmarks || [], video.videoWidth / video.videoHeight);
         const landmarks = people.length === 1 ? people[0] : null;
         onLandmarks(landmarks);
         if (getQuestion) {
@@ -200,11 +291,15 @@
       camera.start(video).then(opened => {
         if (active !== run || disposed) return;
         if (!opened) { finish('error', camera.getState().message || '摄像头未能开启，请重试。'); return; }
-        publish('loading', '正在载入动作识别，请稍候…', 0, true);
-        run.timeout = root.setTimeout(() => {
-          if (active === run) finish('error', '动作识别载入超时，请重新开启摄像头。');
-        }, modelTimeoutMs);
-        Promise.resolve().then(() => createDetector()).then(detector => {
+        const report = message => { if (active === run) publish('loading', message, 0, true); };
+        const initialize = () => {
+          report('资源已就绪，正在启动动作识别…');
+          run.timeout = root.setTimeout(() => {
+            if (active === run) finish('error', '动作识别引擎启动超时，请重试。');
+          }, modelTimeoutMs);
+        };
+        if (createDetector !== createLocalDetector) initialize();
+        Promise.resolve().then(() => createDetector(report, initialize, () => active === run)).then(detector => {
           if (active !== run || disposed) { closeDetector(detector); return; }
           root.clearTimeout(run.timeout);
           if (!detector || typeof detector.detectForVideo !== 'function') {
@@ -217,8 +312,10 @@
           run.resolveStart?.(true);
           run.resolveStart = null;
           schedule(run);
-        }).catch(() => {
-          if (active === run && !disposed) finish('error', '动作识别组件未能载入，请重新进入课堂后重试。');
+        }).catch(error => {
+          if (active === run && !disposed) finish('error', run.timeout
+            ? '动作识别引擎未能启动，请检查浏览器是否支持 WebGL，再点重试。'
+            : error?.name === 'AbortError' ? '动作识别资源下载中断，请检查网络后重试。' : '无法下载动作识别资源，请检查网络后重试。');
         });
       }).catch(() => {
         if (active === run && !disposed) finish('error', '摄像头未能开启，请重试。');

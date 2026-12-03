@@ -11,13 +11,13 @@
   },
   "generator": {
     "path": "scripts/package-workbench.py",
-    "sha256": "4e1b8facb02de47e31168dcaccaf582d1124d381000d03f7eebf068cbbd3c794"
+    "sha256": "39288c59d0937ed179b9df50ee805b27928d43b2c0141270dca52fd216e95329"
   },
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "0825cd392bcbe363e2e3f78a219058780a964bfcdc7139ec7616e24e7ad627bf",
-      "bytes": 755650,
+      "sha256": "53839bce7ea89c4d80ececd7e5d07a0ec1558a0660341b72619487bf5c75ede9",
+      "bytes": 755812,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -131,21 +131,21 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
-          "bytes": 28144
+          "sha256": "c631cb212b49372670303edb77fc06664e7d7fd140b17a8ca43c53509aa7d854",
+          "bytes": 28283
         },
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "c8af8e786c613d3de72675a761073a0533d83fe6c4c83ef2264b2c64bb1dcb07",
-          "bytes": 15940
+          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
+          "bytes": 16623
         }
       ]
     },
     "music": {
       "file": "music.html",
-      "sha256": "5b02cf10a5b85c4b709841df52303d6179d9c3dbfe018865517e5fff2e2298af",
-      "bytes": 4573676,
+      "sha256": "4a07f140d55356ff06956fe85db7d1b9fb97deccfdecb247db2ef312023a10c2",
+      "bytes": 4578173,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -278,21 +278,21 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
-          "bytes": 28144
+          "sha256": "8723e6ea5bd38104fe6133000a1938b98dbbc2e297e294374f2ad83c9e8ff331",
+          "bytes": 27102
         },
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "c8af8e786c613d3de72675a761073a0533d83fe6c4c83ef2264b2c64bb1dcb07",
-          "bytes": 15940
+          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
+          "bytes": 16623
         }
       ]
     },
     "yoga": {
       "file": "yoga.html",
-      "sha256": "a33fda7e6f358059acdcea723749c28a2329dcbcd52c051815a6f0f514a28694",
-      "bytes": 6503906,
+      "sha256": "9cc13f1ca761082af6cfbf7136a1c5fc54c780d5215353f292e3becf29d1317e",
+      "bytes": 6509768,
       "extractedDocument": {
         "sha256": "580890f00d665a5ee678c4642cc0a438f5530023d0cb7aa0fe19afb46dcf931d",
         "bytes": 6406089
@@ -415,8 +415,8 @@
         "localFiles": [
           {
             "path": "workbench-ui/yoga/model.js",
-            "sha256": "ab7127d7496dfc0851c239b22d85934be3ae958e422f10644599f25284f4a4ff",
-            "bytes": 2895094
+            "sha256": "d7240db63205b4cbd666423da73ee7981df4de169af42f53cff5c9e01a490f82",
+            "bytes": 2898059
           },
           {
             "path": "workbench-ui/yoga/library.js",
@@ -425,8 +425,8 @@
           },
           {
             "path": "workbench-ui/yoga/app.js",
-            "sha256": "85807050cc2f1e5d8aab05ecb1456d840fcaeab78a6e03769770e7cd0a788eed",
-            "bytes": 1687855
+            "sha256": "6fa47105519e2d1c7541a3c24b6929589a2409f1604c69d0bb0a9886e447e4ba",
+            "bytes": 1689783
           },
           {
             "path": "workbench-ui/yoga/wonder-case.js",
@@ -435,8 +435,8 @@
           },
           {
             "path": "workbench-ui/yoga/wonder-motion.js",
-            "sha256": "c9965ab1446774a228e1dcd4c8fe20d5b4e2ea4f2408ef49c80feb953b3f89de",
-            "bytes": 11041
+            "sha256": "d31a9636d1a807165fffde4a99b430aefb5adbcd4b28c78e1511954319d56fa8",
+            "bytes": 10929
           },
           {
             "path": "workbench-ui/yoga/wonder-motion-renderer.js",
@@ -445,13 +445,18 @@
           },
           {
             "path": "workbench-ui/yoga/wonder-scene.js",
-            "sha256": "da658469c3482192f2e7dcdb4e94ff060d652a98dcf86378ce7ced21359defbe",
-            "bytes": 5054
+            "sha256": "9a08cba5a0db169437f81ff950ffff8128782287b3749ffb9f8d52d9091d7363",
+            "bytes": 5621
           },
           {
             "path": "workbench-ui/yoga/wonder-scene.css",
             "sha256": "f845a7d8ba3a0802a9a85ea2f506282f5c0a1fb7d35c7d4ec710824b196fc667",
             "bytes": 7089
+          },
+          {
+            "path": "workbench-ui/yoga/playback.js",
+            "sha256": "d87266265c43f367f84b28d7713748fd66fa89bfa348f5599e1a7287fca3e7f7",
+            "bytes": 7889
           }
         ],
         "assetManifest": {
@@ -610,20 +615,26 @@
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "c8af8e786c613d3de72675a761073a0533d83fe6c4c83ef2264b2c64bb1dcb07",
-          "bytes": 15940
+          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
+          "bytes": 16623
         },
         {
           "file": "yoga-course-scene.js",
           "source": "workbench-ui/yoga/course-scene.js",
-          "sha256": "b850fd5318facd3aa3396bce4969e43fc5dc4ffc0703ad180c6c5bb24b14e4e9",
-          "bytes": 3247
+          "sha256": "f1e3b7ca83a0fbe9b0d42e21c69f5b4e01d2e42ceb7a6a06a3f01879abeb7db3",
+          "bytes": 3296
         },
         {
           "file": "yoga-existing-backend.js",
           "source": "workbench-ui/yoga/existing-backend.js",
-          "sha256": "1d1e62cd8705750c3b080952dd62966041da1d638d65500305ac698afd844729",
-          "bytes": 16828
+          "sha256": "faab435b5359b2a7b389af0e92ae4066e523ba5a44bd4328043db26dd12cf84b",
+          "bytes": 18304
+        },
+        {
+          "file": "yoga-targets.js",
+          "source": "api/src/lib/experience/yogaTargets.js",
+          "sha256": "ab7994bd8de47502b6f5e6a692b8cb9a3d5896835a23ce53c110b6516aa0b9a0",
+          "bytes": 1974
         }
       ]
     }
@@ -1208,8 +1219,8 @@
     {
       "path": "starlight-preview.html",
       "source": "prototype/prep-workbench-six-modules-v1/starlight-preview.html",
-      "sha256": "fd2444ce63052f454efd701f059e9a7038748fea2b90589d495da3213e6c601d",
-      "bytes": 3045779,
+      "sha256": "3d57517a186520be018157b616dbb92bca83ac1fffeb5bdbc454eea39298f144",
+      "bytes": 3048261,
       "maintainedSource": "public/workbench-v6/starlight-preview.html"
     }
   ],
@@ -1235,8 +1246,8 @@
     "move-match"
   ],
   "totals": {
-    "generatedFilesExcludingManifest": 128,
-    "bytesExcludingManifest": 97333428,
+    "generatedFilesExcludingManifest": 129,
+    "bytesExcludingManifest": 97349571,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1244,26 +1255,32 @@
     {
       "file": "song-music-backend.js",
       "source": "workbench-ui/song-music-backend.js",
-      "sha256": "eb35b56c10a479a4d3d7c3ca90ff42bc364088900d1c2c5df45d8e5468462f69",
-      "bytes": 28144
+      "sha256": "8723e6ea5bd38104fe6133000a1938b98dbbc2e297e294374f2ad83c9e8ff331",
+      "bytes": 27102
     },
     {
       "file": "workbench-api.js",
       "source": "workbench-ui/workbench-api.js",
-      "sha256": "c8af8e786c613d3de72675a761073a0533d83fe6c4c83ef2264b2c64bb1dcb07",
-      "bytes": 15940
+      "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
+      "bytes": 16623
     },
     {
       "file": "yoga-course-scene.js",
       "source": "workbench-ui/yoga/course-scene.js",
-      "sha256": "b850fd5318facd3aa3396bce4969e43fc5dc4ffc0703ad180c6c5bb24b14e4e9",
-      "bytes": 3247
+      "sha256": "f1e3b7ca83a0fbe9b0d42e21c69f5b4e01d2e42ceb7a6a06a3f01879abeb7db3",
+      "bytes": 3296
     },
     {
       "file": "yoga-existing-backend.js",
       "source": "workbench-ui/yoga/existing-backend.js",
-      "sha256": "1d1e62cd8705750c3b080952dd62966041da1d638d65500305ac698afd844729",
-      "bytes": 16828
+      "sha256": "faab435b5359b2a7b389af0e92ae4066e523ba5a44bd4328043db26dd12cf84b",
+      "bytes": 18304
+    },
+    {
+      "file": "yoga-targets.js",
+      "source": "api/src/lib/experience/yogaTargets.js",
+      "sha256": "ab7994bd8de47502b6f5e6a692b8cb9a3d5896835a23ce53c110b6516aa0b9a0",
+      "bytes": 1974
     }
   ]
 }

@@ -1,10 +1,11 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export function PictureBookPresentation({ pages, title, music, trigger, onExit }) {
   const { t } = useTranslation();
-  const dialogRef = React.useRef(null);
+  const screenRef = React.useRef(null);
   const audioRef = React.useRef(null);
   const [index, setIndex] = React.useState(0);
   const [failedImage, setFailedImage] = React.useState('');
@@ -12,22 +13,28 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
   const page = pages[index];
 
   React.useLayoutEffect(() => {
-    const dialog = dialogRef.current;
+    const background = document.getElementById('root');
+    const wasInert = background?.inert;
+    const previousOverflow = document.body.style.overflow;
+    if (background) background.inert = true;
+    document.body.style.overflow = 'hidden';
+    screenRef.current?.focus({preventScroll:true});
     const audio = audioRef.current;
-    dialog.showModal();
     if (audio) {
       audio.volume = 0.35;
       audio.play().catch(() => { /* Manual playback remains available. */ });
     }
     return () => {
       audio?.pause();
-      dialog.close();
+      if (background) background.inert = wasInert;
+      document.body.style.overflow = previousOverflow;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [trigger]);
 
   const turnPage = delta => setIndex(current => Math.max(0, Math.min(pages.length - 1, current + delta)));
   const handleKey = event => {
+    if (event.key === 'Escape') { event.preventDefault(); onExit(); return; }
     if (event.target === audioRef.current || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -35,9 +42,9 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
   };
   const showImage = page.image && page.image !== failedImage;
 
-  return (
-    <dialog ref={dialogRef} className="pbv2-presentation" aria-labelledby="pbv2-teaching-title"
-      onKeyDown={handleKey} onCancel={event => { event.preventDefault(); onExit(); }}>
+  return createPortal(
+    <main ref={screenRef} className="picture-book-studio-v2 pbv2-presentation" tabIndex={-1}
+      aria-labelledby="pbv2-teaching-title" onKeyDown={handleKey}>
       <header className="pbv2-presentation-header">
         <h2 id="pbv2-teaching-title">{title}</h2>
         <button type="button" data-wb-button="secondary" onClick={onExit}>
@@ -69,6 +76,6 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
             onError={() => setMusicError(true)} onCanPlay={() => setMusicError(false)} />
         </div>}
       </footer>
-    </dialog>
+    </main>, document.body
   );
 }

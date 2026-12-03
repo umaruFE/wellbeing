@@ -290,7 +290,7 @@
     const lesson = t.lesson || t;
     const count = t.lesson ? lesson.items.length : caseQuestionCount(t.id);
     const illustration = !t.lesson && caseIllustrations.get(t.id);
-    return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('制作同款','create',{id:t.id,caseAction:true})}</div></div></article>`;
+    return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('制作同款','create',{id:t.id,caseAction:true})}${caseLibrary?.canDelete?btn('删除案例','delete-case',{id:t.id,variant:'danger',caseAction:true}):''}</div></div></article>`;
   }
   function libraryResults(activities){
     const cases=libraryTab==='cases', source=cases?templates:activities;
@@ -309,7 +309,7 @@
       return `<article class="lh-card mm-work-card">${themeCover(lesson, null, a.id, 'work')}<div class="lh-card-body wb-work-body">
         <h3>${esc(lesson.title||'未命名活动')}</h3>
         <div class="lh-metadata"><span>${lesson.items.length} 题</span><span class="${release&&!releasePending(release)&&!M.isDirty(a)?'lh-status ready':''}">${releasePending(release)?'授课版待同步':release?(M.isDirty(a)?'草稿有未确认修改':`授课版 V${release.number}`):'草稿'}</span></div>
-        <div class="lh-card-actions">${btn('继续备课','edit',{id:a.id})}${release&&!releasePending(release)&&caseLibrary?.canPublish?btn('发布为案例','publish-case',{id:a.id}):''}${release&&!releasePending(release)?btn('开始授课','choose-release',{id:a.id,variant:resume?'':'primary',icon:'play'}):''}${resume?btn(resume.status==='complete'?'查看课堂结果':'继续课堂','resume-session',{id:resume.id,variant:'primary'}):''}</div>
+        <div class="lh-card-actions">${btn('继续备课','edit',{id:a.id})}${!cloud?.readOnly?btn('删除作品','delete-work',{id:a.id,variant:'danger'}):''}${release&&!releasePending(release)&&caseLibrary?.canPublish?btn('发布为案例','publish-case',{id:a.id}):''}${release&&!releasePending(release)?btn('开始授课','choose-release',{id:a.id,variant:resume?'':'primary',icon:'play'}):''}${resume?btn(resume.status==='complete'?'查看课堂结果':'继续课堂','resume-session',{id:resume.id,variant:'primary'}):''}</div>
       </div></article>`;
     }).join('')}</div>`;
   }
@@ -961,6 +961,12 @@
       case 'module':await Platform.requestModule(node.dataset.module);break;
       case 'platform-return':await Platform.returnToPlatform();break;
       case 'nav':Platform.toggleNav();break;
+      case 'delete-case':
+        if(await caseLibrary?.remove(id)){templates=caseLibrary.items;renderLibrary();}
+        break;
+      case 'delete-work':
+        if(!cloud?.readOnly && window.confirm('确定删除这份分类作品及其课堂记录？')){repo.remove(id);renderLibrary();}
+        break;
       case 'publish-case':{
         if(await caseLibrary?.publish(id)){templates=caseLibrary.items;libraryTab='cases';libraryQuery='';renderLibrary();toast('已发布到平台案例库。');}
         break;

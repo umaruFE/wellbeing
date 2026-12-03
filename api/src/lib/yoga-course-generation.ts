@@ -50,7 +50,7 @@ async function run(workId: number, userId: string, attempt: string, params: Para
 }
 
 export async function beginYogaCourse(workId: number, userId: string, params: Params) {
-  const inputHash = createHash('sha256').update(JSON.stringify(params, Object.keys(params).sort())).digest('hex');
+  const inputHash = createHash('sha256').update('age-graded-subtitles-v1\n').update(JSON.stringify(params, Object.keys(params).sort())).digest('hex');
   const attempt = randomUUID();
   const row = await withYogaWorkWrite(async client => {
     // Serialize the first insert as well as retries from simultaneous tabs.

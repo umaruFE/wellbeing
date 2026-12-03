@@ -1,6 +1,10 @@
 // Interface copy owned by the packaged workbenches. Activity names, descriptions,
 // lyrics, word cards and other lesson content are rendered by their controllers.
 const copy = {
+  '正在准备英语配音…': 'Preparing the narration…',
+  '重新生成本页配音': 'Regenerate this page’s narration',
+  '删除作品': 'Delete work',
+  '删除案例': 'Delete example',
   '返回案例库': 'Back to examples',
   '退出预览': 'Exit preview',
   '退出试玩': 'Exit game preview',

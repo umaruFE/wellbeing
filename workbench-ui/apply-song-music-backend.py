@@ -593,6 +593,69 @@ def song_activity_language(text):
                    "if(e.data?.type==='wellbeing:language')setActivityLanguage(e.data.language);else if(e.data?.type==='wellbeing:visibility'")
 
 
+def music_work_removal(text):
+    if "case 'entry-delete':" in text:
+        return text
+    text = replace(text, """B('重命名','entry-rename','',`data-entry="${E(id)}"`)""",
+                   """(musicBackend?.readOnly?'':B('删除作品','entry-delete','danger',`data-entry="${E(id)}"`))+B('重命名','entry-rename','',`data-entry="${E(id)}"`)""")
+    return replace(text, "case 'entry-more':", """case 'entry-delete':{
+  const id=el.dataset.entry,item=entryData(id,'mine');
+  if(!item||musicBackend?.readOnly||!window.confirm('确定删除「'+L.name(item,M)+'」及其授课版？'))break;
+  el.disabled=true;
+  (async()=>{
+    if(musicBackend)await musicBackend.remove(item);
+    const latest=L.load(localStorage,WORKS,KEY);
+    latest.items=latest.items.filter(work=>work.activityId!==id);
+    if(latest.lastId===id)latest.lastId=latest.items[0]?.activityId||null;
+    localStorage.setItem(WORKS,JSON.stringify(latest));works=latest;
+    dialog.close();render();
+  })().catch(error=>{el.disabled=false;toast(error.message);});
+  break;
+}
+case 'entry-more':""")
+
+
+def case_removal(module, text):
+    if "caseLibrary?.remove(" in text:
+        return text
+    action = "copy" if module == "song" else "entry-copy"
+    copy = f"""B('制作同款','{action}','secondary',attrs+' data-wb-button="secondary"')"""
+    # The music detail dialog shares this copy button. Add management only to the library card.
+    suffix = ":personalEntryActions(data,attrs,true)" if module == "music" else ":(d.lines.length?"
+    text = replace(text, copy + suffix, copy + "+(caseLibrary?.canDelete?B('删除案例','delete-case','danger',attrs):'')" + suffix)
+    if module == "song":
+        return replace(text, "else if(a==='publish-case')", "else if(a==='delete-case'){if(await caseLibrary?.remove(b.dataset.template))render();}\nelse if(a==='publish-case')")
+    return replace(text, "case 'publish-case':", "case 'delete-case':void caseLibrary?.remove(el.dataset.entry).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));break;\ncase 'publish-case':")
+
+
+def fixed_beats(module_text):
+    if 'function beatSlotEditor(' in module_text:
+        return module_text
+    text = module_text.replace("风格与时长","风格与拍数").replace("目标时长","整首拍数").replace("整首拍数用于指导创作，实际时长在生成后核对。","4 拍可用 1–2 个英文关键词，8 拍可用 1–4 个。").replace("至少填写一个语言目标。","每项填写一个英文关键词。4 拍最多 2 个，8 拍最多 4 个。").replace("输入词汇、短语、句型或语法点，按回车添加","输入一个英文关键词，按回车添加")
+    text = text.replace('<details class="creation-more creation-music">','<details open class="creation-more creation-music">')
+    text = text.replace("function generateSong(repeat=false) {","function generateSong(repeat=false) {\n  if(!musicBackend){toast('请登录并连接后台后生成定拍歌曲。');return;}")
+    controls = (Path(__file__).parent / "music/beat-slots.js").read_text()
+    text = replace(text, 'function moverClassroomBody(){', controls + '\nfunction moverClassroomBody(){')
+    text = replace(text, "return window.WBMoverClassroom.render({draft:d,", "return '<div data-beat-layout>'+moverBeatStrip()+window.WBMoverClassroom.render({draft:d,")
+    text = replace(text, "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName});", "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName})+'</div>';")
+    text = replace(text, "const workspace=app.querySelector('[data-mover-classroom]');","const workspace=app.querySelector('[data-beat-layout]');")
+    text = replace(text, "function syncPlayback(){","function syncPlayback(){\n  syncBeatCircles();")
+    text = replace(text,"type==='action'?characterControl:''","type==='action'?characterControl+beatSlotEditor(character):''")
+    text = replace(text, "case 'toggle-mover-character':", "case 'fill-beat-slots':void fillBeatSlots(el);break;\ncase 'toggle-mover-character':")
+    text = replace(text, "function input(e){const el=e.target,k=el.dataset.input;", """function input(e){const el=e.target,k=el.dataset.input;
+if(el.hasAttribute('data-beat-slot')){const char=M.moverCharacter(d),slots=[...beatSlots(char)];slots[Number(el.dataset.beatSlot)]=el.value;d.moverSlots={...d.moverSlots,[char]:slots};mark();return;}""")
+    return text
+
+
+def beat_model(text):
+    if "duration:['4 拍','8 拍']" in text:
+        return text
+    text = text.replace("duration:['约 1 分钟','约 2 分钟','约 3 分钟']", "duration:['4 拍','8 拍']").replace("duration:'约 1 分钟'", "duration:'4 拍'")
+    text = replace(text, "if(Object.prototype.hasOwnProperty.call(raw||{},'languageGoals'))", "if(!creationOptions.duration.includes(result.duration))result.duration='8 拍';\n    if(Object.prototype.hasOwnProperty.call(raw||{},'languageGoals'))")
+    return replace(text, "if(!LanguageGoals.read(c).length)errors.languageGoals='请填写至少一个语言目标。';", """const keywords=LanguageGoals.read(c),limit=c.duration==='4 拍'?2:4;
+    if(!keywords.length || keywords.length>limit || keywords.some(word=>!/^[a-z]{1,18}$/i.test(word)))errors.languageGoals='每项填一个英文单词，本曲需要 1–'+limit+' 个关键词。';""")
+
+
 def patch(module, document):
     marker = '/* workbench-song-music-backend */'
     if module == 'song':
@@ -606,12 +669,15 @@ def patch(module, document):
         if 'WBExampleSearchText' not in document:
             document = script(document, 'song/app.js', lambda body: replace(body, "list.filter(({d})=>(!query||[d.title,",
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
-        return script(document, 'song/app.js', song_activity_language)
+        return script(document, 'song/app.js', lambda body: case_removal(module, song_activity_language(body)))
     if module == 'music':
+        document = script(document,'model.js',beat_model)
+        if 'data-beat-styles' not in document:
+            document = document.replace('</head>','<style data-beat-styles>'+ (Path(__file__).parent / 'music/beat-slots.css').read_text()+'</style></head>',1)
         document = script(document, 'lyric-audio.js', seekable_music_audio)
         document = script(document, 'app.js', lambda body: targeted_work(module, compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body)))))))).replace('window.WBWorkbenchApi.readOnly','musicBackend.readOnly'))
         if 'WBExampleSearchText' not in document:
             document = script(document, 'library.js', lambda body: replace(body, "(!query.trim()||[meta.title,",
                 "(!query.trim()||[meta.source==='library'?root.WBExampleSearchText?.('entry',meta.id,meta.title,meta.goal,meta.kindName):'',meta.title,"))
-        return script(document, 'app.js', music_case_preview)
+        return script(document, 'app.js', lambda body: fixed_beats(music_work_removal(case_removal(module, music_case_preview(body)))))
     raise ValueError(f"Unsupported song/music module: {module}")

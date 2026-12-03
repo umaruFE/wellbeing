@@ -163,7 +163,7 @@ body{
     <div class="foot">
       <div class="ftip" id="ftip">Flip a card — if it answers the question, say the answer out loud.</div>
       <button class="keybtn" id="keyBtn">👀 ANSWER KEY (TEACHER)</button>
-      <button class="big ghost" id="okBtn" disabled>✓ CORRECT</button>
+      <button class="big ghost" id="okBtn" disabled>✓ COMPLETE</button>
     </div>
 
     <div class="rv" id="rv">
@@ -187,7 +187,7 @@ body{
         <ol>
           <li><span class="n">1</span><div>每道题弹出时会<b>自动朗读一遍问句</b>，点 <b>🔊</b> 可以再听；问句文字默认藏起来，学生先听，需要看字就点 <b>👀</b>。</div></li>
           <li><span class="n">2</span><div>学生翻一张卡：<b>翻对</b>了卡会留在正面变绿，这时把答案完整说出来；<b>翻错</b>了卡会抖一下、约 1 秒自动翻回去，记住位置再翻别的。</div></li>
-          <li><span class="n">3</span><div>老师说对了就点 <b>✓ CORRECT</b>——这张卡被锁定打勾，自动进入下一题。三题全部答对，照片揭晓，把三句答案连起来读一遍，就是第一环那段完整的自我介绍。</div></li>
+          <li><span class="n">3</span><div>老师说对了就点 <b>✓ COMPLETE</b>——这张卡被锁定打勾，自动进入下一题。三题全部答对，照片揭晓，把三句答案连起来读一遍，就是第一环那段完整的自我介绍。</div></li>
         </ol>
 
         <button class="close" id="closeNotes">知道了</button>
@@ -312,7 +312,7 @@ function build(){
   });
   paintQ();
   setTip("Flip a card — if it answers the question, say the answer out loud.");
-  el.ok.textContent="✓ CORRECT";
+  el.ok.textContent="✓ COMPLETE";
 }
 
 /* ================= 翻牌：对了就停住等判，错了自己翻回去 ================= */
@@ -321,7 +321,7 @@ function onFlip(s){
   s.up=true; s.el.classList.add("up");
   if(s.ans===cur){
     phase="hit"; s.el.classList.add("hit"); judge(true);
-    setTip("Found it! Say the answer out loud — teacher taps <b>✓ CORRECT</b>.");
+    setTip("Found it! Say the answer out loud — teacher taps <b>✓ COMPLETE</b>.");
   }else{
     phase="flip";
     s.el.classList.add("shake");
@@ -393,5 +393,5 @@ function fit(){
 window.addEventListener("resize",fit);
 fit(); build();
 </script>
-<script src="../game-access.js?v=40"></script><script src="../play-details.js?v=30"></script></body>
+<script src="../game-access.js?v=92762ed3177ded7e"></script><script src="../play-details.js?v=30"></script><script src="/speech-model/classroom.js?v=cf5129847209c9cc"></script></body>
 </html>

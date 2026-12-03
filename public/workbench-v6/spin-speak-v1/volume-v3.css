@@ -142,3 +142,9 @@ button{font-family:inherit}button:focus-visible{outline:3px solid #dd7818;outlin
 @keyframes recording-pulse{from{box-shadow:0 0 0 0 #ffd3dbb3}to{box-shadow:0 0 0 7px #ffd3db00}}
 .notes:not([hidden]){position:absolute;z-index:30;inset:0;display:grid;place-items:center;padding:28px;background:#48216b66}.notes .card{width:720px;max-height:590px;border:2px solid #9473a5;border-radius:20px;box-shadow:0 6px 0 #80569d;background:#fff8ed;padding:28px 32px;font-size:16px;line-height:1.7;color:#48216b}.notes h3{margin:0;font-size:24px;color:#34135c}.notes .close{height:43px;border:1.5px solid #72508c;border-radius:12px;background:#9864c7;color:#fff8ed;box-shadow:0 3px 0 #80569d;font-size:16px;padding:0 23px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+.monitor-content {grid-template-rows:minmax(0,1fr) auto}
+.volume-verdict {margin:0;text-align:center;font-weight:800;color:var(--ink)}
+.volume-verdict:empty {display:none}
+
+body[data-game="volume"] .speech-check-button{position:absolute;right:78px;top:30px;z-index:4}

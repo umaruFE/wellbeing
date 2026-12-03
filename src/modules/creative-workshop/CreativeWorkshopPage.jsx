@@ -8,7 +8,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, Gamepad2, MessageCircle, Palette } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { WORKSHOP_MODULES, workStatusKey, workStatusTone } from './workshopData';
-import { getCreativeWorks, updateCreativeWork } from './workshopStorage';
+import { deleteCreativeWork, getCreativeWorks, updateCreativeWork } from './workshopStorage';
 import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
@@ -62,6 +62,18 @@ export const CreativeWorkshopPage = () => {
     try {
       await updateCreativeWork(work.id, { action, expectedUpdatedAt: work.updatedAt });
       if (action === 'publishCase') setSource('cases');
+      reloadWorks();
+    } catch (err) { setActionError(err.message); }
+    finally { setPending(null); }
+  }
+
+  async function remove(work) {
+    const isCase = source === 'cases';
+    if (!window.confirm(t(isCase ? 'workbench.confirmDeleteCase' : 'myWorksUi.confirmDeleteWork', {title: work.title}))) return;
+    setPending(work.id);
+    setActionError('');
+    try {
+      await deleteCreativeWork(work.id, isCase);
       reloadWorks();
     } catch (err) { setActionError(err.message); }
     finally { setPending(null); }
@@ -135,6 +147,7 @@ export const CreativeWorkshopPage = () => {
                   {source === 'cases' && <button data-wb-button="secondary" onClick={() => setLesson(work)}>{t('pictureBook.previewCase')}</button>}
                   {source === 'mine' && <button type="button" data-wb-button="secondary" disabled={pending !== null || (work.result?.teachingEdition?.title === work.title && JSON.stringify(work.result.teachingEdition.parameters) === JSON.stringify(work.parameters))} onClick={() => saveEdition(work,'confirmTeaching')}>{t('journey.confirmEdition')}</button>}
                   {source === 'mine' && work.result?.teachingEdition && <button type="button" data-wb-button="primary" onClick={() => setLesson(work.result.teachingEdition)}>{t('pictureBook.startTeaching')}</button>}
+                  {(source === 'cases' ? ['super_admin','org_admin'].includes(user?.role) : work.canDelete) && <button type="button" data-wb-button="danger" disabled={pending !== null} onClick={() => remove(work)}>{t(source === 'cases' ? 'workbench.deleteCase' : 'common.delete')}</button>}
                   {source === 'mine' && user?.role === 'super_admin' && work.result?.teachingEdition && <button type="button" data-wb-button="quiet" disabled={pending !== null} onClick={() => saveEdition(work,'publishCase')}>{t('journey.publishCase')}</button>}
                 </div>
               </article>

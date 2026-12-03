@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Monitor, Minimize2 } from 'lucide-react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
@@ -43,10 +45,102 @@ export function IntegratedModuleHost() {
   const [notice, setNotice] = useState('');
   const [yogaLeaveTarget, setYogaLeaveTarget] = useState(null);
   const frames = useRef({});
+  const timers = useRef({});
+  const [toolbar, setToolbar] = useState(null);
+  const [expanded, setExpanded] = useState(null);
+  const ready = status[active] === 'ready';
+  useLayoutEffect(() => {
+    setToolbar(null);
+    setExpanded(null);
+    const frame = frames.current[active];
+    if (!frame || !ready) return;
+    const selector = {
+      song: '.song-experience', music: '.activity-preview, .music-reference-preview[open]',
+      yoga: '#app .fullscreen[role="dialog"]', speak: '#player[open], .speak-preview-window[open]',
+      doodle: '.doodle-session', 'move-match': '#stage:not([hidden])',
+    }[active];
+    let observer, previous, slot;
+    const toolbarSelector = {
+      song: '.scene-settings', music: '.unified-experience-actions, .music-reference-bar',
+      yoga: '.unified-experience-actions', speak: '.player-head, .preview-toolbar',
+      doodle: '.doodle-session-header .row', 'move-match': '.stage-header-actions',
+    }[active];
+    function update() {
+      const doc = frame.contentDocument;
+      const classroom = (active === 'music' && doc?.querySelector('.music-reference-preview[open]')) || (active === 'speak' && doc?.querySelector('#player[open]')) || doc?.querySelector(selector);
+      const row = classroom?.querySelector(toolbarSelector);
+      if (row && slot?.parentNode !== row) {
+        slot?.remove();
+        slot = doc.createElement('span');
+        slot.style.cssText = 'display:inline-flex;align-items:center;flex:none;margin-inline-start:auto';
+        const exit = row.querySelector('#player-close,.unified-return,.music-reference-exit,[data-action="exit-stage"],[data-action="session-exit"],[data-action="preview-large"]');
+        row.insertBefore(slot, exit?.parentNode === row ? exit : null);
+        setToolbar({id:active, slot});
+      } else if (!row && slot) {
+        slot.remove(); slot = null; setToolbar(null);
+      }
+      const mode = !classroom ? null : classroom.matches('.speak-preview-window:not(:modal)') ? 'inline' : 'teaching';
+      if (mode === previous) return;
+      previous = mode;
+      setExpanded(mode === 'teaching' ? active : null);
+    }
+    function observe() {
+      observer?.disconnect();
+      previous = undefined;
+      if (!frame.contentDocument?.body) return;
+      observer = new MutationObserver(update);
+      observer.observe(frame.contentDocument.body, {subtree:true, childList:true, attributes:true, attributeFilter:['open','hidden']});
+      update();
+    }
+    observe();
+    frame.addEventListener('load', observe);
+    return () => { observer?.disconnect(); slot?.remove(); frame.removeEventListener('load', observe); };
+  }, [active, ready, scope, attempt, workLaunches]);
+
+  // Opening the existing iframe's parent in the page's top layer keeps the running lesson intact.
+  useLayoutEffect(() => {
+    const frame = frames.current[expanded];
+    const pane = frame?.parentElement;
+    if (!pane || !expanded) return;
+    pane.close();
+    pane.showModal();
+    const leave = event => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !frame.contentDocument?.querySelector('dialog:modal')) {
+        event.preventDefault(); setExpanded(null);
+      }
+    };
+    frame.contentWindow?.addEventListener('keydown',leave);
+    return () => {
+      frame.contentWindow?.removeEventListener('keydown',leave);
+      pane.close(); pane.setAttribute('open','');
+    };
+  }, [expanded]);
+
+  function togglePresentation(id) {
+    const doc = frames.current[id]?.contentDocument;
+    const panel = id === 'speak' && !doc?.querySelector('#player[open]') && doc?.querySelector('.speak-preview-window[open]');
+    if (panel && panel.matches(':modal') === (expanded === id)) {
+      panel.querySelector('[data-action="preview-large"]')?.click();
+    }
+    setExpanded(current => current === id ? null : id);
+  }
   useEffect(() => {
     Object.values(frames.current).forEach(frame => setFrameLanguage(frame, language));
   }, [language]);
-  const timers = useRef({});
+  useEffect(() => {
+    const onDeleted = event => {
+      const id = ({ 'interactive-yoga':'yoga', 'music-star-quest':'music', 'song-writing':'song', 'spin-speak':'speak', doodle:'doodle', 'move-match':'move-match' })[event.detail];
+      if (!id || !frames.current[id]) return;
+      // The user has left this module through its save guard to delete from My Works.
+      frames.current[id].contentWindow?.WBWebModule?.dispose();
+      delete frames.current[id];
+      clearTimeout(timers.current[id]);
+      setVisited(previous => previous.filter(value => value !== id));
+      setWorkLaunches(previous => { const next = {...previous}; delete next[id]; return next; });
+    };
+    window.addEventListener('wellbeing:work-deleted', onDeleted);
+    return () => window.removeEventListener('wellbeing:work-deleted', onDeleted);
+  }, []);
   const lastModule = useRef(null);
   const returnTargets = useRef({});
   // Remember a visited route while retaining the existing frame instances.
@@ -183,13 +277,22 @@ export function IntegratedModuleHost() {
   return (
     <section className="integrated-workbench" hidden={!active} aria-label={active ? moduleTitle(active) : t('workbench.activities')}>
       {scope && visited.filter(id => mayOpenModule(id, user?.role)).map(id => (
-        <div key={id} className="integrated-module-pane" hidden={active !== id}>
+        <dialog open key={id} aria-label={moduleTitle(id)} onCancel={event => { event.preventDefault(); setExpanded(null); }} className={`integrated-module-pane integrated-activity-pane${expanded === id ? ' is-expanded' : ''}`} hidden={active !== id}>
+          {toolbar?.id === id && createPortal(
+            <button type="button" aria-pressed={expanded === id}
+              style={{display:'inline-flex', alignItems:'center', justifyContent:'center', gap:6, minHeight:34,
+                padding:'6px 10px', border:'1px solid #cfd5d2', borderRadius:8, background:'#fff', color:'#283c34',
+                font:'600 14px/1.25 system-ui, sans-serif', cursor:'pointer', whiteSpace:'nowrap'}}
+              onClick={() => togglePresentation(id)}>
+              {expanded === id ? <Minimize2 size={16} /> : <Monitor size={16} />}
+              {t(expanded === id ? 'workbench.exitFullscreen' : 'workbench.fullscreen')}
+            </button>, toolbar.slot)}
           <iframe
             key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
             src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${workLaunches[id]?.search || ''}`}
             title={moduleTitle(id)}
-            allow={id === 'move-match' ? 'camera; fullscreen' : 'fullscreen'}
+            allow={id === 'move-match' ? "camera; fullscreen 'none'" : id === 'speak' ? "microphone; fullscreen 'none'" : "fullscreen 'none'"}
             onLoad={() => loaded(id)}
           />
           {status[id] !== 'ready' && (
@@ -206,7 +309,7 @@ export function IntegratedModuleHost() {
               <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>{t('workbench.back')}</button>
             </div>
           )}
-        </div>
+        </dialog>
       ))}
       {!scope && active && (
         <div className="integrated-module-status" role={scopeError ? 'alert' : undefined}>

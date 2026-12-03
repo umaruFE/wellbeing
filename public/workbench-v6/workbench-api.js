@@ -51,9 +51,10 @@
     let items = [];
     let message = '';
     let canPublish = false;
+    let canDelete = false;
     async function load() {
       try {
-        const { data, canPublish: allowed } = await request(path, { timeout: 12000 });
+        const { data, canPublish: allowed, canDelete: removable } = await request(path, { timeout: 12000 });
         if (!Array.isArray(data)
           || data.some(item => !item || typeof item.id !== 'string')
           || new Set(data.map(item => item.id)).size !== data.length) {
@@ -61,6 +62,7 @@
         }
         items = data;
         canPublish = allowed === true;
+        canDelete = removable === true;
         message = items.length ? '' : '暂无已发布的案例。';
       } catch {
         message = '暂时无法读取平台案例，请稍后重试。';
@@ -72,6 +74,16 @@
       get canPublish() { return canPublish; },
       find(id) { return items.find(item => item.id === id); },
       load,
+      get canDelete() { return canDelete; },
+      async remove(id) {
+        if (!canDelete || !items.some(item => item.id === id)) return false;
+        const english = document.documentElement.lang.startsWith('en');
+        if (!window.confirm(english ? 'Remove this example from the library?' : '确定从案例库移除这个案例吗？')) return false;
+        await request(path, { method: 'DELETE', body: { id }, timeout: 12000 });
+        items = items.filter(item => item.id !== id);
+        message = items.length ? '' : '暂无已发布的案例。';
+        return true;
+      },
       async publish(sourceId) {
         if (!canPublish) throw new Error('只有平台管理员可以发布案例。');
         if (!window.confirm('将此作品已确认的授课版发布到平台案例库？')) return false;

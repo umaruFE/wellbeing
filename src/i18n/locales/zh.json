@@ -3811,6 +3811,10 @@
     "chipTaskOrientation": "任务导向"
   },
   "workbench": {
+    "fullscreen": "网页全屏",
+    "exitFullscreen": "退出全屏",
+    "deleteCase": "删除案例",
+    "confirmDeleteCase": "确定从案例库移除「{{title}}」吗？",
     "back": "返回工作看板",
     "retryCover": "重试封面",
     "transition": "此模块将使用当前 wellbeing 工作台版本，整合后在这里开放。",

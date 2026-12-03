@@ -254,11 +254,12 @@ export function PictureBookStudioPage() {
     finally { setAiMusicGenerating(false); }
   };
 
-  const deleteBook = async (bookId) => {
-    if (!window.confirm(t('pictureBook.confirmDelete'))) return;
+  const deleteBook = async (bookId, caseTitle) => {
+    const isCase = caseTitle !== undefined;
+    if (!window.confirm(isCase ? t('workbench.confirmDeleteCase', {title: caseTitle}) : t('pictureBook.confirmDelete'))) return;
     try {
-      await apiService.request(`/api/picture-books/${bookId}`, { method: 'DELETE' });
-      setBookList(bookList.filter((b) => b.id !== bookId));
+      await apiService.request(`/api/picture-books/${bookId}${isCase ? '?scope=case' : ''}`, { method: 'DELETE' });
+      await fetchBookList();
     } catch {
       alert(t('pictureBook.deleteFailed'));
     }
@@ -791,6 +792,7 @@ export function PictureBookStudioPage() {
           onOpen={openBook}
           onUseCase={useBookCase}
           onDelete={deleteBook}
+          canDeleteCases={['org_admin','super_admin'].includes(user?.role)}
           onPresent={setPresentation}
           onPublish={user?.role === 'super_admin' ? publishBookCase : null}
           publishingId={publishingId}
@@ -907,7 +909,7 @@ export function PictureBookStudioPage() {
   );
 }
 
-function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, onPresent, onPublish, publishingId }) {
+function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, canDeleteCases, onPresent, onPublish, publishingId }) {
   const { t, i18n } = useTranslation();
   const searchInput = React.useRef(null);
   const searchLabel = t('common.searchActivity');
@@ -989,6 +991,7 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
                       {isCases ? <>
                         <button type="button" data-wb-button="primary" {...previewProps}>{t('pictureBook.previewCase')}</button>
                         <button type="button" data-wb-button="secondary" onClick={() => onUseCase(book)}>{t('pictureBook.useCase')}</button>
+                        {canDeleteCases && <button type="button" data-wb-button="danger" onClick={() => onDelete(book.id, title)}>{t('workbench.deleteCase')}</button>}
                       </> : <>
                         <button type="button" data-wb-button="primary" {...previewProps}><Monitor size={16} aria-hidden="true" />{t('pictureBook.startTeaching')}</button>
                         <button type="button" data-wb-button="secondary" onClick={() => onOpen(book)}>{t('pictureBook.continuePreparing')}</button>

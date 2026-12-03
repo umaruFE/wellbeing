@@ -17,7 +17,7 @@ const catalog = roles.flatMap(characterId => rig.motions.map(({id:poseId,...moti
 })));
 function setup(reduced = false) {
   const context = vm.createContext({URL});
-  for (const file of ['public/workbench-v6/prep-workbench-six-modules-v1/language-goals.js','workbench-ui/yoga/model.js']) {
+  for (const file of ['public/workbench-v6/prep-workbench-six-modules-v1/language-goals.js','api/src/lib/experience/yogaTargets.js','workbench-ui/yoga/model.js']) {
     vm.runInContext(fs.readFileSync(new URL('../'+file, import.meta.url),'utf8'),context);
   }
   const model = context.YogaModel;
@@ -43,7 +43,7 @@ test('classroom and teacher reference select the same versioned frame asset for 
   assert.match(scene.renderCourseScene({...page,actionId:'unknown'},{characterId:'poppy'}), /此页暂无对应动作/);
 });
 
-test('clock seeks stored frames, closes the loop and respects reduced motion', () => {
+test('clock seeks stored frames, holds the demonstrated pose and respects reduced motion', () => {
   const clip = catalog[0];
   function sample(t, reduced=false) {
     const {scene} = setup(reduced);
@@ -52,7 +52,9 @@ test('clock seeks stored frames, closes the loop and respects reduced motion', (
     scene.setProgress({querySelectorAll:()=>[{dataset:{clipUrl:clip.url,frameCount:'24'},querySelector:()=>use}]}, t);
     return href;
   }
-  assert.equal(sample(0),sample(1));
+  assert.notEqual(sample(0),sample(1));
+  assert.equal(sample(1),sample(.52));
+  assert.equal(sample(.8),sample(1));
   assert.equal(sample(.5),clip.url+'#f12');
   assert.equal(sample(.9,true),sample(0,true));
 });
@@ -81,4 +83,37 @@ test('one baked SVG can be played independently or sampled by frame ID', () => {
   const ids = new Set([...document.matchAll(/ id="([^"]+)"/g)].map(match=>match[1]));
   for (const link of document.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.has(link[1]));
   assert.doesNotMatch(document, /(?:NaN|Infinity|<script|<image|foreignObject)/);
+});
+
+test('new lessons use the selected age and mark the words, phrases and completed frames a child sees', () => {
+  const {model,scene} = setup();
+  const fixture = model.createState();
+  const ages = ['4–6 岁','5–7 岁','6–8 岁','8–10 岁'];
+  const lines = ages.map(age => model.generateCourse(fixture,{...fixture.settings,age}).draft.pages[1].english);
+  assert.equal(new Set(lines).size,4);
+  assert.ok(lines[0].length < lines[3].length);
+  const english = 'I can see a red bird. Street trees. Hold steady! <look>';
+  const settings = {characterId:'poppy',languageGoals:['I can see a ...','bird','tree','Hold steady!']};
+  const markup = scene.renderCourseScene({...page,english},settings);
+  assert.match(markup,/<mark class="yoga-language-target">I can see a red bird<\/mark>/);
+  assert.match(markup,/Street trees\. <mark class="yoga-language-target">Hold steady<\/mark>! &lt;look&gt;/);
+  assert.equal(model.highlightLanguage('Street', {words:['tree']}),'Street');
+  assert.equal(model.highlightLanguage('The STAR!', {words:['star']}),'The <mark class="yoga-language-target">STAR</mark>!');
+});
+
+test('replacing a recorded voice keeps the previous recording playable on cancellation or failure', () => {
+  const {model} = setup();
+  const base = model.createState();
+  let state = model.generateCourse(base,{...base.settings,voiceId:'gentle'});
+  state = model.confirmContent(state);
+  const opts = {kinds:['voice'],pageIds:['page-1'],requireVoice:true};
+  state = model.startAssets(state,opts);
+  state = model.finishAssets(state,state.job.id,{media:{'page-1':{voice:'/uploads/old.mp3'}}});
+  const next = model.startAssets(state,{...opts,regenerateVoice:true});
+  for (const restored of [model.cancelJob(next),model.finishAssets(next,next.job.id,{failed:true})]) {
+    assert.equal(restored.draft.pages[0].voiceUrl,'/uploads/old.mp3');
+    assert.equal(restored.draft.pages[0].assets.voice,'ready');
+  }
+  const updated=model.finishAssets(next,next.job.id,{media:{'page-1':{voice:'/uploads/new.mp3'}}});
+  assert.equal(updated.draft.pages[0].voiceUrl,'/uploads/new.mp3');
 });

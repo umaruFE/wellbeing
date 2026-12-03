@@ -50,7 +50,7 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   } else if (moduleId === 'picture-books') {
     sql = `SELECT b.id,b.title,b.cover_url,b.book_data AS data FROM picture_books b
       ${scope === 'case' ? 'JOIN users u ON u.id::text=b.user_id::text' : ''}
-      WHERE b.id::text=$1 AND ${scope === 'case' ? "u.role='super_admin' AND b.status='published' AND NOT EXISTS (SELECT 1 FROM picture_books s WHERE s.user_id=b.user_id AND s.status='published' AND s.book_data->>'_caseSourceId'=b.id::text)" : "b.user_id=$2 AND NOT (COALESCE(b.book_data,'{}'::jsonb) ? '_caseSourceId')"}`;
+      WHERE b.id::text=$1 AND ${scope === 'case' ? "u.role='super_admin' AND b.status='published' AND NOT EXISTS (SELECT 1 FROM picture_books s WHERE s.user_id=b.user_id AND s.book_data->>'_caseSourceId'=b.id::text)" : "b.user_id=$2 AND NOT (COALESCE(b.book_data,'{}'::jsonb) ? '_caseSourceId')"}`;
     if (scope === 'case') values = [id];
   } else if (scope === 'case' && ['teaching-audio','teaching-video'].includes(moduleId)) {
     return null;

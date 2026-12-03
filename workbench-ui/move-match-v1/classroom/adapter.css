@@ -381,3 +381,9 @@
  .mm-break-heading p{font-size:12px}.mm-break-progress{padding:12px 15px}
 }
 @media(prefers-reduced-motion:reduce){.classroom-stage--reference.mm35-game .stage-dialog--mm35-break{animation:none}}
+
+.classroom-stage--reference.mm35-game .reference-floor-pose{width:calc(97 * var(--mm-floor-u));height:calc(119 * var(--mm-floor-u))}
+.mm-stick-gesture{color:var(--station-ink,#39344f)}
+.mm-stick-arms{transform-box:fill-box;transform-origin:50% 58%;animation:mm-gesture-lift 1.5s ease-in-out infinite alternate}
+@keyframes mm-gesture-lift{from{transform:scaleY(.91)}to{transform:scaleY(1.06)}}
+@media(prefers-reduced-motion:reduce){.mm-stick-arms{animation:none}}

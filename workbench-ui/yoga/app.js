@@ -19,7 +19,7 @@ const $=s=>document.querySelector(s);
 const isReadOnly=()=>cloud?.readOnly===true;
 const viewActions=new Set([
   'toggle-navigation','switch-music','switch-song','module','home','library-tab','library-filter','clear-search',
-  'open-course','teach-course','case-preview','export','publish-case','about','close-dialog','retry-backend-load',
+  'open-course','teach-course','case-preview','export','publish-case','delete-case','about','close-dialog','retry-backend-load',
   'step','select-page','prep-locate','review-open','review-section','review-assets','review-page','review-return',
   'review-voice','review-preview','teacher','teacher-all','history','candidate','course-review','changed-page','job-target',
   'next-pending-page','reference-motion','reference-voice','voice-preview','music-library','music-audition','music-page','music-play',
@@ -301,12 +301,24 @@ function versionStrip(){if(!state.draft?.locked)return '';return `<div class="un
 function courseLibraryTitle(record){return record?.displayTitle||(record?.state.draft?record.state.draft.title:record?.workspace?.form?record.workspace.form.title:record?.state.settings.title)||'未命名瑜伽课程';}
 function requireLibraryManagement(){if(recoveryRaw!==null||storageError||ui.storageConflict)throw Error('请先处理当前保存问题，再管理课程库。');if(ui.busy||state.job)throw Error('请先完成或取消当前生成，再管理课程库。');}
 function libraryManagementRecord(id){requireLibraryManagement();const record=L.get(library,id);if(!record)throw Error('课程暂不可用，请刷新课程库后重试。');return record;}
+async function deleteCourse(id){
+  const record=libraryManagementRecord(id);
+  if(!window.confirm('确定删除「'+courseLibraryTitle(record)+'」及其授课版？'))return;
+  if(cloud)await cloud.remove(id);
+  const latest=L.load(courseStorage);
+  latest.items=latest.items.filter(item=>item.id!==id);
+  if(latest.activeId===id)latest.activeId=null;
+  courseStorage.setItem(L.KEY,JSON.stringify(latest));
+  library=latest;baseTokens.delete(id);
+  if(activeId===id){activeId=null;state=M.createState();restoreSavedWorkspace(null);}
+  render();
+}
 function saveManagedRecord(record){
   try{return persistRecord({...record,updatedAt:new Date().toISOString()});}
   catch(error){if(error.code==='COURSE_CONFLICT')throw Error('此课程已在另一窗口更新，本次操作未覆盖新内容。请重新打开课程后再操作。');throw error;}
 }
 function renameCourseDialog(id){const record=libraryManagementRecord(id);showDialog('修改课程库名称',`<label>课程库名称<input id="course-display-title" aria-label="课程库名称" maxlength="70" value="${E(courseLibraryTitle(record))}"></label><p class="hint" style="margin-top:12px">用于整理和查找课程；课程封面、教学内容和授课版本保持原样。</p><p id="course-management-error" class="inline-error" role="alert"></p>`,btn('取消','close-dialog')+btn('保存名称','course-rename-confirm','primary',false,`data-id="${E(id)}"`));$('#course-display-title')?.focus();}
-function courseMenu(item){if(isReadOnly())return '';const identity=`data-id="${E(item.id)}"`;return `<details class="course-menu"><summary aria-label="管理课程：${E(courseLibraryTitle(item))}">更多</summary><div class="course-menu-items">${btn('重命名','course-rename','quiet',false,identity)}${btn('复制课程','course-duplicate','quiet',false,identity)}${btn(item.archived?'恢复到课程库':'归档课程',item.archived?'course-unarchive':'course-archive','quiet',false,identity)}</div></details>`;}
+function courseMenu(item){if(isReadOnly())return '';const identity=`data-id="${E(item.id)}"`;return `<details class="course-menu"><summary aria-label="管理课程：${E(courseLibraryTitle(item))}">更多</summary><div class="course-menu-items">${btn('重命名','course-rename','quiet',false,identity)}${btn('复制课程','course-duplicate','quiet',false,identity)}${btn('删除作品','course-delete','danger',false,identity)}${btn(item.archived?'恢复到课程库':'归档课程',item.archived?'course-unarchive':'course-archive','quiet',false,identity)}</div></details>`;}
 async function importLibraryFile(input){
   const file=input.files?.[0];if(!file)return;input.value='';
   try{
@@ -351,7 +363,7 @@ function libraryCard(item){
     <h3 class="lh-card-heading${isCase?' wb-case-title':''}"><button class="library-card-title lh-card-title" data-action="${isCase?'case-preview':'open-course'}" ${identity}>${E(title)}</button></h3>
     ${ready&&item.displayTitle&&item.displayTitle!==shownCourse.title?`<small class="library-published-title">授课课程名：${E(shownCourse.title)}</small>`:''}
     <div class="row course-metadata lh-metadata"><span>${E(conf.age||'年龄待设置')}</span><span>${shownCourse?shownCourse.pages.length+' 页':'内容待生成'}</span><span>${E(characterName(conf.characterId))}</span></div>
-    <p class="library-card-description lh-card-description">${E(description)}</p>${!isCase&&!ready?`<small class="lh-version-note">${E(draftRecordStatus(item))}</small>`:''}${draftSummary}<div class="library-card-actions lh-card-actions${isCase?' wb-case-actions':''}">${isCase?btn('预览案例','case-preview','primary',false,identity+' data-wb-button="primary"')+btn('制作同款','copy-case','secondary',false,identity+' data-wb-button="secondary"'):libraryPersonalActions(item)+(ready&&caseLibrary?.canPublish?btn('发布为案例','publish-case','secondary',false,identity):'')+courseMenu(item)}</div></div></article>`;
+    <p class="library-card-description lh-card-description">${E(description)}</p>${!isCase&&!ready?`<small class="lh-version-note">${E(draftRecordStatus(item))}</small>`:''}${draftSummary}<div class="library-card-actions lh-card-actions${isCase?' wb-case-actions':''}">${isCase?btn('预览案例','case-preview','primary',false,identity+' data-wb-button="primary"')+btn('制作同款','copy-case','secondary',false,identity+' data-wb-button="secondary"')+(caseLibrary?.canDelete?btn('删除案例','delete-case','danger',false,identity):''):libraryPersonalActions(item)+(ready&&caseLibrary?.canPublish?btn('发布为案例','publish-case','secondary',false,identity):'')+courseMenu(item)}</div></div></article>`;
 }
 function libraryResults(){
   const isCase=ui.homeTab==='cases';
@@ -654,7 +666,8 @@ function renderScene(page,settings,options={}) {
   const art=sceneImage(page);
   if(page.wonder)return S.render(page,settings,{...options,backgroundMarkup:art});
   if(art || page.backendPose!==undefined || M.motionClip(settings.characterId,'guide'))return S.renderCourseScene(withResolvedPose(page),settings,{...options,backgroundMarkup:art});
-  return S.render(page,settings,options);
+  return S.render(page,settings,options).replace(/(<div class="ys-subtitle"><p>)[\s\S]*?(<\/p><\/div>)/,
+    (_,open,close)=>open+M.highlightLanguage(page.english,settings).replace(/\n/g,'<br>')+close);
 }
 function createVoicePlayer(options){return backend?.createPlayer(options)||window.YogaPlayback.createPlayer(options);}
 function contentView(){
@@ -664,13 +677,13 @@ function contentView(){
   <div class="row between content-step-heading">${btn('AI 调整整课','open-adjustment','secondary',lock,'data-kind="course"')}</div>
   <div class="workbench content-workbench ${open?'has-adjustment':''}">${pagesNav()}<div class="content-column">
   <section class="panel content-copy${selected('page')}"><div class="panel-head"><div><h2 id="content-page-title" tabindex="-1">${E(p.title)}</h2></div><div class="content-page-actions">${badge(p.kind==='action'?'动作页':p.kind==='cover'?'封面':p.kind==='intro'?'故事引入':'结尾','gray')}${directEditButton('page','编辑本页内容')}${btn('AI 调整本页','open-adjustment','secondary tiny',lock,'data-kind="page"')}</div></div>
-  <div class="content-section"><div class="content-field-head subtitle-heading"><div class="field-title">字幕</div>${btn('播放字幕','reference-voice','quiet tiny',false,'id="reference-voice-control" aria-pressed="false" aria-label="播放字幕"')}</div><p class="english">${E(p.english)}</p><p class="reference-voice-note" id="reference-voice-status" role="status"></p></div>
+  <div class="content-section"><div class="content-field-head subtitle-heading"><div class="field-title">字幕</div>${btn('播放字幕','reference-voice','quiet tiny',false,'id="reference-voice-control" aria-pressed="false" aria-label="播放字幕"')}</div><p class="english" lang="en">${M.highlightLanguage(p.english,state.draft.settings)}</p><p class="reference-voice-note" id="reference-voice-status" role="status"></p></div>
   <div class="content-section"><div class="content-field-head"><div class="field-title">画面描述</div></div><p class="story">${E(p.scene)}</p></div>
-  <div class="content-section teaching-guide"><div class="content-field-head"><div class="field-title">教师教学引导</div></div><p class="story">${E(p.story)}</p>${p.teacher?`<p class="story teaching-prompt">${E(p.teacher)}</p>`:''}</div></section>
+  <div class="content-section teaching-guide"><div class="content-field-head"><div class="field-title">教师教学引导</div></div><p class="story">${E(p.story)}</p>${p.teacher?`<p class="story teaching-prompt">${M.highlightLanguage(p.teacher,state.draft.settings)}</p>`:''}</div></section>
   </div>
   <aside class="preview-column content-reference-column">${adjustmentPanel()}${contentReference(p,open)}${contentAssetNote(p)}</aside></div>`;
 }
-function voiceOptions(settings=state.draft?.settings){return M.VOICES.find(voice=>voice.id===settings?.voiceId)||{};}
+function voiceOptions(settings=state.draft?.settings){return M.VOICES.find(voice=>voice.id===settings?.voiceId)||{rate:.96,pitch:1};}
 function voiceAssetCard(p,lock){
   const pendingVoice=state.draft.pages.some(page=>pageAssetStatus(page,'voice')!=='ready'),status=pageAssetStatus(p,'voice'),voice=voiceOptions(),task=state.job?.tasks.find(task=>task.pageId===p.id&&task.kinds.includes('voice'));
   const failed=state.lastJob?.status==='failed'&&state.lastJob.kinds?.includes('voice')&&state.lastJob.failedPageIds.includes(p.id)&&status!=='ready';
@@ -678,7 +691,7 @@ function voiceAssetCard(p,lock){
   const liveTeacher=state.draft.settings.teacherNarration===true;
   const teacherPage=M.teacherNarrates(state.draft,p);
   const label=teacherPage?'教师现场讲解':task?'生成中':failed?'生成失败':statusText[status];
-  return `<div class="asset-item voice-asset" id="asset-status-voice" tabindex="-1"><div class="voice-asset-heading"><div class="asset-symbol">${window.WBUI?.icon('volume')||'♫'}</div><strong>选择配音音色</strong>${badge(label,task?'':failed?'amber':status==='ready'?'dark':'gray')}</div><div class="voice-asset-body"><label><input type="checkbox" id="teacher-narration" ${liveTeacher?'checked':''} ${lock?'disabled':''}> 教师现场讲解</label><small>整课共用。缺少有效配音的页面显示讲稿，已有配音仍可播放。</small><label for="yoga-voice">配音音色 <span>整课共用</span></label><div class="voice-choice-row"><select id="yoga-voice" aria-describedby="voice-help" ${lock?'disabled':''}><option value="" ${!voice.id?'selected':''} disabled>请选择音色</option>${M.VOICES.map(item=>`<option value="${item.id}" ${voice.id===item.id?'selected':''}>${E(item.name)} · ${E(item.description)}</option>`).join('')}</select>${btn('试听','voice-preview','tiny',!voice.id||!!state.job||!!ui.busy,status==='ready'&&p.voiceUrl?'aria-label="试听本页已生成的配音"':'aria-label="试听所选音色"')}</div><small id="voice-help">${voice.id?'更换音色后，需重新生成整课配音。':'先选择音色，再生成本页或整课配音。'}</small><div class="voice-progress-heading"><span id="voice-progress-label">${teacherPage?'本页使用教师讲稿':task?'正在生成配音':failed?'配音生成失败':status==='ready'?'配音已生成':status==='stale'?'配音待更新':'配音待生成'}</span><span id="voice-progress-value">${percent}%</span></div><div class="progress-line voice-progress" id="voice-progress" role="progressbar" aria-label="本页英语配音生成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span id="voice-progress-fill" style="width:${percent}%"></span></div>${failed&&!teacherPage?`<div class="voice-retry">${btn('重试配音','voice-retry','tiny',lock)}</div>`:''}<p class="voice-preview-status" id="voice-preview-status" role="status"></p>${pendingVoice&&!teacherPage?`<div class="voice-retry">${btn(state.job?.tasks.some(task=>task.kinds.includes('voice'))?'生成中…':'生成配音','voice-generate','secondary fullwidth',lock)}</div>`:''}${cloud?'':'<small class="voice-demo-note">本机音色试听 · 生成进度为演示</small>'}</div></div>`;
+  return `<div class="asset-item voice-asset" id="asset-status-voice" tabindex="-1"><div class="voice-asset-heading"><div class="asset-symbol">${window.WBUI?.icon('volume')||'♫'}</div><strong>选择配音音色</strong>${badge(label,task?'':failed?'amber':status==='ready'?'dark':'gray')}</div><div class="voice-asset-body"><label><input type="checkbox" id="teacher-narration" ${liveTeacher?'checked':''} ${lock?'disabled':''}> 教师现场讲解</label><small>整课共用。缺少有效配音的页面显示讲稿，已有配音仍可播放。</small><label for="yoga-voice">配音音色 <span>整课共用</span></label><div class="voice-choice-row"><select id="yoga-voice" aria-describedby="voice-help" ${lock?'disabled':''}><option value="" ${!voice.id?'selected':''} disabled>请选择音色</option>${M.VOICES.map(item=>`<option value="${item.id}" ${voice.id===item.id?'selected':''}>${E(item.name)} · ${E(item.description)}</option>`).join('')}</select>${btn('试听','voice-preview','tiny',!voice.id||!!state.job||!!ui.busy,status==='ready'&&p.voiceUrl?'aria-label="试听本页已生成的配音"':'aria-label="试听所选音色"')}</div><small id="voice-help">${voice.id?'更换音色后，需重新生成整课配音。':'先选择音色，再生成本页或整课配音。'}</small><div class="voice-progress-heading"><span id="voice-progress-label">${teacherPage?'本页使用教师讲稿':task?'正在生成配音':failed?'配音生成失败':status==='ready'?'配音已生成':status==='stale'?'配音待更新':'配音待生成'}</span><span id="voice-progress-value">${percent}%</span></div><div class="progress-line voice-progress" id="voice-progress" role="progressbar" aria-label="本页英语配音生成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span id="voice-progress-fill" style="width:${percent}%"></span></div>${failed&&!teacherPage?`<div class="voice-retry">${btn('重试配音','voice-retry','tiny',lock)}</div>`:''}<p class="voice-preview-status" id="voice-preview-status" role="status"></p>${cloud&&status==='ready'&&!lock?btn('重新生成本页配音','voice-regenerate','secondary fullwidth'):''}${pendingVoice&&!teacherPage?`<div class="voice-retry">${btn(state.job?.tasks.some(task=>task.kinds.includes('voice'))?'生成中…':'生成配音','voice-generate','secondary fullwidth',lock)}</div>`:''}${cloud?'':'<small class="voice-demo-note">本机音色试听 · 生成进度为演示</small>'}</div></div>`;
 }
 function syncVoiceProgress(){
   if(!state.job||ui.voiceProgress?.id!==state.job.id)return;
@@ -695,20 +708,17 @@ function previewSelectedVoice(){
   if(!voiceOptions().id||state.job||ui.busy)return;
   stopReferenceMedia();const token=referenceRun;
   referenceVoice=createVoicePlayer({onStatus:({state:status,message})=>{if(token!==referenceRun)return;const note=$('#voice-preview-status');if(note)note.textContent=status==='error'?message:status==='starting'?'正在准备试听…':status==='playing'?'正在试听':status==='ended'?'试听结束':'';}});
-  const page=current();
-  const source=page&&pageAssetStatus(page,'voice')==='ready'&&M.safeMediaUrl(page.voiceUrl);
-  if(source){
-    void referenceVoice.play(page.english,{...voiceOptions(),source});
-    return;
-  }
+  listenToSubtitle(current(),token,$('#voice-preview-status'),voiceOptions());
+}
+function listenToSubtitle(page,token,note,voice,onError){
   if(!page)return;
-  if(cloud){
-    const controller=new AbortController();ui.voicePreviewController=controller;
-    const note=$('#voice-preview-status');if(note)note.textContent='正在请求后台配音…';
-    void cloud.voice(page,voiceOptions(),controller.signal).then(source=>{
-      if(token===referenceRun)void referenceVoice?.play(page.english,{...voiceOptions(),source});
-    }).catch(error=>{if(token===referenceRun&&note)note.textContent=error.message;});
-  }else referenceVoice.play(page.english,voiceOptions());
+  const source=pageAssetStatus(page,'voice')==='ready' && M.safeMediaUrl(page.voiceUrl);
+  if(source || !cloud || cloud.readOnly){void referenceVoice.play(page.english,{...voice,source});return;}
+  const controller=new AbortController();ui.voicePreviewController=controller;
+  if(note)note.textContent='正在准备英语配音…';
+  void cloud.voice(page,voice,controller.signal).then(url=>{
+    if(token===referenceRun)void referenceVoice?.play(page.english,{...voice,source:url});
+  }).catch(error=>{if(token===referenceRun){if(note)note.textContent=error.message;onError?.();}});
 }
 function assetsView(){
   const p=current(),pending=state.candidate,lock=!!state.job||!!ui.busy||!!pending||!state.draft.confirmed||state.draft.locked||ui.storageConflict;
@@ -852,7 +862,7 @@ function setMusicVolume(value){
 function reviewReturnLabel(){const index=state.draft?.pages.findIndex(p=>p.id===ui.reviewReturnPageId);return '返回核对'+(index>=0?' · 第 '+(index+1)+' 页':'');}
 function reviewItem(p,section,changes=[]){
   const i=state.draft.pages.indexOf(p),pending=pagePending(p),ready=!pending.length,key='all-'+p.id;
-  return `<article id="review-item-${key}" class="review-row review-item yoga-review-row" tabindex="-1"><div class="review-number">${String(i+1).padStart(2,'0')}</div><div class="yoga-review-copy"><strong>${E(p.title)}</strong><div class="yoga-review-english">${E(p.english)}</div><small>${p.kind==='action'?'主动作：'+E(pageActionName(p)):(p.kind==='cover'?'封面':p.kind==='intro'?'故事引入':'结尾')+' · 无主动作'}</small>${reviewDiff(changes,state.published?.course.pages.find(item=>item.id===p.id),p)}${reviewEvidence(p)}${pending.length?`<small class="review-missing">${pending.map(x=>`${E(assetLabels[x.kind])} · ${x.status==='stale'?'待更新':x.kind==='motion'?'待加载':'待生成'}`).join('；')}</small>`:''}</div><div class="row review-actions review-item-actions">${ready?btn('从本页预览','review-preview','secondary tiny',false,`data-id="${p.id}" data-review-key="${key}"`):btn(pending.every(x=>x.status==='stale')?'去更新本页素材':'去补齐本页素材','review-assets','secondary tiny',false,`data-id="${p.id}" data-review-key="${key}"`)}${btn('调整内容','review-page','quiet tiny',!!state.job||!!ui.busy,`data-id="${p.id}" data-review-key="${key}"`)}</div></article>`;
+  return `<article id="review-item-${key}" class="review-row review-item yoga-review-row" tabindex="-1"><div class="review-number">${String(i+1).padStart(2,'0')}</div><div class="yoga-review-copy"><strong>${E(p.title)}</strong><div class="yoga-review-english" lang="en">${M.highlightLanguage(p.english,state.draft.settings)}</div><small>${p.kind==='action'?'主动作：'+E(pageActionName(p)):(p.kind==='cover'?'封面':p.kind==='intro'?'故事引入':'结尾')+' · 无主动作'}</small>${reviewDiff(changes,state.published?.course.pages.find(item=>item.id===p.id),p)}${reviewEvidence(p)}${pending.length?`<small class="review-missing">${pending.map(x=>`${E(assetLabels[x.kind])} · ${x.status==='stale'?'待更新':x.kind==='motion'?'待加载':'待生成'}`).join('；')}</small>`:''}</div><div class="row review-actions review-item-actions">${ready?btn('从本页预览','review-preview','secondary tiny',false,`data-id="${p.id}" data-review-key="${key}"`):btn(pending.every(x=>x.status==='stale')?'去更新本页素材':'去补齐本页素材','review-assets','secondary tiny',false,`data-id="${p.id}" data-review-key="${key}"`)}${btn('调整内容','review-page','quiet tiny',!!state.job||!!ui.busy,`data-id="${p.id}" data-review-key="${key}"`)}</div></article>`;
 }
 function reviewView(){
   const changes=reviewChanges(),changedPages=new Map(changes.pages.map(item=>[item.page.id,item.fields])),firstReview=!state.published;
@@ -952,7 +962,8 @@ async function backendCandidate(base,options,signal){
   const target=options.scope==='course'?'整课':`第 ${draft.pages.findIndex(page=>page.id===options.pageId)+1} 页`;
   const scopeNote=kind==='english'?'本次只编辑英文字幕。':kind==='action'?'只调整指定页的动作和动作指令。动作必须选自 '+M.supportedMotionPoses.join('、')+'。':'根据要求调整指定范围内的课程内容。';
   const direction=`以现有 ${draft.pages.length} 页为基线。返回相同数量及顺序的完整页面，保留未指定的页面。修改范围：${target}。${scopeNote}\n教师的修改要求：${options.prompt}\n现有课堂页面：\n${JSON.stringify(currentPages).slice(0,13000)}`;
-  const result=await cloud.generate(activeId,direction,signal);
+  const editedPage=options.scope==='page'?draft.pages.findIndex(page=>page.id===options.pageId)+1:undefined;
+  const result=await cloud.generate(activeId,direction,signal,undefined,editedPage);
   if(result.pages.length!==draft.pages.length)throw Error('后台返回的页数与当前课程不一致，请重试。');
   const updates=draft.pages.flatMap((page,index)=>{
     if(options.scope==='page'&&page.id!==options.pageId)return [];
@@ -963,15 +974,15 @@ async function backendCandidate(base,options,signal){
   });
   return M.proposeBackendChange(base,{...options,kind},updates);
 }
-function assets(all,kind){
+function assets(all,kind,regenerateVoice=false){
   if(ui.storageConflict)return notify('请先处理保存冲突。');if(ui.busy)return notify('请先完成或取消当前生成。');
   try{
     let base=state;const pageId=current().id,prompt=backgroundPrompt(pageId),usesPrompt=!all&&kind==='background'&&prompt.trim();
-    const needsVoice=kind==='voice'&&(all?state.draft.pages:[current()]).some(page=>pageAssetStatus(page,'voice')!=='ready');
+    const needsVoice=regenerateVoice||kind==='voice'&&(all?state.draft.pages:[current()]).some(page=>pageAssetStatus(page,'voice')!=='ready');
     if(needsVoice&&!voiceOptions().id){ui.error='请先选择配音音色。';render();$('#yoga-voice')?.focus();notify(ui.error);return;}
     if(!all&&usesPrompt&&(cloud||pageAssetStatus(current(),'background')==='ready'))return proposeBackground();
     if(usesPrompt){if(!state.draft.confirmed||state.draft.locked||state.job||state.candidate)throw Error('请先确认内容并处理当前任务或候选。');base=backgroundProposal(state,prompt,pageId,true);if(base.candidate)base=M.applyCandidate(base);}
-    const next=M.startAssets(base,{pageIds:all?state.draft.pages.map(p=>p.id):[pageId],requireVoice:true,kinds:[kind]});commit(next);if(ui.storageConflict){state=M.cancelJob(state);render();return;}
+    const next=M.startAssets(base,{pageIds:all?state.draft.pages.map(p=>p.id):[pageId],requireVoice:true,regenerateVoice,kinds:[kind]});commit(next);if(ui.storageConflict){state=M.cancelJob(state);render();return;}
     const owner=activeId,id=state.job.id,failed=ui.failAssets;ui.failAssets=false;
     if(cloud&&kind!=='motion'){void generateLiveAssets(owner,id,kind);return;}
     if(kind==='voice')startVoiceProgress(owner,id);
@@ -1029,8 +1040,14 @@ function toggleReferenceVoice(){
   const wasPlaying=referenceSpeech&&['starting','playing','paused'].includes(referenceSpeech.status);stopReferenceMedia();
   if(wasPlaying||ui.step!==2||ui.page!=='editor'||!current())return;
   const owner=referenceOwner(),token=referenceRun;referenceSpeech={owner,token,status:'starting'};
-  referenceVoice=createVoicePlayer({onStatus:({state:status,message})=>{if(referenceSpeech?.token!==token||referenceRun!==token||!referenceIsCurrent(owner))return;referenceSpeech.status=status;const button=$('#reference-voice-control'),note=$('#reference-voice-status');const active=['starting','playing','paused'].includes(status);if(button)syncSubtitleButton(button,active);if(note){note.textContent=status==='error'?message:status==='starting'?'正在准备本机英文朗读…':'';note.className=status==='error'?'reference-voice-note inline-error':'reference-voice-note';}}});
-  referenceVoice.play(current().english,voiceOptions());
+  const page=current();
+  referenceVoice=createVoicePlayer({onStatus:({state:status,message})=>{if(referenceSpeech?.token!==token||referenceRun!==token||!referenceIsCurrent(owner))return;referenceSpeech.status=status;const button=$('#reference-voice-control'),note=$('#reference-voice-status');const active=['starting','playing','paused'].includes(status);if(button)syncSubtitleButton(button,active);if(note){note.textContent=status==='error'?message:status==='starting'?'正在准备英语配音…':'';note.className=status==='error'?'reference-voice-note inline-error':'reference-voice-note';}}});
+  const button=$('#reference-voice-control');
+  if(button)syncSubtitleButton(button,true);
+  listenToSubtitle(page,token,$('#reference-voice-status'),voiceOptions(),()=>{
+    if(referenceSpeech)referenceSpeech.status='error';
+    if(button)syncSubtitleButton(button,false);
+  });
 }
 function stopReviewMedia(){
   reviewRun++;const voice=reviewVoice;reviewVoice=null;reviewSpeech=null;voice?.destroy();
@@ -1068,7 +1085,7 @@ function playerStatus({state:st,message}){if(!ui.play)return;const bg=M.musicOpt
 function ensurePlayer(){if(!player)player=createVoicePlayer({getSource:()=>playerCurrent()?.voiceUrl,onProgress:p=>{if(!ui.play)return;ui.play.progress=p;S.setProgress($('#player-scene'),p);const bar=$('#player-progress');if(bar)bar.style.width=(p*100)+'%';},onStatus:playerStatus});return player;}
 function stopPlayer(){stopMusicPreview();classroomMusic?.stop();stopReferenceMedia();player?.stop();if(ui.play){ui.play.status='idle';ui.play.progress=0;}}
 function playCurrent(){if(!ui.play||ui.play.ended||M.teacherNarrates(ui.play.course,playerCurrent()))return;if(!playablePage())return notify('本页素材尚未准备完成，请返回备课。');const pl=ensurePlayer();const st=pl.getState().state;if(st==='playing')pl.pause();else if(st==='paused')pl.resume();else pl.play(playerCurrent().english,voiceOptions(ui.play.course.settings));}
-function renderPlayer(){const u=ui.play;if(!u)return;const p=playerCurrent(),media=u.assetStates[p.id],returnLabel=u.caseId?'返回活动库':u.reviewOrigin?'返回核对':'返回备课';$('#app').innerHTML=`<section class="fullscreen" role="dialog" aria-modal="true" aria-label="${u.caseId?'案例预览':u.published?'课堂授课':'预览 · 当前草稿'}"><header class="fullscreen-header unified-experience-header"><div class="unified-experience-heading"><h1>${E(u.course.title)}</h1><p class="unified-experience-meta">互动式情境瑜伽 · ${u.caseId?'预览 · 案例':u.published?`授课 · 授课版 V${u.version}`:`预览 · ${E(u.previewSource||'当前草稿')}`} · 整课${!u.published&&!u.caseId?` · 从第 ${u.previewStartIndex+1} 页开始`:''}</p></div><div class="unified-experience-actions">${u.published?btn('开始新一轮','restart-class','quiet'):''}${u.published?`<span class="classroom-save-state" role="status">${u.sessionSaved===false?'进度未保存':''}</span>${u.sessionSaved===false?btn('重试保存进度','classroom-save','secondary tiny'):''}`:''}<span class="unified-preview-position">第 ${u.index+1} / ${u.course.pages.length} 页</span>${btn(returnLabel,'exit-preview','unified-return',false,`id="exit-preview" aria-label="${returnLabel}"`)}</div></header>${u.ended?`<div class="end-panel"><div style="font-size:44px;margin-bottom:20px">✦</div><h2>今天的探索完成了</h2><p>给自己一个微笑，和 ${E(characterName(u.course.settings.characterId))} 说再见。</p><div class="row">${btn(u.published?'开始新一轮':'再看一遍','restart-class')}${btn(returnLabel,'exit-preview','primary')}</div></div>`:`<div class="scene-host" id="player-scene">${media.background==='ready'?renderScene(p,u.course.settings,{showLabel:true}):`<div class="background-placeholder"><span aria-hidden="true">▧</span><h3>${media.background==='stale'?'背景需更新':'背景尚未生成'}</h3><p>${E(p.scene)}</p><small>本页素材尚未准备完成，请返回备课。</small></div>`}</div><div class="page-dots" aria-label="课堂页面">${u.course.pages.map((x,i)=>btn(String(i+1),'play-page',i===u.index?'active':'',false,`data-index="${i}" aria-label="第${i+1}页 ${E(x.title)}"`)).join('')}</div><footer class="fullscreen-footer"><div class="row">${btn('上一页','play-prev','',u.index===0)}${btn(u.index===u.course.pages.length-1?'完成课程 ✓':'下一页 →','play-next')}</div><div class="row">${M.teacherNarrates(u.course,p)?`<div><strong>教师现场讲解</strong><p>${E(p.english)}</p><p>${E(p.teacher)}</p></div>`:`${btn('播放本页','play-control','play-button',!media.ready,'id="play-control"')}${btn('重播本页','replay','',!media.ready)}<div class="progress-line"><span id="player-progress"></span></div>`}</div></footer><p class="play-note" id="player-message">${media.ready||media.background!=='ready'?'':'本页素材尚未准备完成，暂不能播放。'}</p>`}</section>`;}
+function renderPlayer(){const u=ui.play;if(!u)return;const p=playerCurrent(),media=u.assetStates[p.id],returnLabel=u.caseId?'返回活动库':u.reviewOrigin?'返回核对':'返回备课';$('#app').innerHTML=`<section class="fullscreen" role="dialog" aria-modal="true" aria-label="${u.caseId?'案例预览':u.published?'课堂授课':'预览 · 当前草稿'}"><header class="fullscreen-header unified-experience-header"><div class="unified-experience-heading"><h1>${E(u.course.title)}</h1><p class="unified-experience-meta">互动式情境瑜伽 · ${u.caseId?'预览 · 案例':u.published?`授课 · 授课版 V${u.version}`:`预览 · ${E(u.previewSource||'当前草稿')}`} · 整课${!u.published&&!u.caseId?` · 从第 ${u.previewStartIndex+1} 页开始`:''}</p></div><div class="unified-experience-actions">${u.published?btn('开始新一轮','restart-class','quiet'):''}${u.published?`<span class="classroom-save-state" role="status">${u.sessionSaved===false?'进度未保存':''}</span>${u.sessionSaved===false?btn('重试保存进度','classroom-save','secondary tiny'):''}`:''}<span class="unified-preview-position">第 ${u.index+1} / ${u.course.pages.length} 页</span>${btn(returnLabel,'exit-preview','unified-return',false,`id="exit-preview" aria-label="${returnLabel}"`)}</div></header>${u.ended?`<div class="end-panel"><div style="font-size:44px;margin-bottom:20px">✦</div><h2>今天的探索完成了</h2><p>给自己一个微笑，和 ${E(characterName(u.course.settings.characterId))} 说再见。</p><div class="row">${btn(u.published?'开始新一轮':'再看一遍','restart-class')}${btn(returnLabel,'exit-preview','primary')}</div></div>`:`<div class="scene-host" id="player-scene">${media.background==='ready'?renderScene(p,u.course.settings,{showLabel:true}):`<div class="background-placeholder"><span aria-hidden="true">▧</span><h3>${media.background==='stale'?'背景需更新':'背景尚未生成'}</h3><p>${E(p.scene)}</p><small>本页素材尚未准备完成，请返回备课。</small></div>`}</div><div class="page-dots" aria-label="课堂页面">${u.course.pages.map((x,i)=>btn(String(i+1),'play-page',i===u.index?'active':'',false,`data-index="${i}" aria-label="第${i+1}页 ${E(x.title)}"`)).join('')}</div><footer class="fullscreen-footer"><div class="row">${btn('上一页','play-prev','',u.index===0)}${btn(u.index===u.course.pages.length-1?'完成课程 ✓':'下一页 →','play-next')}</div><div class="row">${M.teacherNarrates(u.course,p)?`<div><strong>教师现场讲解</strong><p lang="en">${M.highlightLanguage(p.english,u.course.settings)}</p><p>${M.highlightLanguage(p.teacher,u.course.settings)}</p></div>`:`${btn('播放本页','play-control','play-button',!media.ready,'id="play-control"')}${btn('重播本页','replay','',!media.ready)}<div class="progress-line"><span id="player-progress"></span></div>`}</div></footer><p class="play-note" id="player-message">${media.ready||media.background!=='ready'?'':'本页素材尚未准备完成，暂不能播放。'}</p>`}</section>`;}
 function changePlayPage(i){const focus=document.activeElement?.dataset,action=focus?.action,index=focus?.index;stopPlayer();ui.play.index=Math.max(0,Math.min(ui.play.course.pages.length-1,i));ui.play.ended=false;persistClassroom();renderPlayer();const target=[...document.querySelectorAll('[data-action]')].find(b=>!b.disabled&&b.dataset.action===action&&(index===undefined||b.dataset.index===index));(target||$('#exit-preview'))?.focus({preventScroll:true});}
 function exitPreview(skipSave=false){if(!ui.play)return;if(!skipSave&&!persistClassroom()){showDialog('课堂进度尚未保存','<p>上次保存的位置仍保留。可以重试，或退出并放弃本次翻页进度。</p>',btn('留在课堂','close-dialog')+btn('不保存进度并退出','classroom-exit-unsaved','secondary')+btn('重试保存并退出','classroom-exit-retry','primary'));return;}stopPlayer();const position=ui.scroll,{returnAction,returnId,returnPageId,returnStep,returnEditorPage,returnNavScrollTop,returnNavScrollLeft,returnReviewKey,returnReviewDetails}=ui.play;ui.play=null;ui.pageId=returnPageId;ui.step=returnStep;ui.page=returnEditorPage;render();requestAnimationFrame(()=>{restoreReviewDetails(returnReviewDetails);const nav=$('.page-nav');if(nav){nav.scrollTop=returnNavScrollTop;nav.scrollLeft=returnNavScrollLeft;}const b=[...document.querySelectorAll('[data-action]')].find(el=>el.dataset.action===returnAction&&el.dataset.id===returnId&&(!returnReviewKey||el.dataset.reviewKey===returnReviewKey))||document.querySelector('[data-action="home"]');revealReviewItem(b);window.scrollTo(0,position);b?.focus({preventScroll:true});});}
 function exportData(){if(recoveryRaw===null)save();const data=recoveryRaw??JSON.stringify(library,null,2);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='情境瑜伽_课程库记录_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);notify('已导出课程库记录。');}
@@ -1092,6 +1109,7 @@ else if(a==='course-rename-confirm'){
   catch(error){const line=$('#course-management-error');if(line)line.textContent=error.message;else throw error;}
 }
 else if(a==='course-duplicate'){const record=L.duplicateRecord(libraryManagementRecord(b.dataset.id));baseTokens.set(record.id,null);saveManagedRecord(record);ui.homeTab='mine';ui.filter='all';ui.query='';render();notify('已添加独立的课程副本，可继续制作。');}
+else if(a==='course-delete')return deleteCourse(b.dataset.id).catch(error=>notify(error.message));
 else if(a==='course-archive'){const record=libraryManagementRecord(b.dataset.id);showDialog('归档课程',`<p>归档「${E(courseLibraryTitle(record))}」后，可在“已归档”中找到并恢复。课程内容和授课版本会保留。</p>`,btn('取消','close-dialog')+btn('确认归档','course-archive-confirm','primary',false,`data-id="${E(record.id)}"`));}
 else if(a==='course-archive-confirm'){const record=libraryManagementRecord(b.dataset.id);saveManagedRecord({...record,archived:true});closeDialog();render();notify('课程已归档，可以随时恢复。');}
 else if(a==='course-unarchive'){const record=libraryManagementRecord(b.dataset.id);saveManagedRecord({...record,archived:false});ui.filter='all';ui.query='';render();notify('课程已恢复到课程库。');}
@@ -1100,6 +1118,7 @@ else if(a==='open-course')openCourse(b.dataset.id);
 else if(a==='teach-course')openCourse(b.dataset.id,true);
 else if(a==='case-preview')startPreview(false,true,false,b.dataset.id);
 else if(a==='copy-case')newCourse(b.dataset.id);
+else if(a==='delete-case')return caseLibrary?.remove(b.dataset.id).then(ok=>{if(ok)render();}).catch(error=>notify(error.message));
 else if(a==='publish-case')return caseLibrary?.publish(b.dataset.id).then(ok=>{
   if(ok){ui.homeTab='cases';ui.filter='all';ui.query='';render();notify('已发布到平台案例库。');}
 }).catch(error=>notify(error.message));
@@ -1167,6 +1186,7 @@ else if(a==='pick-saved-background')pickSavedBackground();
 else if(a==='use-saved-background')useSavedBackground(Number(b.dataset.source));
 else if(a==='motion-generate')assets(false,'motion');
 else if(a==='voice-generate')assets(true,'voice');
+else if(a==='voice-regenerate')assets(false,'voice',true);
 else if(a==='voice-preview')previewSelectedVoice();
 else if(a==='voice-retry')assets(false,'voice');
 else if(a==='cancel-job'){ui.assetController?.abort();ui.assetController=null;clearTimeout(ui.jobTimer);clearTimeout(ui.voiceTimer);ui.voiceProgress=null;run(()=>M.cancelJob(state),'已取消素材生成，原结果保留。');}

@@ -414,6 +414,14 @@
       return clone(activity);
     }
 
+    remove(id) {
+      const state = this._read();
+      this._activity(state, id);
+      state.activities = state.activities.filter(item => item.id !== id);
+      state.sessions = state.sessions.filter(item => item.activityId !== id);
+      this._write(state);
+    }
+
     fork(id, draft) {
       const state = this._read(), source = this._activity(state, id);
       const copy = draftOf(draft || source.draft, source.templateId), stamp = now();

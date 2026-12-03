@@ -6,7 +6,7 @@ import { PageLoading } from '../../components/PageLoading';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, FileText, FolderOpen, Trash2 } from 'lucide-react';
-import { deleteCreativeWork, getCreativeWorks, getLibraryWorks, gameModules, libraryModules } from './workshopStorage';
+import { deletePersonalWork, getCreativeWorks, getLibraryWorks, gameModules, libraryModules } from './workshopStorage';
 import { DraftDialog } from './DraftDialog';
 import { WORKSHOP_MODULES, workStatusKey, workStatusTone } from './workshopData';
 import { useAuth } from '../../contexts/AuthContext';
@@ -96,7 +96,8 @@ export const MyWorksPage = () => {
     setDeleting(true);
     setDeleteError('');
     try {
-      await deleteCreativeWork(deleteWork.id);
+      await deletePersonalWork(deleteWork);
+      window.dispatchEvent(new CustomEvent('wellbeing:work-deleted', {detail: deleteWork.moduleId}));
       setWorks((prev) => prev.filter((work) => work.id !== deleteWork.id));
       setDeleteWork(null);
     } catch (err) {

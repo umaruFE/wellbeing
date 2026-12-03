@@ -23,17 +23,18 @@
     return {
       theme:settings.theme||'',age:settings.age||'',duration:`${parseFloat(settings.duration)||8}分钟`,
       goals:[settings.goal,...M.languageGoals(settings)].filter(Boolean).join('\n'),
-      requirements:[settings.context,settings.sentence,`编排时使用 ${settings.characterId||'Poppy'} 作为引导角色。`].filter(Boolean).join('\n'),
+      languageTargets:M.languageGoals(settings).join('\n'),
+      requirements:[settings.context,`编排时使用 ${settings.characterId||'Poppy'} 作为引导角色。`].filter(Boolean).join('\n'),
       ...(!record.state.draft?.templateId ? { motionCharacterId:settings.characterId, supportedMotionPoses: M.actionsForCharacter(settings.characterId).map(action => action.pose) } : {}),
       workbenchYoga:record,
     };
   }
-  function oldPage(page,index) {
+  function oldPage(page,index,settings) {
     const action=M.pageAction(page);
     const pose=action?.pose||action?.english||page.backendPose||null;
     const type=page.backendType==='return'&&(!action||action.id==='savasana')?'return':{cover:'scene',ending:'ending',intro:'transition',action:'action'}[page.kind];
     const image=M.safeMediaUrl(page.backgroundUrl);
-    return {id:page.id,page:index+1,type,pose,...(page.motionRef?{motionRef:page.motionRef}:{}),subtitle:clean(page.english),teacherLang:clean(page.teacher),
+    return {id:page.id,page:index+1,type,pose,...(page.motionRef?{motionRef:page.motionRef}:{}),subtitle:clean(page.english),subtitleHighlights:M.targetRanges(page.english,settings),teacherLang:clean(page.teacher),
       expression:clean(page.story),action:clean(page.story),imagePrompt:clean(page.scene),node:page.kind==='action'?'🌿':'✦',...(image&&page.assets.background==='ready'?{img:clean(image)}:{})};
   }
   function initialSettings(row) {
@@ -68,6 +69,13 @@
     }
     function savePending(){if(pending.size)localStorage.setItem(key,JSON.stringify([...pending.values()]));else localStorage.removeItem(key);}
     function change(next,message=null){status=next;lastError=message;onChange?.();}
+    const migrationKey=L.KEY+':imported';
+    let imported;
+    function markImported(id){
+      if(imported && !imported.has(id)){
+        imported.add(id);localStorage.setItem(migrationKey,JSON.stringify([...imported]));
+      }
+    }
     function remember(row,record=recordFor(row)){
       known.set(record.id,{id:row.id,updatedAt:row.updated_at,saveToken:record.saveToken});
       return record;
@@ -114,7 +122,13 @@
       }
       let legacy=null;
       if(!api.readOnly)try{legacy=L.load(localStorage);}catch(_) { /* Preserve unreadable local files for offline recovery. */ }
-      for(const record of legacy?.items||[])if(!records.has(record.id)&&!pending.has(record.id))pending.set(record.id,{record,expected:null});
+      if(legacy?.items.length){
+        imported=new Set(JSON.parse(localStorage.getItem(migrationKey)||'[]'));
+        for(const record of legacy.items){
+          if(records.has(record.id))markImported(record.id);
+          else if(!imported.has(record.id)&&!pending.has(record.id))pending.set(record.id,{record,expected:null});
+        }
+      }
       for(const [id,entry] of pending){if(records.get(id)?.saveToken===entry.record.saveToken)pending.delete(id);else records.set(id,entry.record);}
       if(!readOnly)savePending();
       const items=[...records.values()];
@@ -125,7 +139,7 @@
       let binding=known.get(record.id);
       const snap=record.state.draft, parameters=workParams(record);
       const title=clean(record.displayTitle||snap?.title||record.workspace.form?.title||'未命名情境瑜伽');
-      const pages=snap?.pages.map(oldPage);
+      const pages=snap?.pages.map((page,index)=>oldPage(page,index,snap.settings));
       const payload={title,parameters,...(pages?{pages}:{}),...(record.backendPlan?{plan:record.backendPlan}:{})};
       if(!binding){
         const {data}=await request(collection,{method:'POST',body:{moduleId,moduleName:'情境瑜伽',...payload}}).catch(async error=>{
@@ -167,6 +181,7 @@
           await syncRecord(entry);
           baseline.set(record.id,record.saveToken);
           const latest=pending.get(record.id);
+          markImported(record.id);
           if(latest?.record.saveToken===record.saveToken)pending.delete(record.id);
           else if(latest)latest.expected=known.get(record.id).updatedAt;
           savePending();
@@ -183,13 +198,13 @@
         signal?.addEventListener('abort',abort,{once:true});
       });
     }
-    async function generate(id,requirements,signal,onProgress){
+    async function generate(id,requirements,signal,onProgress,editedPage){
       if(!await flush())throw lastError||Error('请先完成草稿同步。');
       const workId=known.get(id)?.id;if(!workId)throw Error('未找到后台课程。');
       const path=`${collection}/${workId}/design`;
       if(requirements){
         const plan=JSON.parse(value).items.find(record=>record.id===id)?.backendPlan;
-        const {data}=await request(path,{method:'POST',body:{preview:true,plan,requirements},signal,timeout:300000});
+        const {data}=await request(path,{method:'POST',body:{preview:true,plan,requirements,editedPage},signal,timeout:300000});
         if(!Array.isArray(data?.pages))throw Error('后台返回的课程设计缺少页面。');
         return {...data,plan};
       }
@@ -226,12 +241,22 @@
       throw Error('素材生成超时，请重试。');
     }
     async function voice(page,voiceOptions,signal){
-      const body={text:page.english,voice_id:speechVoices[voiceOptions.id]||speechVoices.gentle,speed:voiceOptions.rate||.85,pitch:voiceOptions.pitch||1};
+      const style={gentle:'温暖亲切，像在身旁讲故事',bright:'轻快好奇，像邀请孩子一起发现新事物',calm:'平静放松，轻声陪伴'}[voiceOptions.id] || '温暖亲切';
+      const delivery=page.kind==='ending'?'放缓收尾，留出呼吸的空间':page.english.includes('?')?'问句自然起伏，问完留出回应的停顿':'按自然意群连读，动作指令之间轻轻停顿';
+      const body={text:page.english,voice_id:speechVoices[voiceOptions.id]||speechVoices.gentle,
+        speed:voiceOptions.rate||.96,pitch:voiceOptions.pitch||1,emotion_prompt:`${style}。用自然英语对孩子说话；${delivery}。`};
       const result=await request('/api/ai/generate-voice',{method:'POST',body,signal});
       const pick=value=>M.safeMediaUrl(value?.url||value?.audioUrl||value?.data?.url);
       const direct=pick(result);if(direct)return direct;
       if(!result.executionId)throw Error('后台未返回配音任务。');
       return poll('/api/ai/generate-voice?persist=true&executionId='+encodeURIComponent(result.executionId),pick,signal);
+    }
+    async function remove(id){
+      if(readOnly || !await flush())throw Error('请先同步课程后再删除。');
+      const row=known.get(id);
+      if(!row)throw Error('未找到已保存的课程。');
+      await request(collection+'/'+row.id,{method:'DELETE'});
+      known.delete(id);baseline.delete(id);
     }
     async function reloadLatest(id){
       await findRow(id);
@@ -245,7 +270,7 @@
       for(const [id,row] of known) if(String(row.id)===work)return id;
       return null;
     }
-    return {storage,load,flush,generate,background,voice,reloadLatest,recordIdForWork,get readOnly(){return readOnly;},
+    return {storage,load,flush,remove,generate,background,voice,reloadLatest,recordIdForWork,get readOnly(){return readOnly;},
       get dirty(){return pending.size>0;},get status(){return status;},get error(){return lastError;},get unavailable(){return unavailable;}};
   }
 

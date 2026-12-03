@@ -1,17 +1,13 @@
 (() => {
   'use strict';
 
-  const MAX_LEVEL = 130;
-  const HISTORY_MS = 3000;
-  const HISTORY_WIDTH = 160;
-  const HISTORY_HEIGHT = 24;
   const COUNTDOWN_SECONDS = 3;
   // Pitch is measured from the screen plane toward the student.
   const RECORDING_PITCH = 42 * Math.PI / 180;
   const VOICES = [
-    { name: 'SOFT', hint: 'Whisper', range: [10, 52] },
-    { name: 'MEDIUM', hint: 'Talking voice', range: [50, 80] },
-    { name: 'LOUD', hint: 'Loud & clear', range: [80, 127] }
+    { name: 'SOFT', hint: 'Whisper', range: [-60, -34] },
+    { name: 'MEDIUM', hint: 'Talking voice', range: [-39, -18] },
+    { name: 'LOUD', hint: 'Loud & clear', range: [-23, 0] }
   ];
   const $ = id => document.getElementById(id);
   const stage = $('stage');
@@ -20,14 +16,8 @@
   const linewrap = $('linewrap');
   const readingCue = linewrap.querySelector('.reading-cue');
   const picks = $('picks');
-  const meter = $('meter');
-  const fill = $('fill');
-  const target = $('target');
-  const targetLabel = $('volume-target');
-  const historyTarget = $('volume-history-target');
-  const historyLine = $('volume-history-line');
-  const value = $('mVal');
-  const feedback = $('volume-feedback');
+  const verdict = $('volume-verdict');
+  let assessment = null;
   const tip = $('tip-copy');
   const countdownValue = $('countdown-value');
   const drawButton = $('drawBtn');
@@ -135,8 +125,6 @@
     };
   }
 
-  const percent = level => (level / MAX_LEVEL * 100) + '%';
-  const historyY = level => 1 + (1 - level / MAX_LEVEL) * (HISTORY_HEIGHT - 2);
 
   function paintMicrophoneHead(rig) {
     const collar = rig.querySelector('.mic-collar');
@@ -340,50 +328,27 @@
   const microphone = createMicrophoneRig();
 
   function selectVoice(voice) {
+    window.SpeakingCheck?.cancel();
     selected = voice;
     cards.forEach((card, index) => {
       const level = VOICES[index];
       card.classList.toggle('sel', voice === level);
       card.setAttribute('aria-label', level.name + ' · ' + level.hint + (voice === level ? ' · Target level' : ''));
     });
-    target.hidden = !voice;
-    targetLabel.textContent = 'Target —';
-    historyTarget.setAttribute('height', '0');
-    if (!voice) return;
-    const [low, high] = voice.range;
-    target.style.left = percent(low);
-    target.style.width = percent(high - low);
-    targetLabel.textContent = `Target ${voice.name} · ${low}–${high}`;
-    historyTarget.setAttribute('y', historyY(high));
-    historyTarget.setAttribute('height', historyY(low) - historyY(high));
+    assessment = null;
+    verdict.textContent = '';
   }
 
-  function plotHistory(samples, level, now) {
-    samples.push({ time: now, level });
-    const start = now - HISTORY_MS;
-    while (samples[0].time < start) samples.shift();
-    const points = samples.map(sample => {
-      const x = (sample.time - start) / HISTORY_MS * HISTORY_WIDTH;
-      return `${x.toFixed(2)},${historyY(sample.level).toFixed(2)}`;
-    });
-    historyLine.setAttribute('points', points.join(' '));
-  }
-
-  function renderLevel(level = null) {
-    const rounded = Math.round(level);
-    const [low, high] = selected?.range ?? [0, MAX_LEVEL];
-    const label = rounded < low ? 'Too quiet' : rounded > high ? 'Too loud' : 'In range';
-    const measured = level !== null;
-    // Use the meter's RMS sample. Leave a small noise floor so silence clears the ripples.
-    const energy = Math.sqrt(Math.max(0, rounded - 3) / (MAX_LEVEL - 3));
+  function showEnergy(db = -100) {
+    const energy = Math.min(1,Math.max(0,(db + 58) / 44));
     microphoneWaves.style.setProperty('--mic-energy', energy.toFixed(3));
-    const message = measured ? label : phase === 'live' ? 'Listening…' : selected ? 'Ready to measure' : 'Choose a level';
-    fill.style.width = percent(rounded);
-    value.textContent = measured ? rounded : '—';
-    feedback.textContent = message;
-    feedback.dataset.level = measured ? label.toLowerCase().replace(' ', '-') : '';
-    meter.setAttribute('aria-valuenow', rounded);
-    meter.setAttribute('aria-valuetext', measured ? `${rounded} · ${label}` : message);
+  }
+
+  function measure(analyser, samples) {
+    analyser.getFloatTimeDomainData(samples);
+    let power = 0;
+    for (const sample of samples) power += sample * sample;
+    return 10 * Math.log10(Math.max(1e-10, power / samples.length));
   }
 
   function showPhase(next, message) {
@@ -399,14 +364,13 @@
     drawButton.disabled = occupied || finished;
     drawButton.classList.toggle('hint', next === 'ready');
     recordButton.disabled = !selected || finished;
-    doneButton.disabled = !selected || occupied;
+    doneButton.disabled = !selected || (next !== 'live' && (occupied || (!finished && !assessment)));
     drawButton.innerHTML = drawIcon + '<span>' + (next === 'drawing' ? 'TUNING…' : selected ? 'DRAW AGAIN' : 'DRAW A LEVEL') + '</span>';
     const recordLabel = preparing ? 'CANCEL' : next === 'live' ? 'STOP RECORDING' : 'START RECORDING';
     recordButton.innerHTML = (next === 'live' ? stopIcon : recordIcon) + '<span>' + recordLabel + '</span>';
     doneButton.innerHTML = (finished ? replayIcon : checkIcon) + '<span>' + (finished ? 'PLAY AGAIN' : 'COMPLETE') + '</span>';
     tip.textContent = message;
-    renderLevel();
-    historyLine.removeAttribute('points');
+    showEnergy();
   }
 
   function drawLevel() {
@@ -422,13 +386,22 @@
       SS_LIFECYCLE.clearInterval(roll);
       cards.forEach(card => card.classList.remove('roll'));
       selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
-      showPhase('selected', 'Read aloud, then press COMPLETE. You can also record to check your level.');
+      showPhase('selected', 'Read aloud, then press COMPLETE.');
+      void startRecording();
     }, 740);
   }
 
-  function stopRecording(message) {
+  function stopRecording(message, assess = false) {
     const current = capture;
     if (!current) return;
+    if (assess && phase === 'live' && current.frames > 0) {
+      const pass = current.voiced >= 8 && current.inRange / Math.max(1,current.voiced) >= .48;
+      assessment = {pass};
+      message = current.voiced < 8 ? 'No clear voice yet. Try reading again.' :
+        pass ? 'Volume target reached!' : 'Volume target not reached. Try the highlighted voice again.';
+      verdict.textContent = message;
+    }
+    if (assess) window.SpeakingCheck?.freeze(); else window.SpeakingCheck?.cancel();
     capture = null;
     SS_LIFECYCLE.cancelAnimationFrame(current.countdownFrame);
     SS_LIFECYCLE.clearInterval(current.timer);
@@ -439,20 +412,26 @@
   }
 
   function beginSampling(current, analyser) {
-    const buffer = new Uint8Array(analyser.fftSize);
-    const samples = [];
-    showPhase('live', 'Recording started. Read aloud now.');
+    const buffer = new Float32Array(analyser.fftSize);
+    current.frames = current.voiced = current.inRange = 0;
+    const ambient = current.ambient.sort((a,b)=>a-b);
+    const gate = Math.max(-62,Math.min(-34,(ambient[Math.floor(ambient.length / 2)] ?? -65) + 7));
+    window.SpeakingCheck?.start(current.stream);
+    showPhase('live', 'Read aloud, then press COMPLETE.');
     current.timer = SS_LIFECYCLE.setInterval(() => {
-      analyser.getByteTimeDomainData(buffer);
-      let sum = 0;
-      for (const sample of buffer) sum += (sample - 128) ** 2;
-      const level = Math.sqrt(sum / buffer.length);
-      renderLevel(level);
-      plotHistory(samples, level, performance.now());
+      const db = measure(analyser, buffer);
+      current.frames++;
+      if (db > gate) {
+        current.voiced++;
+        if (db >= selected.range[0] && db <= selected.range[1]) current.inRange++;
+      }
+      showEnergy(db > gate ? db : -100);
     }, 45);
   }
 
   function beginCountdown(current, analyser) {
+    const samples = new Float32Array(analyser.fftSize);
+    current.ambient = [];
     const start = performance.now();
     const deadline = start + COUNTDOWN_SECONDS * 1000;
     let remaining = COUNTDOWN_SECONDS;
@@ -462,6 +441,7 @@
     showPhase('countdown', message());
     function advance(now) {
       if (capture !== current) return;
+      current.ambient.push(measure(analyser,samples));
       const millisecondsLeft = Math.max(0, deadline - now);
       microphone.drawTurn(now, millisecondsLeft === 0);
       if (millisecondsLeft === 0) {
@@ -482,6 +462,7 @@
 
   async function startRecording() {
     if (phase !== 'selected' || SS_LIFECYCLE.paused) return;
+    assessment = null; verdict.textContent = '';
     const current = {};
     capture = current;
     showPhase('requesting', 'Allow microphone access to start.');
@@ -509,26 +490,29 @@
     } catch (error) {
       if (capture !== current) return;
       const message = error.name === 'NotAllowedError'
-        ? 'Microphone access was denied. Read aloud and press COMPLETE, or allow access to try again.'
-        : 'Microphone unavailable. Read aloud and press COMPLETE, or reconnect and try again.';
+        ? 'Microphone access was denied. Allow microphone access to check your voice.'
+        : 'Microphone unavailable. Reconnect your microphone and try again.';
       stopRecording(message);
     }
   }
 
   drawButton.onclick = drawLevel;
   recordButton.onclick = () => {
-    if (phase === 'live') stopRecording('Recording ended. Press COMPLETE or try again.');
+    if (phase === 'live') stopRecording('Recording ended. Press COMPLETE or try again.', true);
     else if (phase === 'countdown') stopRecording('Countdown cancelled. Press START RECORDING to try again.');
     else if (phase === 'requesting') stopRecording('Microphone check cancelled. Press START RECORDING to try again.');
     else startRecording();
   };
-  doneButton.onclick = () => {
+  doneButton.onclick = async () => {
     if (doneButton.disabled) return;
     if (phase === 'complete') {
       selectVoice(null);
       showPhase('ready', 'Draw your voice level.');
     } else {
-      showPhase('complete', 'Nice work! Press PLAY AGAIN for a new level.');
+      if (phase === 'live') stopRecording('Reading captured.', true);
+      const round = assessment;
+      if (!await window.SpeakingCheck.submit() || assessment !== round || SS_LIFECYCLE.paused) return;
+      showPhase('complete', assessment?.pass ? 'Target reached. Play again for a new level.' : 'Target not reached. Play again to practise.');
     }
   };
 

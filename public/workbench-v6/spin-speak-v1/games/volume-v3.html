@@ -181,26 +181,7 @@
         </div>
       </div>
 
-      <section class="volume-panel" aria-label="Microphone feedback">
-        <div class="volume-head">
-          <div><strong>MIC LEVEL</strong> <span class="volume-value" id="mVal" aria-hidden="true">—</span></div>
-          <span id="volume-target">Target —</span>
-          <strong id="volume-feedback">Choose a level</strong>
-        </div>
-        <div class="volume-readouts">
-          <div class="volume-meter" id="meter" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="130" aria-valuenow="0" aria-valuetext="Waiting to record">
-            <div id="target" hidden aria-hidden="true"></div>
-            <div id="fill" aria-hidden="true"></div>
-          </div>
-          <div class="volume-history" aria-hidden="true">
-            <svg class="volume-history-plot" viewBox="0 0 160 24" preserveAspectRatio="none">
-              <rect id="volume-history-target" width="160" height="0"/>
-              <polyline id="volume-history-line"/>
-            </svg>
-            <span>LAST 3s</span>
-          </div>
-        </div>
-      </section>
+      <p class="volume-verdict" id="volume-verdict" role="status"></p>
     </div>
 
     <div class="picks" id="picks" aria-label="Voice levels"></div>
@@ -218,14 +199,13 @@
     <div class="notes" id="notes" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
       <div class="card" lang="zh-CN">
         <h3 id="help-title">音量挑战 · 怎么玩</h3>
-        <p>先点 <b>DRAW A LEVEL</b>，抽取轻声（SOFT）、正常音量（MEDIUM）或响亮（LOUD）。学生朗读后，老师可以直接点 <b>COMPLETE</b> 完成本轮。</p>
-        <p>如需查看音量，点 <b>START RECORDING</b> 并允许使用麦克风。右侧麦克风会转向你，出题板开始 3、2、1 倒计时。题目重新出现、红色录音提示亮起时开始朗读。观察当前音量是否进入目标区间，以及最近 3 秒的音量曲线。</p>
-        <p>读完点 <b>STOP RECORDING</b>，再点 <b>COMPLETE</b> 结束本轮。音量条显示麦克风的相对输入强度。</p>
+        <p>抽取音量档后，麦克风会自动开启。倒计时结束，按目标音量朗读。读完点 COMPLETE，查看音量是否达标及口语评分。</p>
         <button type="button" class="close" id="closeNotes">知道了</button>
       </div>
     </div>
   </main>
-  <script src="../volume-v3.js?v=24"></script>
+  <script src="/speech-model/classroom.js?v=cf5129847209c9cc"></script>
+  <script src="../volume-v3.js?v=26"></script>
   <script>
     if (document.getElementById('stage').dataset.broadcast === 'loading') {
       document.getElementById('tip-copy').textContent = 'The studio could not load. Press RETRY.';

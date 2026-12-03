@@ -1,5 +1,7 @@
 import { scheduleChangedGameCovers } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import type { PoolClient } from 'pg';
 import { gameWorkSummaries } from '@/lib/game-work-summaries';
 import { authenticate } from '@/lib/auth';
@@ -148,4 +150,35 @@ export async function PUT(request: NextRequest, { params }: Context) {
     console.error('[workbench-activities] save failed:', error);
     return json({ error: '暂时无法同步后台，当前修改已保留。' }, 503);
   }
+}
+
+export async function DELETE(request: NextRequest, { params }: Context) {
+  const { moduleId } = params;
+  const userId = activityUserId(request, moduleId);
+  if (userId instanceof NextResponse) return userId;
+  const { id } = (await request.json().catch(() => null)) || {};
+  if (typeof id !== 'string' || !id) return json({ error: '作品编号无效。' }, 400);
+  return withAuthorWorkWrite(async client => {
+    const key = await accountKey(userId, moduleId, client);
+    if (!key) return missingAccount();
+    const { rows } = await client.query(
+      'SELECT snapshot FROM workbench_activities WHERE user_id=$1 AND organization_key=$2 AND module_id=$3 FOR UPDATE', key,
+    );
+    const snapshot = rows[0]?.snapshot;
+    if (!gameWorkSummaries(moduleId, snapshot).some(work => work.id === id)) return json({ error: '作品已不存在。' }, 404);
+    if (moduleId === 'move-match') {
+      snapshot.activities = snapshot.activities.filter((work: {id: string}) => work.id !== id);
+      snapshot.sessions = snapshot.sessions.filter((session: {activityId: string}) => session.activityId !== id);
+      snapshot.revision++;
+    } else {
+      snapshot.items = snapshot.items.filter((work: {id: string}) => work.id !== id);
+      if (moduleId === 'spin-speak' && snapshot.draft?.id === id) snapshot.draft = {};
+    }
+    await client.query(
+      `UPDATE workbench_activities SET version=version+1, write_id=$4, snapshot=$5::jsonb
+       WHERE user_id=$1 AND organization_key=$2 AND module_id=$3`,
+      [...key, randomUUID(), JSON.stringify(snapshot)],
+    );
+    return json({ success: true });
+  }, process.env.WELLBEING_PREVIEW_ACTIVITY_WRITES === 'true');
 }

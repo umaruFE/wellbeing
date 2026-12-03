@@ -172,13 +172,14 @@
   .pbv2-card-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
-/* A modal classroom keeps the library or editor mounted behind the book. */
+/* Teaching occupies the browser viewport from its first frame. */
 .pbv2-presentation {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
   height: 100dvh;
+  min-height: 0;
+  z-index: 1200;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -189,9 +190,7 @@
   font-family: var(--wb-font);
   overflow: auto;
   overscroll-behavior: contain;
-}
-
-.pbv2-presentation[open] {
+  outline: none;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: clamp(8px, 2vh, 20px);
@@ -303,3 +302,5 @@
 @media (prefers-reduced-motion: reduce) {
   .picture-book-studio-v2 .spin { animation: none; }
 }
+
+.pbv2-presentation-header h2 { margin-right:auto; }

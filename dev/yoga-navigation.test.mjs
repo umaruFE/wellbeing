@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const [goals, modelScript, libraryScript, appScript, backendScript] = [
+const [goals, targets, modelScript, libraryScript, appScript, backendScript] = [
   '../public/workbench-v6/prep-workbench-six-modules-v1/language-goals.js',
+  '../api/src/lib/experience/yogaTargets.js',
   ...['model', 'library', 'app', 'existing-backend'].map(name => `../workbench-ui/yoga/${name}.js`),
 ].map(file => {
   const path = new URL(file, import.meta.url);
@@ -31,6 +32,7 @@ async function openYoga({ readOnly = false, rejectWrites = false } = {}) {
   });
   context.window = context;
   goals.runInContext(context);
+  targets.runInContext(context);
   modelScript.runInContext(context);
   libraryScript.runInContext(context);
   const { YogaLibrary: library, YogaModel: model } = context;
@@ -157,7 +159,7 @@ function previewStore(request, generateImage) {
     WBWorkbenchApi: { readOnly: true, request, generateImage },
   });
   context.window = context;
-  for (const script of [goals, modelScript, libraryScript, backendScript]) script.runInContext(context);
+  for (const script of [goals, targets, modelScript, libraryScript, backendScript]) script.runInContext(context);
   return { library: context.YogaLibrary, model: context.YogaModel, open: context.YogaExistingBackend.createStore, values };
 }
 

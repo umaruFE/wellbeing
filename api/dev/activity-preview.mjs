@@ -40,6 +40,8 @@ const activityPaths = new Set([
 ]);
 const generationPaths = new Set([
   '/api/ai/generate-speaking-language',
+  '/api/ai/verify-speaking',
+  '/api/ai/beat-song',
   '/api/ai/generate-word-emojis',
   '/api/ai/generate-course-overview',
   '/api/ai/generate-course-overview-adjustment-tips',
@@ -116,16 +118,16 @@ async function dispatch(request, response) {
   }
 
   const { method, url } = request;
-  const activityWrite = method === 'PUT' && activityPaths.has(url);
+  const activityWrite = ['PUT','DELETE'].includes(method) && activityPaths.has(url);
   const generationRequest = method === 'POST' && generationPaths.has(url);
-  const caseRequest = (method === 'GET' || method === 'POST') && /^\/api\/workbench-cases\/[a-z-]+$/.test(url);
+  const caseRequest = ['GET','POST','DELETE'].includes(method) && /^\/api\/workbench-cases\/[a-z-]+$/.test(url);
   const caseList = method === 'GET' && url === '/api/workbench-cases';
   const favoriteRequest = url === '/api/lesson-step-favorites' && ['GET', 'PUT', 'DELETE'].includes(method);
   const path = new URL(url, 'http://localhost').pathname;
   const coverRequest = path === '/api/activity-covers' && ['GET','POST'].includes(method);
   const workList = method === 'GET' && ['/api/creative-works', '/api/song-writing-works', '/api/picture-books'].includes(path);
   const createWork = method === 'POST' && ['/api/creative-works','/api/song-writing-works','/api/picture-books','/api/courses'].includes(path);
-  const updateWork = method === 'PUT' && (/^\/api\/(creative-works|song-writing-works|picture-books)\/[1-9]\d*$/.test(path)
+  const updateWork = ['PUT','DELETE'].includes(method) && (/^\/api\/(creative-works|song-writing-works|picture-books)\/[1-9]\d*$/.test(path)
     || /^\/api\/courses\/[0-9a-f-]{36}$/i.test(path));
   const courseCopy = method === 'POST' && /^\/api\/courses\/[0-9a-f-]{36}\/copy$/i.test(path);
   const workGeneration = method === 'POST' && /^\/api\/creative-works\/[1-9]\d*\/(plan|design|song|song\/line|music|exercises)$/.test(path);

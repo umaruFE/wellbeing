@@ -161,6 +161,8 @@
     }
 
     async function remove(draft) {
+      if (readOnly) throw Error('当前连接只读后台。');
+      if (!await flush()) throw Error(failure || '请先同步活动。');
       const id = idFor(draft);
       const remoteId = ids.get(id);
       if (remoteId) await api.request(`${base}/${remoteId}`, { method: 'DELETE', timeout: 20000 });
@@ -278,7 +280,7 @@
 
   function musicParameters(draft, conditions = draft.creationConditions || draft.creationDraft || {}) {
     const goals = list(conditions.languageGoals).map(goal => goal?.value || goal?.text || goal).join('；');
-    return { title: draft.activityName || draft.title || '未命名活动', theme: conditions.theme || '', age: conditions.age || '',
+    return { title: draft.activityName || draft.title || '未命名活动', theme: conditions.topic || conditions.theme || '', age: conditions.age || '',
       level: conditions.level || '', goals, duration: conditions.duration || '', style: conditions.style || '',
       scene: conditions.scene || '', language: conditions.language || 'en' };
   }
@@ -485,41 +487,21 @@
   }
 
   async function createMusicCandidate(model, draft, conditions, { signal, onProgress } = {}) {
-    const api = root.WBWorkbenchApi;
-    const { data: work } = await api.request('/api/creative-works', {
-      method: 'POST', timeout: 30000, body: { moduleId: musicModule, moduleName: '星光录音棚',
-        title: '歌曲生成候选', parameters: { ...musicParameters(draft, conditions), workbenchMusicCandidate: true } },
+    const beatCount = conditions.duration === '4 拍' ? 4 : 8;
+    const keywords = list(conditions.languageGoals);
+    onProgress?.('正在按关键词编排 ' + beatCount + ' 拍旋律、原唱和四格动作…');
+    const {data} = await root.WBWorkbenchApi.request('/api/ai/beat-song', {
+      method:'POST', timeout:200000, signal, body:{...musicParameters(draft,conditions),keywords,beatCount}
     });
-    const id = validRemoteId(work?.id);
-    if (!id) throw Error('后台未返回歌曲生成编号。');
-    const path = `/api/creative-works/${id}`;
-    try {
-      signal?.throwIfAborted();
-      const { data } = await api.request(`${path}/song`, { method: 'POST', body: {}, signal, timeout: 240000 });
-      if (!data?.song?.lyrics?.length) throw Error('后台未返回歌曲歌词。');
-      onProgress?.('歌词已生成，正在准备原唱、伴奏和逐句时间…');
-      const task = await api.request(`${path}/music`, { method: 'POST', signal, timeout: 55000 });
-      if (!task.data?.executionId) throw Error('后台没有接受整曲任务。');
-      const deadline = Date.now() + 480000;
-      while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        signal?.throwIfAborted();
-        const { data: audio } = await api.request(`${path}/music`, { signal, timeout: 30000 });
-        if (audio?.status === 'error') throw Error(audio.error || '歌曲音频生成失败。');
-        if (audio?.status !== 'completed') continue;
-        const candidate = musicDraft(model, draft, draft.activityId || id, data.title, audio.lyrics, audio);
-        if (!candidate?.media?.vocal) throw Error('后台未返回可播放的歌曲音频。');
-        candidate.creationConditions = clone(conditions);
-        candidate.creationDraft = clone(conditions);
-        candidate.backendAudio = { vocal: candidate.media.vocal.src, backing: candidate.media.backing?.src || '',
-          segments: candidate.lines.map(line => line.audio?.src).filter(Boolean), transcription: audio,
-          actualDuration: candidate.media.duration, alignmentStatus: 'needs_review' };
-        return candidate;
-      }
-      throw Error('歌曲音频仍在生成，等待时间已超过 8 分钟。');
-    } finally {
-      await api.request(path, { method: 'DELETE', timeout: 12000 }).catch(() => {});
-    }
+    if (!data || data.beatCount !== beatCount || !data.vocal || !data.backing) throw Error('未收到完整的定拍音轨。');
+    const candidate = musicDraft(model,draft,draft.activityId || crypto.randomUUID(),data.title,data.lyrics,data);
+    if (!candidate) throw Error('歌曲缺少逐拍歌词。');
+    candidate.creationConditions = clone(conditions);
+    candidate.creationDraft = clone(conditions);
+    candidate.beatCount = beatCount; candidate.bpm = data.bpm;
+    candidate.moverSlots = data.actions;
+    candidate.backendAudio = {vocal:data.vocal,backing:data.backing,actualDuration:data.actualDuration,alignmentStatus:'aligned'};
+    return candidate;
   }
 
   async function musicListeningQuestion(id, draft, previous, line, signal) {

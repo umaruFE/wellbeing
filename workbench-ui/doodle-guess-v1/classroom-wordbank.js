@@ -165,7 +165,7 @@
     document.head.appendChild(style);
 
     let message = '', messageIsError = false;
-    const editable = () => !!wordBankDraft && !duel && !duelSetupOpen && !pk && !wordBankConfirming;
+    const editable = () => !!wordBankDraft && !duelSetupOpen && !pk && !wordBankConfirming;
     function renderFeedback() {
       feedback.textContent = message; feedback.dataset.error = String(messageIsError);
       if (controller.canUndo()) {

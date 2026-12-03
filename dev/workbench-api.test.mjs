@@ -18,7 +18,7 @@ function fixture(fetch, { existing, live = true, readOnly = false, activityWrite
     removeItem: key => map.delete(key),
   });
   function open(moduleId = 'spin-speak') {
-    const html = { dataset: {} };
+    const html = { lang: 'zh-CN', dataset: {} };
     const panels = [];
     const window = {
       top: { WB_WORKBENCH_LIVE: live, WB_WORKBENCH_READ_ONLY: readOnly, WB_WORKBENCH_ACTIVITY_WRITES: activityWrites },
@@ -50,6 +50,25 @@ test('the online case library reports backend errors without showing local examp
   assert.equal(library.items.length, 0);
   assert.match(library.message, /暂时无法读取平台案例/);
   await assert.rejects(library.publish('private-work'), /平台管理员/);
+});
+
+test('an admin can remove a case without publish permission and retry a failed deletion', async () => {
+  let attempts = 0;
+  const { open } = fixture(async (path, options) => {
+    assert.equal(path, '/api/workbench-cases/doodle');
+    if (options.method === 'GET') return response(200, { data: [{ id: 'animals' }], canDelete: true, canPublish: false });
+    assert.equal(options.method, 'DELETE');
+    assert.deepEqual(JSON.parse(options.body), { id: 'animals' });
+    return ++attempts === 1 ? response(503, { error: 'Unavailable' }) : response(200, { success: true });
+  });
+  const library = open().api.caseLibrary('doodle');
+  await library.load();
+  assert.equal(library.canPublish, false);
+  await assert.rejects(library.remove('animals'), /Unavailable/);
+  assert.ok(library.find('animals'));
+  assert.equal(await library.remove('animals'), true);
+  assert.equal(library.items.length, 0);
+  assert.match(library.message, /暂无/);
 });
 
 test('publishing sends only the work identity and refreshes the matching case', async () => {

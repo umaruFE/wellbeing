@@ -3927,6 +3927,11 @@ body:not(.duel-mode) #foundBadge{display:none}
 #duelRoom .duel-empty .icon{color:#8a957c;opacity:.5}
 @media(max-width:1100px){#duelRoom .duel-score{padding:0 7px}#duelRoom .duel-team-dot{width:10px;height:10px;flex-basis:10px}}
 
+
+.duel-station .round-cheer {pointer-events:none;position:absolute;inset:12% 5% auto;z-index:12;display:grid;justify-items:center;text-align:center;gap:.2em;padding:.45em;background:#ffd85a;color:#273124;border:4px solid #304231;border-radius:18px;font:bold clamp(22px,3.4vw,64px)/1.15 system-ui;box-shadow:0 8px 0 #30423155;animation:round-cheer-pop 2.7s both}
+.duel-station .round-cheer small{font-size:.47em}
+@keyframes round-cheer-pop{0%{transform:scale(.5) rotate(-6deg);opacity:0}12%{transform:scale(1.09) rotate(2deg);opacity:1}23%,85%{transform:scale(1);opacity:1}100%{transform:translateY(-12px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.duel-station .round-cheer{animation:none}}
 </style>
 <style>
 .drawing-tools,.duel-tools{gap:6px}
@@ -3967,10 +3972,9 @@ body:not(.duel-mode) #foundBadge{display:none}
     <button id="modePk" class="mode-btn" onclick="setMode('pk')" aria-pressed="false">Drawing Duel</button>
   </nav>
   <div class="top-right" aria-label="Activity tools">
-    <button class="chip teacher-chip" onclick="openEnglishWords()" title="Choose or edit drawing words"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Word Bank</span><span class="sr-only"><span id="activeLessonName"></span><span id="lessonCount"></span></span></button>
+    <button class="chip teacher-chip" onclick="openEnglishWords()" title="Choose or edit drawing words"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span id="wordBankButtonLabel">Word Bank</span><span class="sr-only"><span id="activeLessonName"></span><span id="lessonCount"></span></span></button>
     <button id="teacherToolsButton" class="chip" onclick="openTeacherTools()" title="Activity settings"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Settings</span></button>
     <button class="chip icon-only" id="soundBtn" onclick="toggleSound()" title="Turn sound off" aria-label="Turn sound off" aria-pressed="true"><svg class="icon"><use href="#i-volume"/></svg></button>
-    <button class="chip icon-only fullscreen-chip" onclick="toggleFullscreen()" title="Full screen" aria-label="Toggle full screen"><svg class="icon"><use href="#i-expand"/></svg></button>
   </div>
 </header>
 <div class="workspace">
@@ -4141,7 +4145,7 @@ body:not(.duel-mode) #foundBadge{display:none}
       </div>
             <div class="tool-row">
           <div class="drawing-tools">
-  <button class="btn primary teacher-answer" id="confirmPractice" onclick="confirmPracticeAnswer()" disabled>Confirm answer</button>
+  <button class="btn primary teacher-answer" id="clearPractice" onclick="clearPad()" disabled>Clear board</button>
   <div class="drawing-tool-switch" role="group" aria-label="Drawing tools">
     <button id="practicePenButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('pen')" aria-pressed="true" aria-label="Use pen" title="Pen"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
     <button id="practiceEraserButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('eraser')" aria-pressed="false" aria-label="Erase part of the drawing" title="Eraser: drag to erase part of a line"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4183,7 +4187,7 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName0">Blue Team</h2><span id="duelScore0" class="duel-score">0 pts</span><span id="duelSideTime0" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas0" width="1000" height="800" aria-label="Blue team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty0" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the left board.</span></div><div id="duelFinish0" class="duel-finish" role="status" hidden></div><div id="duelPaused0" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
-          <button class="duel-button teacher-answer" id="confirmTeam0" onclick="confirmTeamAnswer(0)" aria-label="Confirm left team's answer" disabled>Confirm answer</button>
+          <button class="duel-button teacher-answer" id="clearTeam0" onclick="clearDuelSide(0)" aria-label="Clear this board" disabled>Clear board</button>
           <div class="drawing-tool-switch" role="group" aria-label="Left board tools">
             <button id="duelPen0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'pen')" title="Pen" aria-label="Left board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'eraser')" title="Eraser" aria-label="Left board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4198,7 +4202,7 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName1">Gold Team</h2><span id="duelScore1" class="duel-score">0 pts</span><span id="duelSideTime1" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas1" width="1000" height="800" aria-label="Gold team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty1" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the right board.</span></div><div id="duelFinish1" class="duel-finish" role="status" hidden></div><div id="duelPaused1" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
-          <button class="duel-button teacher-answer" id="confirmTeam1" onclick="confirmTeamAnswer(1)" aria-label="Confirm right team's answer" disabled>Confirm answer</button>
+          <button class="duel-button teacher-answer" id="clearTeam1" onclick="clearDuelSide(1)" aria-label="Clear this board" disabled>Clear board</button>
           <div class="drawing-tool-switch" role="group" aria-label="Right board tools">
             <button id="duelPen1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'pen')" title="Pen" aria-label="Right board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'eraser')" title="Eraser" aria-label="Right board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -4223,7 +4227,7 @@ body:not(.duel-mode) #foundBadge{display:none}
     <button class="duel-button" type="button" onclick="exitDuelMatch()">Solo Drawing</button>
   </div>
   <details class="duel-result-details"><summary>Round Details</summary><div id="duelResultHistory"></div></details>
-  <p class="duel-results-note">Teachers confirm each answer. Points follow the order of confirmation.</p>
+  <p class="duel-results-note">The first board correctly recognized earns the round bonus.</p>
 </section>
 
 </section>
@@ -4557,12 +4561,6 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
-async function toggleFullscreen() {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch (error) { showToast("Use your browser full-screen command or press F11."); }
-}
 function buddySelectorMarkup(current) {
   const selected = CHARS.indexOf(current);
   const choices = CHARS.map((c,i) => `<button type="button" id="buddyOption${i}" class="buddy-menu-option" role="option" tabindex="-1" aria-selected="${i === selected}" data-index="${i}" onpointermove="setBuddyMenuActive(${i},false)" onclick="chooseBuddyMenu(${i})"><span class="buddy-menu-dot" style="--buddy-option-color:${BUDDY_STYLES[c.name].color}" aria-hidden="true"></span><span>${escapeHTML(c.name)}</span><svg class="buddy-menu-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>`).join('');
@@ -4874,8 +4872,8 @@ function queueDrawingGuess(slot) {
 }
 function scheduleDrawingGuess(slot, state) {
   if (!state.dirty || state.timer !== null || state.request || liveDrawings.get(slot) !== state) return;
-  const interval = state.failures ? 4000 : 1900;
-  const delay = state.last ? Math.max(0, state.last + interval - Date.now()) : 500;
+  const interval = state.failures ? 4000 : (slot === 'solo' ? 1500 : 1000);
+  const delay = state.last ? Math.max(0, state.last + interval - Date.now()) : 220;
   state.timer = setTimeout(async () => {
     state.timer = null;
     const board = liveBoard(slot);
@@ -5022,7 +5020,7 @@ function updateWordBankDraft() {
   renderLessons(); refreshWordBankFeedback();
 }
 function switchLesson(id) {
-  if (!wordBankDraft || duel || duelSetupOpen || pk || !wordBankDraft.sets.some(set => set.id === id)) return;
+  if (!wordBankDraft || duelSetupOpen || pk || !wordBankDraft.sets.some(set => set.id === id)) return;
   captureWordBankEditor();
   const fromList = !!document.activeElement?.closest('#wordSetList');
   wordBankDraft.selectedId = id;
@@ -5030,7 +5028,7 @@ function switchLesson(id) {
   if (fromList) [...document.querySelectorAll('#wordSetList button')].find(button => button.dataset.setId === id)?.focus({preventScroll:true});
 }
 function addLesson() {
-  if (!wordBankDraft || duel || duelSetupOpen || pk) return;
+  if (!wordBankDraft || duelSetupOpen || pk) return;
   captureWordBankEditor();
   let number = wordBankDraft.sets.length + 1;
   while (wordBankDraft.sets.some(set => set.name === 'Word Set ' + number)) number++;
@@ -5046,7 +5044,7 @@ function renameLesson() {
   document.getElementById('wordSetName').select();
 }
 async function deleteLesson() {
-  if (!wordBankDraft || duel || duelSetupOpen || pk || wordBankConfirming) return;
+  if (!wordBankDraft || duelSetupOpen || pk || wordBankConfirming) return;
   if (wordBankDraft.sets.length <= 1) { showToast('Keep at least one word set.'); return; }
   captureWordBankEditor();
   const session = wordBankDraft, set = currentWordBankSet();
@@ -5096,7 +5094,7 @@ function persistWordBank(sets, selectedId, storage = localStorage) {
   }
 }
 function saveWords() {
-  if (!wordBankDraft || duel || duelSetupOpen || pk || wordBankConfirming) return;
+  if (!wordBankDraft || duelSetupOpen || pk || wordBankConfirming) return;
   captureWordBankEditor();
   const result = validateWordBankDraft(wordBankDraft);
   if (result.error) {
@@ -5108,6 +5106,8 @@ function saveWords() {
     return;
   }
   const selectedId = wordBankDraft.selectedId;
+  const selectionChanged = selectedId !== activeLessonId ||
+    JSON.stringify(result.sets.find(set => set.id === selectedId)) !== JSON.stringify({id:activeLessonId,name:curLesson().name,words});
   const saved = persistWordBank(result.sets,selectedId);
   if (!saved.ok) {
     document.getElementById('wordError').textContent = saved.rollbackFailed ?
@@ -5120,11 +5120,25 @@ function saveWords() {
   wordBankDraft = null;
   updateLessonUI();
   document.getElementById('wordOverlay').classList.remove('show');
-  if (!words.includes(target)) newRound();
+  if (duel && selectionChanged) {
+    const preset = {words:words.slice(),lesson:curLesson().name,previewWords:false};
+    if (duelSettingsEditable()) {
+      duel.preset = preset;
+      duel.lesson = preset.lesson;
+      duel.order = words.slice(0,duel.order.length);
+      paintClassroomMode();
+      prepareDuelRound();
+    } else duel.nextPreset = preset;
+  } else if (!duel && !words.includes(target)) newRound();
   showToast(`Saved and selected "${curLesson().name}" · ${words.length} ${words.length === 1 ? 'word' : 'words'}.`);
 }
 function openWordModal() {
-  if (duel || duelSetupOpen || pk || wordBankDraft) return;
+  if (duelSetupOpen || pk || wordBankDraft) return;
+  document.getElementById('wordModalTitle').textContent = duel ? 'Work Bank' : 'Word Bank';
+  document.querySelector('#wordOverlay .modal-close').setAttribute('aria-label', duel ? 'Close Work Bank' : 'Close Word Bank');
+  document.getElementById('wordBankIntro').textContent = duel && !duelSettingsEditable()
+    ? 'Changes apply to the next duel. This match keeps its words.'
+    : 'Choose words for Solo Drawing and Drawing Duel.';
   const baseline = wordBankSnapshot(lessons);
   wordBankDraft = {baseline,sets:baseline.map(set => ({...set})),selectedId:activeLessonId};
   document.getElementById('wordPreview').open = false;
@@ -6819,8 +6833,8 @@ function renderChars() {
   card.querySelector(".status-dot").className = "status-dot "+recognitionState;
   const guess = card.querySelector(".guess");
   guess.classList.toggle("thinking",phase === "thinking");
-  const confirm = document.getElementById('confirmPractice');
-  confirm.disabled = !practiceCanGuess();
+  const clear = document.getElementById('clearPractice');
+  clear.disabled = !strokeCount || finished || practicePaused;
   const [message, caption] = guessBubble('solo');
   setBuddyText(guess, st.found ? practiceAnswer + '!' : message);
   setBuddyText(card.querySelector(".bubble-caption"), st.found ? "Great drawing!" : caption);
@@ -8286,7 +8300,19 @@ function createDuelMatch() {
   duelTimer = setInterval(tickDuel, 50);
   requestAnimationFrame(() => duelInputs.forEach(input => input.resize()));
 }
+function cheerDuelSide(index, together) {
+  const board = duelNode('duelStation' + index)?.querySelector('.duel-canvas-frame');
+  if (!board) return;
+  board.querySelector('.round-cheer')?.remove();
+  const banner = document.createElement('div'), name = document.createElement('small');
+  banner.className = 'round-cheer'; banner.setAttribute('role','status');
+  name.textContent = duel.teams[index].name;
+  banner.append(name, together ? '★ Together! ★' : '★ You got it! ★');
+  board.appendChild(banner);
+  setTimeout(() => banner.remove(), 2800);
+}
 function prepareDuelRound() {
+  document.querySelectorAll('.round-cheer').forEach(node=>node.remove());
   duelSlots.forEach(resetLiveDrawing);
   if (!duel) return;
   clearDuelAwards();
@@ -8419,6 +8445,11 @@ function completeDuelSide(index, answer, elapsed = duelElapsed()) {
   side.input.endActive();
   cancelDuelGuess(index);
   paintDuelSide(index);
+  if (side.success) {
+    const awards = duelRoundAwards(duel.sides);
+    if (awards[index].kind === 'together') { cheerDuelSide(0,true); cheerDuelSide(1,true); }
+    else if (awards[index].kind === 'first') cheerDuelSide(index,false);
+  }
   if (duel.sides.every(item => item.done)) settleDuelRound();
   else paintDuel();
 }
@@ -8608,6 +8639,11 @@ async function restartDuelMatch() {
     return;
   }
   duel.teams.forEach(team => { team.score = 0; team.time = 0; });
+  if (duel.nextPreset) {
+    duel.preset = duel.nextPreset;
+    duel.lesson = duel.preset.lesson;
+    delete duel.nextPreset;
+  }
   duel.order = duel.preset ? duel.preset.words.slice(0, duel.order.length) : duelShuffled(duel.order);
   duel.roundIndex = 0; duel.history = [];
   prepareDuelRound();
@@ -8657,8 +8693,8 @@ function paintDuelSide(index) {
     if (live?.guess) motion = 'guessing';
     else if (live?.status === 'thinking') motion = 'thinking';
   }
-  const confirm = duelNode('confirmTeam' + index);
-  confirm.disabled = !active || side.input.isDrawing() || !side.input.getStrokeCount() || !confirmableGuess(duelSlots[index]);
+  const clear = duelNode('clearTeam' + index);
+  clear.disabled = !active || side.input.isDrawing() || !side.input.getStrokeCount();
   const guess = host.querySelector('.duel-guess'), note = host.querySelector('.duel-caption');
   if (guess.textContent !== message) guess.textContent = message;
   if (note.textContent !== caption) note.textContent = caption;
@@ -9109,8 +9145,9 @@ function finishEnglishDialog(accepted) {
 const englishPrompt = (message,value) => englishAsk(message,value);
 const englishConfirm = message => englishAsk(message);
 function openEnglishWords() {
-  if (duel) { openTeacherTools(); return; }
-  if (pausePractice()) directorResumeContext = {mode:'solo',word:target};
+  if (duel) {
+    if (pauseDuel('Work Bank is open.')) directorResumeContext = {mode:'pk',match:duel};
+  } else if (pausePractice()) directorResumeContext = {mode:'solo',word:target};
   openWordModal();
 }
 
@@ -9319,9 +9356,10 @@ function syncDirectorUI() {
     }
     const lessonChip = document.querySelector('.app-header .teacher-chip');
     if (lessonChip) { lessonChip.disabled = false; lessonChip.onclick = openEnglishWords;
-      lessonChip.title = activeDuel ? 'View this duel’s word set in Settings' : 'Choose or edit drawing words'; }
+      directorText('wordBankButtonLabel', activeDuel ? 'Work Bank' : 'Word Bank');
+      lessonChip.title = activeDuel ? 'Work Bank' : 'Choose or edit drawing words'; }
     document.querySelectorAll('.shared-review-label').forEach(node => { node.textContent = classroomReviewLabel(); });
-    document.getElementById('confirmPractice').disabled = !practiceCanGuess();
+    document.getElementById('clearPractice').disabled = !strokeCount || finished || practicePaused;
     syncPracticeTools();
   } finally { directorSyncing = false; }
 }

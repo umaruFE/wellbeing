@@ -1,3 +1,4 @@
+import { removePublishedCase } from '@/lib/case-management';
 import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
 import { planningModules } from '@/lib/workshop-lessons';
 import { previewAuthorWrites, withAuthorWorkWrite } from '@/lib/author-work-write';
@@ -175,10 +176,17 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
       return NextResponse.json({ error: '参数无效' }, { status: 400 });
     }
 
-    const result = await db.query(
+    if (request.nextUrl.searchParams.get('scope') === 'case') {
+      return removePublishedCase(request, client => client.query(
+        `UPDATE creative_works SET result=result - 'workshopCase', updated_at=NOW()
+         WHERE id=$1 AND module_id=ANY($2::text[]) AND result ? 'workshopCase'`,
+        [numericId, Array.from(planningModules)],
+      ));
+    }
+    const result = await withAuthorWorkWrite(client => client.query(
       `DELETE FROM creative_works WHERE id = $1 AND user_id = $2 RETURNING id`,
       [numericId, userId]
-    );
+    ));
     if (!result.rows.length) {
       return NextResponse.json({ error: '草稿不存在或无权删除' }, { status: 404 });
     }

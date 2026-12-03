@@ -61,3 +61,22 @@ test('teacher narration permits a mixed class without claiming missing recording
   assert.equal(saved.pages[1].assets.voice, 'missing');
   assert.equal(model.readiness(model.selectTeacherNarration(state, false)).canPublish, false);
 });
+
+test('narration sends natural delivery instructions separately from the original English', async () => {
+  const requests = [];
+  const data = new Map([['token','fixture'],['wellbeing-workbench-tab','fixture']]);
+  const storage = {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const env = vm.createContext({
+    addEventListener(){},YogaModel:model,YogaLibrary:{KEY:'test-yoga'},localStorage:storage,sessionStorage:storage,
+    WBWorkbenchApi:{request:async(path,{body})=>{requests.push({path,body});return {url:'/uploads/voice.mp3'};}},
+  });
+  env.window = env;
+  vm.runInContext(readFileSync(new URL('../workbench-ui/yoga/existing-backend.js',import.meta.url),'utf8'),env);
+  const backend = env.YogaExistingBackend.createStore();
+  const page = {kind:'action',english:'Can you see the tree?'};
+  for (const voice of model.VOICES) assert.equal(await backend.voice(page,voice),'/uploads/voice.mp3');
+  assert.equal(new Set(requests.map(({body})=>body.emotion_prompt)).size,3);
+  assert.ok(requests.every(({path,body})=>path==='/api/ai/generate-voice' && body.text===page.english && body.emotion_prompt.includes('问句')));
+  await backend.voice({kind:'ending',english:'Goodbye, tree.'},model.VOICES[0]);
+  assert.match(requests.at(-1).body.emotion_prompt,/放缓收尾/);
+});

@@ -1,0 +1,2 @@
+Vosk Browser 0.0.8 — https://github.com/ccoreilly/vosk-browser (Apache-2.0).
+Vosk small US English model 0.15 — https://alphacephei.com/vosk/models (Apache-2.0).

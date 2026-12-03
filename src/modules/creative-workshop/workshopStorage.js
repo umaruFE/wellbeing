@@ -74,7 +74,7 @@ export async function getLibraryWorks(moduleId) {
     const canTeach = game ? version > 0 : item.can_teach === true;
     return {
       id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title,
-      coverUrl: item.cover_url, parameters: { notes: item.excerpt }, canTeach,
+      canDelete: true, coverUrl: item.cover_url, parameters: { notes: item.excerpt }, canTeach,
       status: version && canTeach ? 'teaching' : item.status === 'published' ? 'published' : 'draft',
       teachingVersion: canTeach ? version : 0, createdAt: item.createdAt || item.created_at,
     };
@@ -192,10 +192,20 @@ export const renderCreativeWork = async (id, audio) => {
   return json.data;
 };
 
-export const deleteCreativeWork = async (id) => {
-  const response = await fetch(`/api/creative-works/${id}`, {
+export const deleteCreativeWork = async (id, isCase = false) => {
+  const response = await fetch(`/api/creative-works/${encodeURIComponent(id)}${isCase ? '?scope=case' : ''}`, {
     method: 'DELETE',
     headers: authHeaders(),
   });
   await parseResponse(response);
 };
+
+export async function deletePersonalWork(work) {
+  if (work.activityId == null) return deleteCreativeWork(work.id);
+  const game = gameModules.includes(work.moduleId);
+  const library = { 'picture-books': 'picture-books', 'song-writing': 'song-writing-works', courses: 'courses' };
+  const url = game ? `/api/workbench-activities/${work.moduleId}` : `/api/${library[work.moduleId]}/${encodeURIComponent(work.activityId)}`;
+  await parseResponse(await fetch(url, {
+    method: 'DELETE', headers: authHeaders(), ...(game ? {body: JSON.stringify({id: work.activityId})} : {}),
+  }));
+}

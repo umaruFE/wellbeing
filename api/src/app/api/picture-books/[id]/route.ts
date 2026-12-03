@@ -1,3 +1,4 @@
+import { removePublishedCase } from '@/lib/case-management';
 import { scheduleActivityCover } from '@/lib/schedule-activity-cover';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -61,7 +62,7 @@ export async function PUT(
         }
         const values = [source.title, source.cover_url, { ...source.book_data, _caseSourceId: String(source.id) }, user.id, String(source.id)];
         const updated = await client.query(
-          "UPDATE picture_books SET title=$1, cover_url=$2, book_data=$3, updated_at=NOW() WHERE user_id=$4 AND status='published' AND book_data->>'_caseSourceId'=$5 RETURNING id",
+          "UPDATE picture_books SET title=$1, cover_url=$2, book_data=$3, status='published', updated_at=NOW() WHERE user_id=$4 AND book_data->>'_caseSourceId'=$5 RETURNING id",
           values,
         );
         if (updated.rowCount) return { data: updated.rows[0] };
@@ -140,6 +141,12 @@ export async function DELETE(
     }
 
     const { id } = params;
+    if (request.nextUrl.searchParams.get('scope') === 'case') {
+      return removePublishedCase(request, client => client.query(
+        `UPDATE picture_books b SET status='draft', updated_at=NOW() FROM users owner
+         WHERE b.id=$1 AND b.status='published' AND owner.id::text=b.user_id::text AND owner.role='super_admin'`, [id],
+      ));
+    }
     const result = await withAuthorWorkWrite(client => client.query('DELETE FROM picture_books WHERE id = $1 AND user_id = $2 RETURNING id', [id, authResult.user!.id]));
     if (!result.rowCount) return NextResponse.json({ error: 'Picture book not found' }, { status: 404 });
 

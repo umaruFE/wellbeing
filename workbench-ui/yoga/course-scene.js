@@ -12,7 +12,7 @@
 
   function actor(clip) {
     if (!clip) return '<span class="yc-motion-missing" role="status">此页暂无对应动作</span>';
-    const url = escape(clip.url), frame = Math.round((clip.frameCount - 1) * .52);
+    const url = escape(clip.url + '&playback=hold'), frame = Math.round((clip.frameCount - 1) * .52);
     const title = escape(clip.characterId + ' · ' + clip.name);
     return '<svg class="yc-actor" viewBox="0 0 240 218" role="img" aria-label="' + title +
       '" data-yc-rig="' + escape(clip.characterId) + '" data-yc-action="' + escape(clip.poseId) +
@@ -23,7 +23,7 @@
     const title = options.showLabel !== false && page.kind === 'cover' ? '<h2 class="yc-title">' + escape(page.title) + '</h2>' : '';
     return '<section class="yoga-scene yc-scene' + (options.compact ? ' yc-compact' : '') + '" data-yoga-scene aria-label="' + escape(page.title) +
       '"><div class="yc-stage">' + (options.backgroundMarkup || original.renderBackground(page, settings)) + title + actor(clipFor(page, settings)) + '</div>' +
-      (page.english ? '<p class="yc-caption" lang="en">' + escape(page.english) + '</p>' : '') + '</section>';
+      (page.english ? '<p class="yc-caption" lang="en">' + environment.YogaModel.highlightLanguage(page.english, settings) + '</p>' : '') + '</section>';
   }
 
   function renderReference(page, settings) {
@@ -32,11 +32,11 @@
   }
 
   function setProgress(container, progress) {
-    original.setProgress(container, progress);
+    const t = reduced?.matches ? .52 : Math.min(.52, Math.max(0, Number(progress) || 0));
+    original.setProgress(container, t);
     if (!container?.querySelectorAll) return;
-    const t = reduced?.matches ? .52 : Math.min(1, Math.max(0, Number(progress) || 0));
     for (const svg of container.querySelectorAll('[data-clip-url]')) {
-      const index = t === 1 ? 0 : Math.floor(t * Number(svg.dataset.frameCount));
+      const index = Math.round(t * (Number(svg.dataset.frameCount) - 1));
       const use = svg.querySelector('use');
       const href = svg.dataset.clipUrl + '#f' + index;
       if (use.getAttribute('href') !== href) use.setAttribute('href', href);

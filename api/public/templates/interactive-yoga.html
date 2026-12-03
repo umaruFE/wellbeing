@@ -621,6 +621,7 @@
     .prep-table .col-script { font-size: 12px; }
     .subtitle-overlay .subtitle { font-size: 26px; }
   }
+  mark.yoga-language-target { background:#ffe49b; color:#432d13; border-radius:.16em; box-shadow:inset 0 -.1em #bc8227; }
 </style>
 </head>
 <body>
@@ -825,7 +826,25 @@ function motionUrl(p) {
   if (typeof url !== 'string' || !/^\/api\/yoga-motions\/[a-z0-9-]+\/[a-z0-9-]+\?v=[a-f0-9]{64}$/.test(url)) return '';
   // A Blob or downloaded HTML document does not have an HTTP base path of its own.
   const origin = /^https?:/.test(location.origin) ? location.origin : '__MEDIA_ORIGIN__';
-  return new URL(url, origin).href;
+  const asset = new URL(url, origin);
+  asset.searchParams.set('playback', 'hold');
+  return asset.href;
+}
+function setSubtitle(element, page) {
+  const text = page.subtitle || '';
+  let offset = 0;
+  element.replaceChildren();
+  for (const pair of Array.isArray(page.subtitleHighlights) ? page.subtitleHighlights : []) {
+    if (!Array.isArray(pair)) continue;
+    const [start,end] = pair;
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < offset || end <= start || end > text.length) continue;
+    const mark = document.createElement('mark');
+    mark.className = 'yoga-language-target';
+    mark.textContent = text.slice(start,end);
+    element.append(text.slice(offset,start), mark);
+    offset = end;
+  }
+  element.append(text.slice(offset));
 }
 function pageImg(p) {
   if (p.img && p.img.trim()) return p.img;
@@ -913,7 +932,7 @@ function renderTeachMode() {
   actor.hidden = !url;
   if (url) { actor.src = url; actor.alt = page.motionRef.name; }
   else actor.removeAttribute('src');
-  document.getElementById('subtitleText').textContent = page.subtitle;
+  setSubtitle(document.getElementById('subtitleText'), page);
   document.getElementById('subtitleOverlay').style.display = (currentPage === 0) ? 'none' : '';
 
   // Journey path
@@ -1075,7 +1094,7 @@ function renderPrepMode() {
 
     const tdSub = document.createElement('td');
     tdSub.className = 'col-subtitle';
-    tdSub.textContent = p.subtitle;
+    setSubtitle(tdSub, p);
 
     const tdScript = document.createElement('td');
     tdScript.className = 'col-script';

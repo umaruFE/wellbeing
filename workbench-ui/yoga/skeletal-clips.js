@@ -28,6 +28,7 @@
   const lerp = (a,b,t)=>a+(b-a)*t;
   const between = (a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)];
   const clamp = x=>Math.max(0,Math.min(1,x));
+  const poseTime = progress => Math.min(.52, clamp(Number(progress) || 0));
   const smooth = x=>{ const t=clamp(x); return t*t*t*(t*(t*6-15)+10); };
   const rotate = ([x,y],angle)=>[Math.cos(angle*RAD)*x-Math.sin(angle*RAD)*y,Math.sin(angle*RAD)*x+Math.cos(angle*RAD)*y];
   const polar = (length,angle)=>[length*Math.sin(angle*RAD),length*Math.cos(angle*RAD)];
@@ -239,7 +240,7 @@
     if(!byId.has(id)) throw new RangeError('Unknown yoga motion: '+id);
     const view=id==='chair'?'side':'front';
     const s=skins.getSkin(characterId,view);
-    const t=clamp(Number(progress)||0);
+    const t=poseTime(progress);
     const beat=beats(s,t);
     const body=standing(s,id,beat);
     const world=point=>torsoPoint(body,point);
@@ -361,7 +362,7 @@
 
   function renderFrame(characterId,id,progress) {
     const {skin:s,view,root,angle,scaleX,scaleY,arms,legs}=sample(characterId,id,progress);
-    const artwork = s.bodyAt ? s.bodyAt(id,clamp(Number(progress)||0)) : id==='savasana' ? s.restingBody : s.body;
+    const artwork = s.bodyAt ? s.bodyAt(id,poseTime(progress)) : id==='savasana' ? s.restingBody : s.body;
     const body='<g transform="translate('+pair(root)+') rotate('+rounded(angle)+') scale('+scaleX.toFixed(4)+' '+scaleY.toFixed(4)+')">'+artwork+'</g>';
     const shadows=id==='savasana'?'<ellipse cx="120" cy="157" rx="85" ry="16" fill="#536754" opacity=".13"/>':'<ellipse cx="120" cy="202" rx="46" ry="3" fill="#536754" opacity=".13"/>';
     const armLayers=arms.map((arm,i)=>{
