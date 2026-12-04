@@ -279,7 +279,8 @@
   }
 
   function musicParameters(draft, conditions = draft.creationConditions || draft.creationDraft || {}) {
-    const goals = list(conditions.languageGoals).map(goal => goal?.value || goal?.text || goal).join('；');
+    const goals = typeof conditions.languageGoals === 'string' ? conditions.languageGoals : list(conditions.languageGoals).map(goal => goal?.value || goal?.text || goal).join('；');
+    if (!('level' in conditions) && conditions.languageGoals !== undefined) return {age:conditions.age || '', goals, ...(draft.musicRules && {musicRules:draft.musicRules})};
     return { title: draft.activityName || draft.title || '未命名活动', theme: conditions.topic || conditions.theme || '', age: conditions.age || '',
       level: conditions.level || '', goals, duration: conditions.duration || '', style: conditions.style || '',
       scene: conditions.scene || '', language: conditions.language || 'en' };
@@ -292,7 +293,7 @@
       ...(draft.song ? { song: { songMeta: { ...musicParameters(draft), title: draft.title },
         lyrics: draft.lines.map((row, index) => ({ text: row.text, time: String(row.time), start: row.time,
           end: row.end || draft.lines[index + 1]?.time || draft.media?.duration, url: row.audio?.src })),
-        targetPatterns: list(draft.creationConditions?.languageGoals).map(goal => goal?.value || goal?.text || goal) },
+        targetPatterns: draft.teachingTargets || list(draft.creationConditions?.languageGoals).map(goal => goal?.value || goal?.text || goal) },
         ...(draft.backendAudio ? { audio: draft.backendAudio } : {}),
       } : {}),
     };
@@ -487,21 +488,51 @@
   }
 
   async function createMusicCandidate(model, draft, conditions, { signal, onProgress } = {}) {
-    const beatCount = conditions.duration === '4 拍' ? 4 : 8;
-    const keywords = list(conditions.languageGoals);
-    onProgress?.('正在按关键词编排 ' + beatCount + ' 拍旋律、原唱和四格动作…');
-    const {data} = await root.WBWorkbenchApi.request('/api/ai/beat-song', {
-      method:'POST', timeout:200000, signal, body:{...musicParameters(draft,conditions),keywords,beatCount}
-    });
-    if (!data || data.beatCount !== beatCount || !data.vocal || !data.backing) throw Error('未收到完整的定拍音轨。');
-    const candidate = musicDraft(model,draft,draft.activityId || crypto.randomUUID(),data.title,data.lyrics,data);
-    if (!candidate) throw Error('歌曲缺少逐拍歌词。');
-    candidate.creationConditions = clone(conditions);
-    candidate.creationDraft = clone(conditions);
-    candidate.beatCount = beatCount; candidate.bpm = data.bpm;
-    candidate.moverSlots = data.actions;
-    candidate.backendAudio = {vocal:data.vocal,backing:data.backing,actualDuration:data.actualDuration,alignmentStatus:'aligned'};
-    return candidate;
+    const api = root.WBWorkbenchApi;
+    const settings = {age: conditions.age, languageGoals: model.goalItems(conditions)};
+    const parameters = {age: settings.age, goals: settings.languageGoals.join('\n'),
+      musicRules: 'age-bars-v1', workbenchMusicCandidate: true};
+    onProgress?.('正在根据年龄和语言目标创作歌名与歌词…');
+    const { data: work } = await api.request('/api/creative-works', { method: 'POST', timeout: 30000,
+      body: { moduleId: musicModule, moduleName: '星光录音棚', title: '歌曲生成候选', parameters } });
+    const id = validRemoteId(work?.id);
+    if (!id) throw Error('后台未返回歌曲生成编号。');
+    const path = `/api/creative-works/${id}`;
+    try {
+      signal?.throwIfAborted();
+      const {data: song} = await api.request(path + '/song', {method:'POST', signal, body:{keepAlive:true}, timeout:905000});
+      if (!song?.title || !song?.song?.lyrics?.length) throw Error('未收到完整的歌名和歌词。');
+      for (let attempt = 0; attempt < 3; attempt++) {
+        onProgress?.(attempt ? '录音未通过四拍或时长校验，正在重新演唱…' : '正在生成原唱、伴奏并核对每行四拍…');
+        await api.request(path + '/music', {method:'POST', signal, timeout:55000});
+        const deadline = Date.now() + 15 * 60 * 1000;
+        for (;;) {
+          if (Date.now() > deadline) throw Error('整曲音频生成超时，请稍后重试。');
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          signal?.throwIfAborted();
+          const {data: audio} = await api.request(path + '/music', {signal, timeout:45000});
+          if (audio?.status === 'rejected' && attempt < 2) break;
+          if (audio?.status === 'error' || audio?.status === 'rejected') throw Error(audio.error);
+          if (audio?.status !== 'completed') continue;
+          if (!audio.teachingLyrics?.length || !audio.bpm) throw Error('缺少已校验的四拍歌词。');
+          const candidate = musicDraft(model, draft, draft.activityId || id, song.title, audio.teachingLyrics, audio);
+          if (!candidate?.media?.vocal || !candidate.media.backing) throw Error('整曲音轨尚未准备好。');
+          candidate.creationConditions = settings;
+          candidate.creationDraft = clone(settings);
+          candidate.musicRules = parameters.musicRules;
+          candidate.teachingTargets = list(song.song.targetPatterns);
+          candidate.placements.forEach(placement => { placement.beatActions = ['','','','']; });
+          candidate.beatCount = candidate.lines.length * 4;
+          candidate.bpm = audio.bpm;
+          candidate.activityName = song.title;
+          candidate.backendAudio = {vocal:candidate.media.vocal.src, backing:candidate.media.backing.src,
+            actualDuration:candidate.media.duration, alignmentStatus:'aligned'};
+          return candidate;
+        }
+      }
+    } finally {
+      await api.request(path, {method:'DELETE', timeout:12000}).catch(() => {});
+    }
   }
 
   async function musicListeningQuestion(id, draft, previous, line, signal) {

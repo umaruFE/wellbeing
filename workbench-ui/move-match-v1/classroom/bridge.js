@@ -17,7 +17,9 @@
     if (!lesson || !Array.isArray(lesson.categories) || !Array.isArray(lesson.items) || !lesson.items.length || ![2,3,4].includes(lesson.categories.length)) throw new Error('课堂内容不完整，请返回编辑页核对。');
     const wordMode = lesson.mode === 'word-sort';
     if (!wordMode && lesson.mode !== 'sentence-gap') throw new Error('课堂题型不支持，请返回编辑页核对。');
-    const actions = ['left', 'right', 'both', 'squat'];
+    // Published lessons retain the original fourth action ID in storage.
+    for (const group of lesson.categories) if (group?.action === 'squat') group.action = 'clap';
+    const actions = ['left', 'right', 'both', 'clap'];
     if (lesson.categories.some((c,index) => !c || typeof c.id !== 'string' || !c.id.trim() || typeof c.label !== 'string' || !c.label.trim() || !actions.includes(c.action) || (wordMode && (Array.from(c.label.trim()).length > 24 || c.action !== actions[index])))) throw new Error('分类名称或动作不正确，请返回编辑页核对。');
     const groups = new Set(lesson.categories.map(c => c.id));
     if (groups.size !== lesson.categories.length || new Set(lesson.categories.map(c => c.action)).size !== lesson.categories.length) throw new Error('分类或动作重复，请返回编辑页核对。');
@@ -37,7 +39,8 @@
   const normalizeSettings = settings => ({
     seconds: Number.isInteger(settings?.seconds) && settings.seconds >= 3 && settings.seconds <= 12 ? settings.seconds : 6,
     seated: settings?.seated === true,
-    sound: settings?.sound === true
+    sound: settings?.sound === true,
+    effects: settings?.effects ?? (settings?.sound === true)
   });
   let progress = null;
   if (payload?.progress != null) {

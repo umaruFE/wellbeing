@@ -11,13 +11,13 @@
   },
   "generator": {
     "path": "scripts/package-workbench.py",
-    "sha256": "39288c59d0937ed179b9df50ee805b27928d43b2c0141270dca52fd216e95329"
+    "sha256": "d92d110459e71f1d631b772b4deaf73665f2a79c5ccb0745508e035602953d8c"
   },
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "53839bce7ea89c4d80ececd7e5d07a0ec1558a0660341b72619487bf5c75ede9",
-      "bytes": 755812,
+      "sha256": "918a83c4c0c3bfd25546bc31d734c882942ae2e2ea0050f8110738ad3406154b",
+      "bytes": 755776,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -131,21 +131,21 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "c631cb212b49372670303edb77fc06664e7d7fd140b17a8ca43c53509aa7d854",
-          "bytes": 28283
+          "sha256": "ab2777c490cfcd60cda3b5cee5c60fa4cad4c4c004eb4b4cf27111cb6478e078",
+          "bytes": 29324
         },
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
-          "bytes": 16623
+          "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
+          "bytes": 18108
         }
       ]
     },
     "music": {
       "file": "music.html",
-      "sha256": "4a07f140d55356ff06956fe85db7d1b9fb97deccfdecb247db2ef312023a10c2",
-      "bytes": 4578173,
+      "sha256": "b8df6f1353a1df3cd9f2aba7d20b019b8dd71cb931936e9593030e0bbeb37f25",
+      "bytes": 4580909,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -276,23 +276,101 @@
       ],
       "existingBackend": [
         {
+          "file": "assets/poppy-poses/big-x.webp",
+          "source": "workbench-ui/music/poppy-poses/big-x.webp",
+          "sha256": "9977b5cdc333bbcc3d3344f7eca6e6d3e7da70489a3558be624a5cc1e303854d",
+          "bytes": 23312
+        },
+        {
+          "file": "assets/poppy-poses/clap.webp",
+          "source": "workbench-ui/music/poppy-poses/clap.webp",
+          "sha256": "9c067d50d61ad68658c629296119ad941e1ab802daa48534b6a80ef3ae9497e6",
+          "bytes": 25250
+        },
+        {
+          "file": "assets/poppy-poses/hop.webp",
+          "source": "workbench-ui/music/poppy-poses/hop.webp",
+          "sha256": "deb0bcff64f192e9afcad8304b33ef7d137aaae98324c183dd83799ea9b03da4",
+          "bytes": 24198
+        },
+        {
+          "file": "assets/poppy-poses/kick.webp",
+          "source": "workbench-ui/music/poppy-poses/kick.webp",
+          "sha256": "067e7202220233530ec9c0fd6e6bc4d93b91056bb2558e47b883c020029b5e1e",
+          "bytes": 20622
+        },
+        {
+          "file": "assets/poppy-poses/open-your-arms.webp",
+          "source": "workbench-ui/music/poppy-poses/open-your-arms.webp",
+          "sha256": "82fc132171ecb0ce60d42a68fb3dfe2444dacae9d30b7947e2fb447fba0af62e",
+          "bytes": 18640
+        },
+        {
+          "file": "assets/poppy-poses/point-down.webp",
+          "source": "workbench-ui/music/poppy-poses/point-down.webp",
+          "sha256": "d7960e48b468bd18d2550dfc0b7b2309671984ba187bb1ddcdc056d488225731",
+          "bytes": 18948
+        },
+        {
+          "file": "assets/poppy-poses/point-to-the-left.webp",
+          "source": "workbench-ui/music/poppy-poses/point-to-the-left.webp",
+          "sha256": "abd5b99e579c69591ebd67f80325a1054f82a5f8d6956263e52bf5dd72f3c187",
+          "bytes": 16316
+        },
+        {
+          "file": "assets/poppy-poses/point-to-the-right.webp",
+          "source": "workbench-ui/music/poppy-poses/point-to-the-right.webp",
+          "sha256": "2e9a93aded877fea0cba38dcacbc6211860e6d42171cc5a51eab07b4585361c8",
+          "bytes": 16338
+        },
+        {
+          "file": "assets/poppy-poses/point-up.webp",
+          "source": "workbench-ui/music/poppy-poses/point-up.webp",
+          "sha256": "c30bfa752057ed76f29d61000621b64b267bef54803ac5311c0c87a818054987",
+          "bytes": 20334
+        },
+        {
+          "file": "assets/poppy-poses/side-bend.webp",
+          "source": "workbench-ui/music/poppy-poses/side-bend.webp",
+          "sha256": "1ef351bbfbd87ba4146395826d0bc407d7f0bf87dad71ceb7514ef2780abca2b",
+          "bytes": 25498
+        },
+        {
+          "file": "assets/poppy-poses/sit.webp",
+          "source": "workbench-ui/music/poppy-poses/sit.webp",
+          "sha256": "f7fedd61dabc30fdef8c6c095a892a24b6d8d7b5f1ec6d21e821c03bd8872fac",
+          "bytes": 8834
+        },
+        {
+          "file": "assets/poppy-poses/squat.webp",
+          "source": "workbench-ui/music/poppy-poses/squat.webp",
+          "sha256": "33aecc8bd646c905d39f6bed2bfc5aad37342493ff907e6295a0f0cf826e8348",
+          "bytes": 19340
+        },
+        {
+          "file": "assets/poppy-poses/stand.webp",
+          "source": "workbench-ui/music/poppy-poses/stand.webp",
+          "sha256": "a76db81949bb1d1167064adafe1dd6c8612709698b1ce59a00516dbdbdb1d7b6",
+          "bytes": 23928
+        },
+        {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "8723e6ea5bd38104fe6133000a1938b98dbbc2e297e294374f2ad83c9e8ff331",
-          "bytes": 27102
+          "sha256": "ab2777c490cfcd60cda3b5cee5c60fa4cad4c4c004eb4b4cf27111cb6478e078",
+          "bytes": 29324
         },
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
-          "bytes": 16623
+          "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
+          "bytes": 18108
         }
       ]
     },
     "yoga": {
       "file": "yoga.html",
-      "sha256": "9cc13f1ca761082af6cfbf7136a1c5fc54c780d5215353f292e3becf29d1317e",
-      "bytes": 6509768,
+      "sha256": "fc91a70cdb0d9a6eb083039b3944185c70c62c28b02796911c0eb88af0a7afa0",
+      "bytes": 6509724,
       "extractedDocument": {
         "sha256": "580890f00d665a5ee678c4642cc0a438f5530023d0cb7aa0fe19afb46dcf931d",
         "bytes": 6406089
@@ -425,8 +503,8 @@
           },
           {
             "path": "workbench-ui/yoga/app.js",
-            "sha256": "6fa47105519e2d1c7541a3c24b6929589a2409f1604c69d0bb0a9886e447e4ba",
-            "bytes": 1689783
+            "sha256": "28c24f5e78c9d12122ed6256ec1a44ccaf20cf1c50b2faea6d321b5b787bb6d9",
+            "bytes": 1689739
           },
           {
             "path": "workbench-ui/yoga/wonder-case.js",
@@ -615,8 +693,8 @@
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
-          "bytes": 16623
+          "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
+          "bytes": 18108
         },
         {
           "file": "yoga-course-scene.js",
@@ -1219,8 +1297,8 @@
     {
       "path": "starlight-preview.html",
       "source": "prototype/prep-workbench-six-modules-v1/starlight-preview.html",
-      "sha256": "3d57517a186520be018157b616dbb92bca83ac1fffeb5bdbc454eea39298f144",
-      "bytes": 3048261,
+      "sha256": "d4688e6a3926aaf03e2d18575cc98653f4f639ac6f60070e414fababe5e01b99",
+      "bytes": 3051136,
       "maintainedSource": "public/workbench-v6/starlight-preview.html"
     }
   ],
@@ -1246,23 +1324,101 @@
     "move-match"
   ],
   "totals": {
-    "generatedFilesExcludingManifest": 129,
-    "bytesExcludingManifest": 97349571,
+    "generatedFilesExcludingManifest": 142,
+    "bytesExcludingManifest": 97620367,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
   "backendAssets": [
     {
+      "file": "assets/poppy-poses/big-x.webp",
+      "source": "workbench-ui/music/poppy-poses/big-x.webp",
+      "sha256": "9977b5cdc333bbcc3d3344f7eca6e6d3e7da70489a3558be624a5cc1e303854d",
+      "bytes": 23312
+    },
+    {
+      "file": "assets/poppy-poses/clap.webp",
+      "source": "workbench-ui/music/poppy-poses/clap.webp",
+      "sha256": "9c067d50d61ad68658c629296119ad941e1ab802daa48534b6a80ef3ae9497e6",
+      "bytes": 25250
+    },
+    {
+      "file": "assets/poppy-poses/hop.webp",
+      "source": "workbench-ui/music/poppy-poses/hop.webp",
+      "sha256": "deb0bcff64f192e9afcad8304b33ef7d137aaae98324c183dd83799ea9b03da4",
+      "bytes": 24198
+    },
+    {
+      "file": "assets/poppy-poses/kick.webp",
+      "source": "workbench-ui/music/poppy-poses/kick.webp",
+      "sha256": "067e7202220233530ec9c0fd6e6bc4d93b91056bb2558e47b883c020029b5e1e",
+      "bytes": 20622
+    },
+    {
+      "file": "assets/poppy-poses/open-your-arms.webp",
+      "source": "workbench-ui/music/poppy-poses/open-your-arms.webp",
+      "sha256": "82fc132171ecb0ce60d42a68fb3dfe2444dacae9d30b7947e2fb447fba0af62e",
+      "bytes": 18640
+    },
+    {
+      "file": "assets/poppy-poses/point-down.webp",
+      "source": "workbench-ui/music/poppy-poses/point-down.webp",
+      "sha256": "d7960e48b468bd18d2550dfc0b7b2309671984ba187bb1ddcdc056d488225731",
+      "bytes": 18948
+    },
+    {
+      "file": "assets/poppy-poses/point-to-the-left.webp",
+      "source": "workbench-ui/music/poppy-poses/point-to-the-left.webp",
+      "sha256": "abd5b99e579c69591ebd67f80325a1054f82a5f8d6956263e52bf5dd72f3c187",
+      "bytes": 16316
+    },
+    {
+      "file": "assets/poppy-poses/point-to-the-right.webp",
+      "source": "workbench-ui/music/poppy-poses/point-to-the-right.webp",
+      "sha256": "2e9a93aded877fea0cba38dcacbc6211860e6d42171cc5a51eab07b4585361c8",
+      "bytes": 16338
+    },
+    {
+      "file": "assets/poppy-poses/point-up.webp",
+      "source": "workbench-ui/music/poppy-poses/point-up.webp",
+      "sha256": "c30bfa752057ed76f29d61000621b64b267bef54803ac5311c0c87a818054987",
+      "bytes": 20334
+    },
+    {
+      "file": "assets/poppy-poses/side-bend.webp",
+      "source": "workbench-ui/music/poppy-poses/side-bend.webp",
+      "sha256": "1ef351bbfbd87ba4146395826d0bc407d7f0bf87dad71ceb7514ef2780abca2b",
+      "bytes": 25498
+    },
+    {
+      "file": "assets/poppy-poses/sit.webp",
+      "source": "workbench-ui/music/poppy-poses/sit.webp",
+      "sha256": "f7fedd61dabc30fdef8c6c095a892a24b6d8d7b5f1ec6d21e821c03bd8872fac",
+      "bytes": 8834
+    },
+    {
+      "file": "assets/poppy-poses/squat.webp",
+      "source": "workbench-ui/music/poppy-poses/squat.webp",
+      "sha256": "33aecc8bd646c905d39f6bed2bfc5aad37342493ff907e6295a0f0cf826e8348",
+      "bytes": 19340
+    },
+    {
+      "file": "assets/poppy-poses/stand.webp",
+      "source": "workbench-ui/music/poppy-poses/stand.webp",
+      "sha256": "a76db81949bb1d1167064adafe1dd6c8612709698b1ce59a00516dbdbdb1d7b6",
+      "bytes": 23928
+    },
+    {
       "file": "song-music-backend.js",
       "source": "workbench-ui/song-music-backend.js",
-      "sha256": "8723e6ea5bd38104fe6133000a1938b98dbbc2e297e294374f2ad83c9e8ff331",
-      "bytes": 27102
+      "sha256": "ab2777c490cfcd60cda3b5cee5c60fa4cad4c4c004eb4b4cf27111cb6478e078",
+      "bytes": 29324
     },
     {
       "file": "workbench-api.js",
       "source": "workbench-ui/workbench-api.js",
-      "sha256": "d16353b637d000c4d86a51952af1560ae6a553377adf18b34400a626113e9932",
-      "bytes": 16623
+      "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
+      "bytes": 18108
     },
     {
       "file": "yoga-course-scene.js",

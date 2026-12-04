@@ -20,6 +20,7 @@ function fixture(fetch, { existing, live = true, readOnly = false, activityWrite
   function open(moduleId = 'spin-speak') {
     const html = { lang: 'zh-CN', dataset: {} };
     const panels = [];
+    const headNodes = new Map();
     const window = {
       top: { WB_WORKBENCH_LIVE: live, WB_WORKBENCH_READ_ONLY: readOnly, WB_WORKBENCH_ACTIVITY_WRITES: activityWrites },
       addEventListener() {},
@@ -28,6 +29,7 @@ function fixture(fetch, { existing, live = true, readOnly = false, activityWrite
     vm.runInNewContext(source, {
       window, localStorage: storage(values), sessionStorage: storage(session), crypto: webcrypto,
       document: {
+        getElementById: id => headNodes.get(id) || null, head: { append: node => headNodes.set(node.id, node) },
         documentElement: html, body: { append: node => panels.push(node) }, createTextNode: text => text,
         createElement: () => ({ setAttribute() {}, append() {}, remove() {}, style: {} }),
       },

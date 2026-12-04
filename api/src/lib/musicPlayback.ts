@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMusicCdnUrl } from './musicAudioUrls';
 const filePattern = /^(?:full_song_\d+_\d+|song_\d+_\d+_line_\d+|backing_[a-f0-9]{32})\.flac$/;
 export const validMusicFile = (file: string) => filePattern.test(file);
-const signature = (cdn: string, file: string) => createHmac('sha256', process.env.JWT_SECRET || 'wellbeing-secret-key-2024').update(JSON.stringify([cdn, file])).digest('hex');
+const signature = (cdn: string, file: string) => createHmac('sha256', process.env.MUSIC_PREVIEW_PLAYBACK_KEY || process.env.JWT_SECRET || 'wellbeing-secret-key-2024').update(JSON.stringify([cdn, file])).digest('hex');
 export function verifyMusicPlayback(cdn: string, file: string, token: string): boolean {
   if (!isMusicCdnUrl(cdn) || !validMusicFile(file) || !/^[a-f0-9]{64}$/.test(token)) return false;
   return timingSafeEqual(Buffer.from(signature(cdn, file)), Buffer.from(token));
@@ -11,6 +11,7 @@ export function musicPlaybackUrl(cdn: string, file: string, origin: string): str
   if (!isMusicCdnUrl(cdn) || !validMusicFile(file)) throw new Error('音频没有有效FTP地址或备用FLAC文件');
   const url = new URL('/api/media/music', origin);
   url.search = new URLSearchParams({ cdn, file, token: signature(cdn, file) }).toString();
+  if (process.env.MUSIC_PREVIEW_PLAYBACK_KEY) url.searchParams.set('preview', 'activity');
   return url.toString();
 }
 export function musicPublicOrigin(request: { url: string; headers: Headers }): string {

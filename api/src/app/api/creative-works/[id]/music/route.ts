@@ -1,3 +1,4 @@
+import { songProfile, teachingAudioRequest, alignTeachingLyrics } from '@/lib/experience/teaching-song';
 import { ensureMusicBacking, retryMusicBacking } from '@/lib/musicBacking';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
@@ -55,13 +56,15 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const p = work.parameters || {};
     // Reserve intro/outro and enough singing time; old LLM timestamps are NOT alignment.
     const words = lyrics.reduce((n, l) => n + (l.text.match(/\S+/g) || []).length, 0);
-    const duration = Math.max(48, Math.ceil(words / 2 + lyrics.length * 0.6 + 12));
+    const profile = p.musicRules === 'age-bars-v1' ? songProfile(p.age) : null;
+    const teaching = profile && teachingAudioRequest(profile, lyrics);
+    const duration = teaching?.duration ?? Math.max(48, Math.ceil(words / 2 + lyrics.length * 0.6 + 12));
     if (duration > 120) return NextResponse.json({ error: '歌词过长，当前整曲流程最多支持120秒，请缩短歌词后再生成' }, { status: 400 });
-    const caption = `A complete English classroom song titled ${String(work.title || '').slice(0, 160)}. ${p.style === '舒缓' ? 'Gentle acoustic pop, relaxed tempo' : 'Cheerful acoustic pop, ukulele, piano and light hand claps'}. One clear lead singer, natural English pronunciation, moderate singing speed and breathing gaps. Begin with approximately 8 seconds of instrumental intro before any singing. Sing EVERY supplied lyric line exactly once in the supplied order, including every repeated line and the final lines. Do not omit, add or rewrite words. No rap, ad libs or spoken introduction. Reserve approximately 4 seconds for an instrumental outro and a clean ending. Maintain one consistent melody and voice. The requested intro length is a musical instruction, not an exact timing guarantee.`;
-    const upstream = await fetch(`${baseUrl}/webhook/${workflow}`, { method: 'POST', headers: headers(), body: JSON.stringify({ caption, lyrics: lyrics.map(l => ({ text: l.text })), duration, bpm: p.style === '舒缓' ? 85 : 100, language: 'en', targetPoints: (result.targetPatterns || []).map((p: any) => typeof p === 'string' ? p : p.pattern || p.text || '').filter(Boolean).join('\n') }), signal: AbortSignal.timeout(45000) });
+    const caption = teaching?.caption ?? `A complete English classroom song titled ${String(work.title || '').slice(0, 160)}. ${p.style === '舒缓' ? 'Gentle acoustic pop, relaxed tempo' : 'Cheerful acoustic pop, ukulele, piano and light hand claps'}. One clear lead singer, natural English pronunciation, moderate singing speed and breathing gaps. Begin with approximately 8 seconds of instrumental intro before any singing. Sing EVERY supplied lyric line exactly once in the supplied order, including every repeated line and the final lines. Do not omit, add or rewrite words. No rap, ad libs or spoken introduction. Reserve approximately 4 seconds for an instrumental outro and a clean ending. Maintain one consistent melody and voice. The requested intro length is a musical instruction, not an exact timing guarantee.`;
+    const upstream = await fetch(`${baseUrl}/webhook/${workflow}`, { method: 'POST', headers: headers(), body: JSON.stringify({ caption, lyrics: teaching?.lyrics ?? lyrics.map(l => ({ text: l.text })), duration, bpm: teaching?.bpm ?? (p.style === '舒缓' ? 85 : 100), language: 'en', targetPoints: (result.targetPatterns || []).map((p: any) => typeof p === 'string' ? p : p.pattern || p.text || '').filter(Boolean).join('\n') }), signal: AbortSignal.timeout(45000) });
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok || !data.executionId || !data.promptId) throw new Error('整曲流程未接受任务，请检查n8n执行记录与已发布版本');
-    const task = { executionId: String(data.executionId), promptId: data.promptId, status: 'submitted', lyricsHash, requestedDuration: duration, requestedIntroSeconds: 8, submittedAt: new Date().toISOString() };
+    const task = { executionId: String(data.executionId), promptId: data.promptId, status: 'submitted', lyricsHash, requestedDuration: duration, requestedIntroSeconds: teaching ? 3 : 8, submittedAt: new Date().toISOString() };
     await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(COALESCE(result,'{}'::jsonb),'{audio}',$1::jsonb), updated_at=NOW() WHERE id=$2 AND user_id=$3", [JSON.stringify({ ...(result.audio || {}), generationTask: task }), work.id, work.user_id]));
     return NextResponse.json({ data: task }, { status: 202 });
   } catch (error) {
@@ -81,10 +84,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     queryingExecutionId = task?.executionId;
     if (!task?.executionId) return NextResponse.json({ error: '没有待查询的整曲任务' }, { status: 404 });
     if (task.status !== 'completed' && task.lyricsHash !== fingerprint(work.result.lyrics || [])) return NextResponse.json({ error: '歌词已变更，旧歌曲任务已失效，请重新生成' }, { status: 409 });
+    const profile = work.parameters?.musicRules === 'age-bars-v1' ? songProfile(work.parameters.age) : null;
     const stored = work.result?.audio;
+    if (task.status === 'rejected') return NextResponse.json({ data: { status: 'rejected', error: task.reason } });
     if (task.status === 'completed' && stored?.transcription?.storage === 'ftp' && stored.transcription.backing) {
       const cached = playableMusicManifest(stored.transcription, musicPublicOrigin(request));
-      return NextResponse.json({ data: { ...cached, status: 'completed', url: cached.url, executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, requestedIntroSeconds: task.requestedIntroSeconds } });
+      return NextResponse.json({ data: { ...cached, ...(profile && { teachingLyrics: alignTeachingLyrics(profile, work.result.lyrics, cached), bpm: profile.bpm }), status: 'completed', url: cached.url, executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, requestedIntroSeconds: task.requestedIntroSeconds } });
     }
     let output = task.status === 'completed' && stored?.transcription?.storage === 'ftp' ? stored.transcription : task.completedManifest || null;
     if (!output) {
@@ -105,6 +110,16 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     for (const line of manifest.lyrics) {
       if (typeof line.text !== 'string' || !line.text.trim() || !Number.isFinite(line.start) || !Number.isFinite(line.end) || line.start < lastEnd || line.end <= line.start || line.end > manifest.actualDuration) throw new Error('转写返回了无效逐句时间，请检查识别结果');
       lastEnd = line.end;
+    }
+    let teachingLines: ReturnType<typeof alignTeachingLyrics> | undefined;
+    if (profile) {
+      try {
+        teachingLines = alignTeachingLyrics(profile, work.result.lyrics, manifest);
+      } catch (error) {
+        const reason = (error as Error).message;
+        await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND user_id=$3 AND result#>>'{audio,generationTask,executionId}'=$4", [JSON.stringify({ ...task, status: 'rejected', reason }), work.id, work.user_id, task.executionId]));
+        return NextResponse.json({ data: { status: 'rejected', error: reason } });
+      }
     }
     const url = manifest.url;
     if (!isMusicCdnUrl(manifest.cdnUrl) || manifest.lyrics.some((line: any) => !isMusicCdnUrl(line.cdnUrl))) throw new Error('任务尚未将整曲与句片段上传FTP，请使用新版流程重新生成');
@@ -127,9 +142,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       alignmentStatus: 'needs_review', timingSource: manifest.timingSource,
       generationTask: { ...completedTask, status: 'completed' }, requestedIntroSeconds: task.requestedIntroSeconds,
     };
-    const saved = await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(jsonb_set(result,'{lyrics}',$1::jsonb),'{audio}',$2::jsonb), updated_at=NOW() WHERE id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb AND user_id=$6 RETURNING id", [JSON.stringify(task.status === 'completed' ? work.result.lyrics : manifest.lyrics), JSON.stringify(nextAudio), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id]));
+    const saved = await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(jsonb_set(result,'{lyrics}',$1::jsonb),'{audio}',$2::jsonb), updated_at=NOW() WHERE id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb AND user_id=$6 RETURNING id", [JSON.stringify(teachingLines ?? (task.status === 'completed' ? work.result.lyrics : manifest.lyrics)), JSON.stringify(nextAudio), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id]));
     if (!saved.rows.length) return NextResponse.json({ error: '作品或歌词已变更，请重新打开作品' }, { status: 409 });
-    return NextResponse.json({ data: { ...manifest, status: 'completed', executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, url, requestedDuration: task.requestedDuration, requestedIntroSeconds: task.requestedIntroSeconds, alignmentStatus: 'needs_review' } });
+    return NextResponse.json({ data: { ...manifest, ...(profile && { teachingLyrics: teachingLines, bpm: profile.bpm }), status: 'completed', executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, url, requestedDuration: task.requestedDuration, requestedIntroSeconds: task.requestedIntroSeconds, alignmentStatus: 'needs_review' } });
   } catch (error) {
     const failure = error as Error;
     if (queryingExecutionId && (['TimeoutError', 'AbortError'].includes(failure.name) || /timeout|timed out|fetch failed/i.test(failure.message))) {

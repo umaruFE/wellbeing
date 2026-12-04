@@ -40,21 +40,20 @@
       fx.voice(.05, .32, [128, 191, 152], 'ah', 'er', hearty);
       fx.voice(.43, .49, [159, 186, 134, 106], 'ah', 'er', hearty);
     },
-    lion(fx) {
-      fx.air(0, 1.13, 720, .48);
-      fx.voice(.06, .93, [65, 112, 123, 86, 58], 'ah', 'oh',
-        { size: .66, breath: .6, rough: .94, attack: .16, release: .28 });
-      fx.air(.90, .29, 470, .18);
+    duck(fx) {
+      const quack = { size: 1.18, rough: .44, breath: .12, attack: .013, release: .045 };
+      fx.voice(0, .23, [315, 245, 170], 'eh', 'ah', quack);
+      fx.voice(.33, .28, [325, 236, 165], 'eh', 'ah', quack);
     },
     baby(fx) {
       const coo = { size: 1.26, breath: .07, vibrato: .022 };
       fx.voice(0, .53, [306, 416, 461, 370], 'oo', 'ah', coo);
       fx.voice(.62, .38, [380, 443, 326], 'eh', 'oo', coo);
     },
-    grandma(fx) {
-      const hum = { size: 1.01, breath: .08, vibrato: .022, attack: .09, release: .14 };
-      fx.voice(0, .46, [191, 218, 220], 'mm', 'oo', hum);
-      fx.voice(.43, .70, [218, 244, 219, 187], 'oo', 'mm', hum);
+    grandpa(fx) {
+      const hum = { size: .88, breath: .08, vibrato: .022, attack: .09, release: .14 };
+      fx.voice(0, .46, [115, 131, 132], 'mm', 'oo', hum);
+      fx.voice(.43, .70, [131, 146, 132, 112], 'oo', 'mm', hum);
     }
   };
 
@@ -172,7 +171,7 @@
     }
   }
 
-  async function play(role) {
+  async function play(role, recording) {
     stop();
     const name = String(role || '').toLowerCase().trim();
     if (!Object.hasOwn(entrances, name) || document.hidden || window.SS_LIFECYCLE?.paused) return;
@@ -187,15 +186,24 @@
       const ctx = context;
       if (ctx.state !== 'running') await ctx.resume();
       if (id !== generation || ctx !== context || document.hidden || ctx.state !== 'running') return;
-      if (!buffers.has(name)) {
+      let buffer = buffers.get(name);
+      if (!buffer && recording) {
+        try {
+          const response = await fetch(recording);
+          if (response.ok) buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+        } catch { /* Use the synthesized entrance when a recording is unavailable. */ }
+        if (id !== generation || ctx !== context || document.hidden || ctx.state !== 'running') return;
+        if (buffer) buffers.set(name, buffer);
+      }
+      if (!buffer) {
         const samples = render(name);
-        const buffer = ctx.createBuffer(1, samples.length, rate);
+        buffer = ctx.createBuffer(1, samples.length, rate);
         buffer.getChannelData(0).set(samples);
-        buffers.set(name, buffer);
+        if (!recording) buffers.set(name, buffer);
       }
       const source = ctx.createBufferSource();
       const volume = ctx.createGain();
-      source.buffer = buffers.get(name);
+      source.buffer = buffer;
       source.connect(volume);
       volume.connect(ctx.destination);
       source.onended = () => {

@@ -1,31 +1,42 @@
-function beatSlots(character){return d.moverSlots?.[character] || ['','','',''];}
-function beatSlotEditor(character){
- const slots=beatSlots(character);
- return '<fieldset class="mover-beat-editor"><legend>四拍动作</legend><div>'+slots.map((id,i)=>
-   '<label>第 '+(i+1)+' 拍<select data-beat-slot="'+i+'"><option value="">待填</option>'+M.actionCatalog.map(a=>
-   '<option value="'+E(a.id)+'"'+(a.id===id?' selected':'')+'>'+E(a.name)+'</option>').join('')+'</select></label>').join('')+'</div>'+
-   B('AI 填充四格','fill-beat-slots','small')+'</fieldset>';
+let beatArrangementUndo;
+function fillBeatSlots() {
+  if (classroom || view !== 'edit' || stage !== 'mover' || !d.lines.length) return;
+  const previous = clone(d.placements || []);
+  M.arrangeSongActions(d);
+  beatArrangementUndo = {draft:d, previous, after:JSON.stringify(d.placements)};
+  mark(); refreshMoverWorkspace();
+  toast('已为 ' + d.lines.length + ' 行歌词编排四拍动作', true);
 }
-async function fillBeatSlots(el){
- const owner=d, character=M.moverCharacter(d);
- el.disabled=true; el.textContent='正在生成…';
- try{
-   const c=d.creationConditions||{};
-   const {data}=await window.WBWorkbenchApi.request('/api/ai/beat-song',{method:'POST',timeout:150000,
-     body:{...musicServices.musicParameters(d,c),theme:c.topic||d.title||'',keywords:[],beatCount:d.beatCount||4,actionsOnly:true}});
-   if(d!==owner || M.moverCharacter(d)!==character)return;
-   d.moverSlots={...d.moverSlots,[character]:data.actions[character]};
-   mark();refreshMoverWorkspace();
- }catch(error){toast(error.message);}finally{el.disabled=false;el.textContent='AI 填充四格';}
+function beatSlotEditor(row) {
+  const slots = M.beatSlots(d,row), options = M.moverLibrary(d).actions;
+  const catalog = M.moverActions(d);
+  const extra = M.moverCharacter(d)==='poppy' ? catalog.filter(a=>a.description && !options.includes(a.id)) : [];
+  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':'')+'>'+E(a.name)+'</option>';
+  return '<div class="mover-line-beats" role="group" aria-label="第 '+(row+1)+' 行四拍动作">'+slots.map((id,i)=>
+    '<label><span>第 '+(i+1)+' 拍</span><select data-beat-slot="'+i+'" data-row="'+row+'" aria-label="第 '+(row+1)+' 行第 '+(i+1)+' 拍动作"><option value="">待填</option>'+
+    catalog.filter(a=>options.includes(a.id)).map(a=>option(a,id)).join('')+
+    (extra.length?'<optgroup label="更多 Poppy 动作">'+extra.map(a=>option(a,id)).join('')+'</optgroup>':'')+
+    '</select></label>').join('')+'</div>';
 }
-function moverBeatStrip(){
- const char=M.moverCharacter(d), slots=beatSlots(char);
- if(!slots.some(Boolean))return '';
- return '<div class="mover-beat-strip" aria-label="四拍动作">'+slots.map((id,i)=>
-   '<span data-beat-circle="'+i+'">'+(id?roleImage(char,id):'')+'<b>'+E(id?actionName(id):'—')+'</b></span>').join('')+'</div>';
+function changeBeatSlot(el) {
+  const row=Number(el.dataset.row), beat=Number(el.dataset.beatSlot);
+  if (classroom || !d.lines[row] || !Number.isInteger(beat) || beat<0 || beat>3) return;
+  const slots=M.beatSlots(d,row);
+  if(el.value && !M.moverLibrary(d).actions.includes(el.value))M.setMoverLibrary(d,'actions',[...M.moverLibrary(d).actions,el.value]);
+  slots[beat]=el.value;
+  M.writeBeatSlots(d,row,slots); mark(); refreshMoverWorkspace('[data-beat-slot="'+beat+'"][data-row="'+row+'"]');
+}
+function moverBeatStrip(row=currentLyricIndex()){
+  const slots=M.beatSlots(d,row), char=M.moverCharacter(d);
+  return '<div class="mover-beat-strip" data-beat-row="'+row+'" aria-label="四拍动作"'+(slots.some(Boolean)?'':' hidden')+'>'+slots.map((id,i)=>
+    '<span data-beat-circle="'+i+'">'+(id?roleImage(char,id):'')+'<b>'+E(id?actionName(id):'—')+'</b></span>').join('')+'</div>';
 }
 function syncBeatCircles(){
- if(!classroom||stage!=='mover')return;
- const beat=playing?Math.floor(playSeconds*(d.bpm||96)/60)%4:-1;
- app.querySelectorAll('[data-beat-circle]').forEach(node=>node.classList.toggle('on',Number(node.dataset.beatCircle)===beat));
+  if (!classroom || stage !== 'mover') return;
+  const row = moverClassView === 'arrange' ? moverClassRow : currentLyricIndex();
+  const strip = app.querySelector('[data-beat-row]');
+  if (strip && Number(strip.dataset.beatRow) !== row) strip.outerHTML = moverBeatStrip(row);
+  const start = d.lines[row]?.time || 0, end = d.lines[row]?.end ?? d.lines[row+1]?.time ?? M.songDuration(d);
+  const beat = playing && playSeconds >= start && playSeconds < end ? Math.floor(4*(playSeconds-start)/(end-start)) : -1;
+  app.querySelectorAll('[data-beat-circle]').forEach(node=>node.classList.toggle('on',Number(node.dataset.beatCircle)===beat));
 }

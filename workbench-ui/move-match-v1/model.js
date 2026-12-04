@@ -73,7 +73,8 @@
     return {
       seconds: own(settings, 'seconds') ? settings.seconds : DEFAULT_SETTINGS.seconds,
       seated: own(settings, 'seated') ? settings.seated : DEFAULT_SETTINGS.seated,
-      sound: own(settings, 'sound') ? settings.sound : DEFAULT_SETTINGS.sound
+      sound: own(settings, 'sound') ? settings.sound : DEFAULT_SETTINGS.sound,
+      ...(own(settings, 'effects') ? { effects: settings.effects } : {})
     };
   }
 
@@ -174,7 +175,7 @@
       if (hasPreparation) {
         if (Array.from(category.label.trim()).length > 24) add('categories', '分类名称不能超过 24 个字符。');
         if (category.label.trim() !== preparation.categoryNames[index]) add('categories', '生成分类名称与基础信息不一致，请重新生成。');
-        if (category.action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为左臂、右臂、双臂和下蹲。');
+        if (category.action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为举左手、举右手、举双手和胸前合掌。');
       } else if (expected && (!expected[index] || expected[index].some((value, part) => value !== [category.id, category.label, category.action][part]))) {
         add('categories', '请保留当前案例的分类顺序与动作对应。');
       }
@@ -222,6 +223,7 @@
       if (!Number.isInteger(settings.seconds) || settings.seconds < 3 || settings.seconds > 12) add('seconds', '思考时间应为 3–12 秒的整数。');
       if (typeof settings.seated !== 'boolean') add('seated', '请选择站姿或坐姿。');
       if (typeof settings.sound !== 'boolean') add('sound', '请设置课堂音效。');
+      if (own(settings, 'effects') && typeof settings.effects !== 'boolean') add('effects', '请设置答题音效。');
     }
     return errors;
   }

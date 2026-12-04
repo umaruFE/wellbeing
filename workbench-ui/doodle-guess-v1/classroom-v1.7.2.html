@@ -3928,9 +3928,9 @@ body:not(.duel-mode) #foundBadge{display:none}
 @media(max-width:1100px){#duelRoom .duel-score{padding:0 7px}#duelRoom .duel-team-dot{width:10px;height:10px;flex-basis:10px}}
 
 
-.duel-station .round-cheer {pointer-events:none;position:absolute;inset:12% 5% auto;z-index:12;display:grid;justify-items:center;text-align:center;gap:.2em;padding:.45em;background:#ffd85a;color:#273124;border:4px solid #304231;border-radius:18px;font:bold clamp(22px,3.4vw,64px)/1.15 system-ui;box-shadow:0 8px 0 #30423155;animation:round-cheer-pop 2.7s both}
+.duel-station .round-cheer {pointer-events:none;position:absolute;inset:12% 5% auto;z-index:12;display:grid;justify-items:center;text-align:center;gap:.2em;padding:.45em;background:#ffd85a;color:#273124;border:4px solid #304231;border-radius:18px;font:bold clamp(22px,3.4vw,64px)/1.15 system-ui;box-shadow:0 8px 0 #30423155;animation:round-cheer-pop .6s both}
 .duel-station .round-cheer small{font-size:.47em}
-@keyframes round-cheer-pop{0%{transform:scale(.5) rotate(-6deg);opacity:0}12%{transform:scale(1.09) rotate(2deg);opacity:1}23%,85%{transform:scale(1);opacity:1}100%{transform:translateY(-12px);opacity:0}}
+@keyframes round-cheer-pop{0%{transform:scale(.5) rotate(-6deg);opacity:0}55%{transform:scale(1.09) rotate(2deg);opacity:1}100%{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.duel-station .round-cheer{animation:none}}
 </style>
 <style>
@@ -8093,6 +8093,7 @@ function duelRoundAwards(sides) {
     Math.abs(successful[0].time - successful[1].time) <= DUEL_TIE_WINDOW_MS;
   return sides.map(side => {
     if (!side.done) return {points:0, kind:'pending', label:''};
+    if (!side.success && side.time < DUEL_ROUND_MS) return {points:0, kind:'unfinished', label:'Round ended'};
     if (!side.success) return {points:0, kind:'timeout', label:'Nice try!'};
     if (together) return {points:3, kind:'together', label:'Together! +3'};
     return side.time === firstTime
@@ -8102,6 +8103,7 @@ function duelRoundAwards(sides) {
 }
 
 const DUEL_ROUND_MS = 60000;
+const DUEL_CHEER_MS = 3000;
 let duel = null, duelInputs = [], duelTimer = null, duelSoloSnapshot = null;
 let duelLastSide = 0, duelSetupOpen = false, duelSetupPreset = null, duelSetupEditing = false;
 let duelDirectorSyncing = false;
@@ -8309,7 +8311,6 @@ function cheerDuelSide(index, together) {
   name.textContent = duel.teams[index].name;
   banner.append(name, together ? '★ Together! ★' : '★ You got it! ★');
   board.appendChild(banner);
-  setTimeout(() => banner.remove(), 2800);
 }
 function prepareDuelRound() {
   document.querySelectorAll('.round-cheer').forEach(node=>node.remove());
@@ -8317,6 +8318,7 @@ function prepareDuelRound() {
   if (!duel) return;
   clearDuelAwards();
   duel.phase = 'ready'; duel.beforePause = null;
+  duel.advanceAt = null;
   duel.elapsedMs = 0; duel.activeSince = 0;
   duel.countdownElapsed = 0; duel.countdownSince = 0;
   duel.revealed = false; duel.settled = false;
@@ -8418,15 +8420,22 @@ function setDuelTool(index, tool) {
   side.lastInkAt = side.visibleInkKeys.length ? duelElapsed() : null;
   paintDuelSide(index);
 }
-function tickDuel() {
+function tickDuel(allowAdvance = true) {
   if (!duel) return;
+  if (allowAdvance && duel.advanceAt != null && duel.phase !== 'paused' && !document.hidden && duelNow() >= duel.advanceAt) {
+    nextDuelRound({automatic: true});
+    return;
+  }
   if (duel.phase === 'countdown') {
     const elapsed = duel.countdownElapsed + duelNow() - duel.countdownSince;
     if (elapsed >= 3000) beginDuelDrawing();
     else duelText('duelCountdown', Math.ceil((3000 - elapsed) / 1000));
     return;
   }
-  if (duel.phase !== 'playing') return;
+  if (duel.phase !== 'playing') {
+    if (duel.phase === 'round-over' && duel.advanceAt != null) paintDuel();
+    return;
+  }
   const elapsed = duelElapsed();
   if (elapsed >= DUEL_ROUND_MS) {
     for (let i = 0; i < 2; i++) if (!duel.sides[i].done) completeDuelSide(i, null, DUEL_ROUND_MS);
@@ -8446,6 +8455,7 @@ function completeDuelSide(index, answer, elapsed = duelElapsed()) {
   cancelDuelGuess(index);
   paintDuelSide(index);
   if (side.success) {
+    duel.advanceAt ??= duelNow() + DUEL_CHEER_MS;
     const awards = duelRoundAwards(duel.sides);
     if (awards[index].kind === 'together') { cheerDuelSide(0,true); cheerDuelSide(1,true); }
     else if (awards[index].kind === 'first') cheerDuelSide(index,false);
@@ -8478,13 +8488,13 @@ function settleDuelRound() {
   chime();
 }
 function pauseDuel(reason = 'The teacher paused this round.') {
-  if (!duel || !['playing', 'countdown'].includes(duel.phase)) return false;
+  if (!duel) return false;
+  if (duel.phase === 'playing') tickDuel(false);
   const previous = duel.phase, now = duelNow();
-  if (previous === 'playing') {
-    tickDuel();
-    if (duel.phase !== 'playing') return false;
-    duel.elapsedMs = duelElapsed(now);
-  } else duel.countdownElapsed += now - duel.countdownSince;
+  if (!['playing', 'countdown'].includes(previous) && !(previous === 'round-over' && duel.advanceAt != null)) return false;
+  if (previous === 'playing') duel.elapsedMs = duelElapsed(now);
+  if (previous === 'countdown') duel.countdownElapsed += now - duel.countdownSince;
+  duel.pausedAt = now;
   duel.beforePause = previous; duel.phase = 'paused'; duel.pauseReason = reason;
   duelSlots.forEach(resetLiveDrawing);
   const heldPens = duelInputs.map(input => input.isDrawing());
@@ -8501,22 +8511,33 @@ function pauseDuel(reason = 'The teacher paused this round.') {
 }
 function resumeDuel() {
   if (!duel || duel.phase !== 'paused') return;
+  const now = duelNow();
+  if (duel.advanceAt != null) duel.advanceAt += now - duel.pausedAt;
   duel.phase = duel.beforePause || 'playing'; duel.beforePause = null;
-  if (duel.phase === 'countdown') duel.countdownSince = duelNow();
-  else duel.activeSince = duelNow();
-  duelSlots.forEach(queueDrawingGuess);
+  if (duel.phase === 'countdown') duel.countdownSince = now;
+  if (duel.phase === 'playing') {
+    duel.activeSince = now;
+    duelSlots.forEach(queueDrawingGuess);
+  }
   paintDuel();
 }
 function toggleDuelPause() {
   if (duel?.phase === 'paused') resumeDuel();
   else pauseDuel();
 }
-function nextDuelRound() {
-  if (!duel || duel.phase !== 'round-over') return;
+function canAdvanceDuelRound() {
+  return duel?.phase === 'round-over' || (duel?.phase === 'playing' && duel.sides.some(side => side.success));
+}
+function nextDuelRound({automatic = false} = {}) {
+  if (!canAdvanceDuelRound()) return;
+  duel.advanceAt = null;
+  const unfinished = duel.sides.findIndex(side => !side.done);
+  if (unfinished !== -1) completeDuelSide(unfinished, null);
   if (duel.roundIndex + 1 >= duel.order.length) { showDuelResults(); return; }
   duel.roundIndex++;
   prepareDuelRound();
-  startDuelRound();
+  if (automatic) beginDuelDrawing();
+  else startDuelRound();
 }
 function duelRanking() {
   if (!duel) return [];
@@ -8600,7 +8621,7 @@ function showDuelResults() {
     '</tr></thead><tbody>' + duel.history.map(row =>
       '<tr><th scope="row" lang="en">' + escapeHTML(row.word) + '</th>' +
       row.results.map(item => '<td>' + (item.answer ? escapeHTML(item.answer) + ' · ' : '') +
-        (item.success ? item.label + ' · ' : 'Time up · 0 points · ') + duelSeconds(item.time) + '</td>').join('') + '</tr>'
+        (item.success ? item.label : (item.kind === 'unfinished' ? 'Round ended' : 'Time up') + ' · 0 points') + ' · ' + duelSeconds(item.time) + '</td>').join('') + '</tr>'
     ).join('') + '</tbody></table>';
   result.querySelector('details').open = false;
   // Unmount the now-hidden drawing buddies to avoid background animation.
@@ -8683,7 +8704,8 @@ function paintDuelSide(index) {
   if (side.done) {
     motion = side.success ? 'found' : 'watching';
     message = side.success ? side.answer + '! Got it!' : side.answer || 'Nice try!';
-    caption = side.success ? award.label + ' · ' + duelSeconds(side.time) : 'Time is up. Try the next round!';
+    caption = side.success ? award.label + ' · ' + duelSeconds(side.time) :
+      award.kind === 'unfinished' ? award.label : 'Time is up. Try the next round!';
   } else if (duel.phase === 'paused') {
     message = "Let's pause."; caption = 'Drawing and the timer are paused.';
   } else if (active) {
@@ -8713,7 +8735,7 @@ function paintDuelSide(index) {
   duelNode('duelPaused' + index).hidden = duel.phase !== 'paused' || side.done;
   const finish = duelNode('duelFinish' + index);
   finish.hidden = !side.done;
-  finish.textContent = side.success ? award.label : 'Time is up · Nice try!';
+  finish.textContent = award.kind === 'timeout' ? 'Time is up · Nice try!' : award.label;
   finish.dataset.award = award.kind;
   finish.classList.toggle('is-timeout', side.done && !side.success);
   duelNode('duelStation' + index).classList.toggle('is-done', side.done);
@@ -8739,7 +8761,7 @@ function paintDuel() {
   duelNode('duelClock').classList.toggle('urgent', phase === 'playing' && remaining <= 10000);
   duelText('duelPhaseLabel', {ready:'60 seconds shared',countdown:duel.previewWords ? 'Draw after the countdown' : 'Word appears after countdown',playing:'Shared timer',paused:'Paused', 'round-over':'Round complete','match-over':'Duel complete'}[phase]);
   const pause = duelNode('duelPauseButton');
-  pause.disabled = !['countdown', 'playing', 'paused'].includes(phase);
+  pause.disabled = !['countdown', 'playing', 'paused'].includes(phase) && duel.advanceAt == null;
   pause.hidden = pause.disabled;
   pause.textContent = phase === 'paused' ? 'Resume' : 'Pause';
   pause.classList.toggle('duel-primary', phase === 'paused');
@@ -8764,12 +8786,16 @@ function paintDuel() {
   }
   if (phase === 'paused') { title = duel.pauseReason || 'Round paused'; description = 'Your drawings and time are saved. Choose Resume to continue together.'; }
   if (phase === 'round-over') { title = duel.roundIndex + 1 === duel.order.length ? 'Duel complete! Choose Results above.' : 'Round complete! Choose Next Round above.'; description = duel.teams.map((t,i) => t.name + ': ' + (duel.sides[i].success ? duelRoundAwards(duel.sides)[i].label : '0 points') + ' · ' + duelSeconds(duel.sides[i].time)).join(' · '); }
+  if (duel.advanceAt != null && phase !== 'paused') {
+    const seconds = Math.max(1, Math.ceil((duel.advanceAt - duelNow()) / 1000));
+    title = (duel.roundIndex + 1 === duel.order.length ? 'Results in ' : 'Next round in ') + seconds + 's';
+  }
   if (phase === 'match-over') { title = 'Great teamwork!'; description = 'See your results below, play again or return to Solo Drawing.'; }
   duelText('duelBannerTitle', title); duelText('duelBannerText', description);
   duelText('duelStartButton', 'Start Duel');
   duelNode('duelStartButton').setAttribute('aria-label', 'Start the drawing duel');
   duelNode('duelStartButton').hidden = phase !== 'ready';
-  duelNode('duelNextButton').hidden = phase !== 'round-over';
+  duelNode('duelNextButton').hidden = !canAdvanceDuelRound();
   duelText('duelNextButton', duel.roundIndex + 1 === duel.order.length ? 'Results' : 'Next Round');
   duelNode('duelReplayButton').hidden = phase !== 'match-over';
   const reviewing = false;

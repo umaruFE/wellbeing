@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import next from 'next';
@@ -27,6 +27,7 @@ Object.assign(process.env, {
   PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=10000',
   PGAPPNAME: 'wellbeing-activity-preview',
   JWT_SECRET: sessionSecret,
+  MUSIC_PREVIEW_PLAYBACK_KEY: createHmac('sha256', proxyKey).update('activity-preview-music').digest('hex'),
   WELLBEING_PREVIEW_ACTIVITY_WRITES: 'true',
   WELLBEING_PREVIEW_YOGA_WRITES: 'true',
   WELLBEING_PREVIEW_AUTHOR_WRITES: 'true',
@@ -124,6 +125,9 @@ async function dispatch(request, response) {
   const caseList = method === 'GET' && url === '/api/workbench-cases';
   const favoriteRequest = url === '/api/lesson-step-favorites' && ['GET', 'PUT', 'DELETE'].includes(method);
   const path = new URL(url, 'http://localhost').pathname;
+  if (['GET', 'HEAD'].includes(method) && path === '/api/media/music' && new URL(url, 'http://localhost').searchParams.get('preview') === 'activity') {
+    return handle(request, response);
+  }
   const coverRequest = path === '/api/activity-covers' && ['GET','POST'].includes(method);
   const workList = method === 'GET' && ['/api/creative-works', '/api/song-writing-works', '/api/picture-books'].includes(path);
   const createWork = method === 'POST' && ['/api/creative-works','/api/song-writing-works','/api/picture-books','/api/courses'].includes(path);

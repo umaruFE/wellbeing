@@ -17,6 +17,10 @@
   const readingCue = linewrap.querySelector('.reading-cue');
   const picks = $('picks');
   const verdict = $('volume-verdict');
+  const meter = $('meter'), fill = $('fill'), target = $('target');
+  const targetLabel = $('volume-target'), micValue = $('mVal');
+  const meterFloor = Number(meter.getAttribute('aria-valuemin'));
+  const meterPercent = db => 100 * (Math.max(meterFloor, Math.min(0, db)) - meterFloor) / -meterFloor;
   let assessment = null;
   const tip = $('tip-copy');
   const countdownValue = $('countdown-value');
@@ -330,6 +334,13 @@
   function selectVoice(voice) {
     window.SpeakingCheck?.cancel();
     selected = voice;
+    target.hidden = !voice;
+    targetLabel.textContent = voice ? `Target ${voice.name} · ${voice.range[0]} to ${voice.range[1]} dBFS` : 'Target —';
+    if (voice) {
+      const [low, high] = voice.range.map(meterPercent);
+      target.style.left = low + '%';
+      target.style.width = (high - low) + '%';
+    }
     cards.forEach((card, index) => {
       const level = VOICES[index];
       card.classList.toggle('sel', voice === level);
@@ -342,6 +353,15 @@
   function showEnergy(db = -100) {
     const energy = Math.min(1,Math.max(0,(db + 58) / 44));
     microphoneWaves.style.setProperty('--mic-energy', energy.toFixed(3));
+  }
+
+  function renderMeter(db = null) {
+    const measured = db !== null && selected !== null;
+    const reading = measured ? Math.round(db) + ' dBFS' : '—';
+    micValue.textContent = reading;
+    fill.style.width = (measured ? meterPercent(db) : 0) + '%';
+    meter.setAttribute('aria-valuenow', measured ? Math.max(meterFloor, Math.min(0, Math.round(db))) : meterFloor);
+    meter.setAttribute('aria-valuetext', measured ? reading : 'Microphone inactive');
   }
 
   function measure(analyser, samples) {
@@ -371,24 +391,31 @@
     doneButton.innerHTML = (finished ? replayIcon : checkIcon) + '<span>' + (finished ? 'PLAY AGAIN' : 'COMPLETE') + '</span>';
     tip.textContent = message;
     showEnergy();
+    renderMeter();
   }
 
   function drawLevel() {
     if (drawButton.disabled || SS_LIFECYCLE.paused) return;
+    void startRecording(true);
+  }
+
+  function drawVoice(current) {
     selectVoice(null);
     showPhase('drawing', 'Drawing a voice level…');
     let index = 0;
-    const roll = SS_LIFECYCLE.setInterval(() => {
+    current.roll = SS_LIFECYCLE.setInterval(() => {
       cards.forEach((card, position) => card.classList.toggle('roll', position === index));
       index = (index + 1) % cards.length;
     }, 75);
-    SS_LIFECYCLE.setTimeout(() => {
-      SS_LIFECYCLE.clearInterval(roll);
-      cards.forEach(card => card.classList.remove('roll'));
-      selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
-      showPhase('selected', 'Read aloud, then press COMPLETE.');
-      void startRecording();
-    }, 740);
+    return new Promise(resolve => SS_LIFECYCLE.setTimeout(() => {
+      SS_LIFECYCLE.clearInterval(current.roll);
+      if (capture === current) {
+        cards.forEach(card => card.classList.remove('roll'));
+        selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
+        showPhase('requesting', '请在浏览器提示中允许使用麦克风。');
+      }
+      resolve();
+    }, 740));
   }
 
   function stopRecording(message, assess = false) {
@@ -403,12 +430,15 @@
     }
     if (assess) window.SpeakingCheck?.freeze(); else window.SpeakingCheck?.cancel();
     capture = null;
+    SS_LIFECYCLE.clearInterval(current.roll);
     SS_LIFECYCLE.cancelAnimationFrame(current.countdownFrame);
     SS_LIFECYCLE.clearInterval(current.timer);
+    current.source?.disconnect();
     current.stream?.getTracks().forEach(track => track.stop());
     current.context?.close().catch(() => {});
     microphone.park();
-    showPhase('selected', message);
+    if (!selected) cards.forEach(card => card.classList.remove('roll'));
+    showPhase(selected ? 'selected' : 'ready', message);
   }
 
   function beginSampling(current, analyser) {
@@ -416,16 +446,28 @@
     current.frames = current.voiced = current.inRange = 0;
     const ambient = current.ambient.sort((a,b)=>a-b);
     const gate = Math.max(-62,Math.min(-34,(ambient[Math.floor(ambient.length / 2)] ?? -65) + 7));
-    window.SpeakingCheck?.start(current.stream);
-    showPhase('live', 'Read aloud, then press COMPLETE.');
+    window.SpeakingCheck?.start(current.stream, current.context);
+    const instruction = 'Read aloud, then press COMPLETE.';
+    const [track] = current.stream.getAudioTracks();
+    const inputName = track.label || '麦克风';
+    const noSignal = '「' + inputName + '」没有输入信号，请检查静音和输入设备。';
+    let lastSignal = performance.now();
+    showPhase('live', instruction);
     current.timer = SS_LIFECYCLE.setInterval(() => {
       const db = measure(analyser, buffer);
+      if (!track.muted && current.context.state === 'running' && db > -100) {
+        lastSignal = performance.now();
+        if (tip.textContent !== instruction) tip.textContent = instruction;
+      } else if (performance.now() - lastSignal >= 2000 && tip.textContent !== noSignal) {
+        tip.textContent = noSignal;
+      }
       current.frames++;
       if (db > gate) {
         current.voiced++;
         if (db >= selected.range[0] && db <= selected.range[1]) current.inRange++;
       }
       showEnergy(db > gate ? db : -100);
+      renderMeter(db);
     }, 45);
   }
 
@@ -460,16 +502,19 @@
     advance(start);
   }
 
-  async function startRecording() {
-    if (phase !== 'selected' || SS_LIFECYCLE.paused) return;
+  async function startRecording(draw = false) {
+    if ((!draw && phase !== 'selected') || SS_LIFECYCLE.paused) return;
     assessment = null; verdict.textContent = '';
     const current = {};
     capture = current;
-    showPhase('requesting', 'Allow microphone access to start.');
+    const levelReady = draw ? drawVoice(current) : Promise.resolve();
+    if (!draw) showPhase('requesting', '请在浏览器提示中允许使用麦克风。');
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('Microphone unavailable');
+      if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('当前页面无法使用麦克风，请在浏览器中打开活动的 HTTPS 页面。');
+      // Unlock audio on the actual button press before waiting for the draw or permission.
       current.context = new AudioContext();
+      const resumed = current.context.resume().then(() => true, () => false);
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
       });
@@ -478,20 +523,39 @@
         return;
       }
       current.stream = stream;
+      await levelReady;
+      if (capture !== current) return;
+      if (current.context.state !== 'running') {
+        let timer;
+        try {
+          await Promise.race([resumed, new Promise(resolve => { timer = setTimeout(resolve, 3000); })]);
+        } finally { clearTimeout(timer); }
+        if (capture !== current) return;
+        if (current.context.state !== 'running') throw new Error('浏览器暂停了收音，请点 START RECORDING 重新启用。');
+      }
       const analyser = current.context.createAnalyser();
       analyser.fftSize = 512;
-      current.context.createMediaStreamSource(stream).connect(analyser);
-      stream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+      current.source = current.context.createMediaStreamSource(stream);
+      current.source.connect(analyser);
+      // Pull meter samples on devices that idle unconnected audio branches, without playing the microphone.
+      const silentOutput = current.context.createGain();
+      silentOutput.gain.value = 0;
+      analyser.connect(silentOutput);
+      silentOutput.connect(current.context.destination);
+      const [track] = stream.getAudioTracks();
+      if (!track || track.readyState === 'ended') throw new DOMException('Microphone disconnected', 'NotFoundError');
+      track.addEventListener('ended', () => {
         if (capture === current) stopRecording('Microphone disconnected. Press START RECORDING to try again.');
-      }));
-      await current.context.resume();
-      if (capture !== current) return;
+      });
       beginCountdown(current, analyser);
     } catch (error) {
+      await levelReady;
       if (capture !== current) return;
-      const message = error.name === 'NotAllowedError'
-        ? 'Microphone access was denied. Allow microphone access to check your voice.'
-        : 'Microphone unavailable. Reconnect your microphone and try again.';
+      const message = {
+        NotAllowedError: '麦克风权限未开启。请在网站和系统设置中允许麦克风，再点 START RECORDING。',
+        NotFoundError: '没有找到麦克风。请连接或选择输入设备，再点 START RECORDING。',
+        NotReadableError: '无法读取麦克风。请检查设备是否被占用，再点 START RECORDING。'
+      }[error.name] || (error.name === 'Error' ? error.message : '麦克风未能开启，请检查输入设备，再点 START RECORDING。');
       stopRecording(message);
     }
   }

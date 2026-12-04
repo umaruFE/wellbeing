@@ -8,7 +8,7 @@ vm.runInContext(readFileSync(new URL('../workbench-ui/move-match-v1/classroom/po
 const { evaluate } = context.window.MMClassroomPoseClassifier;
 const point = (x, y) => ({ x, y, z: 0, visibility: 0.99, presence: 0.99 });
 function body() {
-  const a = Array.from({ length: 33 }, () => point(0.5, 0.2));
+  const a = Array.from({ length: 33 }, () => ({ ...point(0.5, 0.2), visibility: 0 }));
   for (const [i, x, y] of [[11,.4,.35],[12,.6,.35],[13,.36,.48],[14,.64,.48],[15,.36,.62],[16,.64,.62],
     [23,.43,.55],[24,.57,.55],[25,.43,.72],[26,.57,.72],[27,.43,.92],[28,.57,.92]]) a[i] = point(x,y);
   return a;
@@ -45,13 +45,30 @@ test('single-arm and both-arm poses stay distinct and shoulder-height wrists do 
   a[15].y=.12;a[16].y=.35;is(a,'left','adjust');
 });
 
-test('low confidence, absent joints, out-of-frame hands and non-finite points cannot pass', () => {
+test('missing hand and upper-arm evidence cannot produce an answer', () => {
   is(null,'left','missing');is([],'left','missing');
-  for (const change of [p=>{p.visibility=.54;},p=>{p.presence=.54;},p=>{delete p.visibility;},p=>{p.x=-.1;},p=>{p.y=1.1;},p=>{p.y=NaN;}]) {
-    const a=raised('left');change(a[15]);is(a,'left','missing');
+  for (const change of [p=>{p.visibility=.1;},p=>{p.presence=.1;},p=>{delete p.visibility;},p=>{p.x=-.1;},p=>{p.y=1.1;},p=>{p.y=NaN;}]) {
+    const a=raised('left');a[13]=undefined;change(a[15]);is(a,'left','missing');
   }
   const a=raised('left');delete a[15].presence;is(a,'left','matched');
-  a[16]=undefined;is(a,'left','missing');
+});
+
+test('a single visible raise works with the other arm cropped, even if the wrist drops out', () => {
+  for (const [side, elbow, wrist, index, thumb] of [['left',13,15,19,21],['right',14,16,20,22]]) {
+    const a=body();
+    for (const i of [13,14,15,16]) a[i]=undefined;
+    a[wrist]=point(.42,.17);
+    is(a,side,'matched'); is(a,'both','missing');
+    a[wrist]=undefined; a[elbow]=point(.42,.22);
+    is(a,side,'matched');
+    a[elbow]=undefined; a[index]=point(.42,.21); a[thumb]=point(.44,.23);
+    is(a,side,'matched');
+    a[thumb].visibility=.1;
+    is(a,side,'missing');
+  }
+  const both=raised('both');
+  both[15]=undefined; both[16]=undefined;
+  is(both,'both','matched'); is(both,'left','adjust'); is(both,'right','adjust');
 });
 
 test('squat requires two bent knees and visible lower body; standing and a single bent leg fail', () => {
@@ -69,12 +86,14 @@ test('seated squat is hands on the lap, with no ankle requirement or standing-sq
   a[25].visibility=.1;is(a,'squat','missing',{seated:true});
 });
 
-test('clap accepts hands together at chest/head height, but rejects hands apart or together on lap', () => {
-  const a=body();a[15]=point(.48,.30);a[16]=point(.52,.30);is(a,'clap','matched');
+test('chest-level palms accept a half-body view and stay distinct from hands overhead', () => {
+  const a=body();a[15]=point(.48,.41);a[16]=point(.52,.41);
+  for(const i of [13,14,23,24,25,26,27,28]) a[i].visibility=0;
+  is(a,'clap','matched');is(a,'clap','matched',{seated:true});
   is(raised('both'),'clap','adjust');
   a[15].y=.65;a[16].y=.65;is(a,'clap','adjust');
   const overhead=raised('both');overhead[15].x=.48;overhead[16].x=.52;
-  is(overhead,'clap','matched');is(overhead,'both','adjust');
+  is(overhead,'clap','adjust');is(overhead,'both','matched');
 });
 
 test('standing balance needs one raised ankle and a straight supporting knee', () => {

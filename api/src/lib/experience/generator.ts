@@ -14,6 +14,7 @@ import { getPromptPair } from '@/prompts/registry';
 import { loadWikiPage } from '@/lib/prompt-library';
 import { YOGA_POSE_LIBRARY_TEXT, findYogaPose } from '@/lib/experience/yogaPoses';
 import { availableYogaMotions, pageYogaMotion, type YogaMotionRef } from '@/lib/yoga-motions';
+import { songProfile, teachingLyricPrompt, teachingLyrics } from './teaching-song';
 import { generateWithDeepSeek } from '@/lib/n8n/deepseek';
 
 export interface YogaPage {
@@ -473,6 +474,25 @@ export async function generateMusicSong(
   params: Record<string, string>,
   adjustment?: string
 ): Promise<{ title: string; song: { songMeta: MusicSong['songMeta']; lyrics: MusicSong['lyrics']; targetPatterns: string[] } }> {
+  if (params.musicRules === 'age-bars-v1') {
+    const profile = songProfile(params.age);
+    const goals = params.goals?.trim();
+    if (!goals) throw Error('请填写语言目标。');
+    let correction = '';
+    const deadline = Date.now() + 890_000; // Allow for a second validated draft within the 15-minute route limit.
+    for (let attempt = 0; ; attempt++) {
+      const prompt = JSON.stringify({ age: params.age, goals, correction });
+      const raw = await callLLM(teachingLyricPrompt(profile), prompt, Math.max(1000, deadline - Date.now()));
+      try {
+        const { title, lyrics, targets } = teachingLyrics(parseJson(raw), profile, goals);
+        return { title, song: { lyrics, targetPatterns: targets,
+          songMeta: { age: params.age, goals, style: profile.style, duration: profile.duration + 's' } } };
+      } catch (error) {
+        if (attempt >= 2 || deadline - Date.now() < 15000) throw error;
+        correction = (error as Error).message;
+      }
+    }
+  }
   const vars = musicVars(params);
   const base = await getPromptPair('experience-music-song', {}, vars);
   const system = await withMusicSpecDocs(base.system, 'flow');

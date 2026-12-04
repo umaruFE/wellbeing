@@ -1,0 +1,72 @@
+[
+  {
+    "id": "Clap",
+    "name": "拍手",
+    "description": "双手在胸前相击一次"
+  },
+  {
+    "id": "Wave",
+    "name": "挥手",
+    "description": "一只手举起左右摆动"
+  },
+  {
+    "id": "Squat",
+    "name": "蹲下",
+    "description": "屈膝下蹲，臀部下沉"
+  },
+  {
+    "id": "Hop",
+    "name": "单脚跳",
+    "description": "单脚跳"
+  },
+  {
+    "id": "Sit",
+    "name": "坐下",
+    "description": "屈膝坐下"
+  },
+  {
+    "id": "Kick",
+    "name": "前踢",
+    "description": "一条腿向前踢出"
+  },
+  {
+    "id": "Open your arms",
+    "name": "张开双臂",
+    "description": "双臂从胸前向两侧展开"
+  },
+  {
+    "id": "Point to the left",
+    "name": "指左边",
+    "description": "手臂伸直指向左侧"
+  },
+  {
+    "id": "Point to the right",
+    "name": "指右边",
+    "description": "手臂伸直指向右侧"
+  },
+  {
+    "id": "Point up",
+    "name": "指上面",
+    "description": "手臂伸直向上指"
+  },
+  {
+    "id": "Point down",
+    "name": "指下面",
+    "description": "手臂伸直向下指"
+  },
+  {
+    "id": "Big X",
+    "name": "大字",
+    "description": "双臂向两侧完全平举，双脚分开与肩两倍宽，身体呈大字"
+  },
+  {
+    "id": "side bend",
+    "name": "侧弯",
+    "description": "双脚分开，一只手叉腰，另一只手越过头顶向对侧弯下"
+  },
+  {
+    "id": "stand",
+    "name": "站立",
+    "description": "身体站直，双臂自然下垂"
+  }
+]

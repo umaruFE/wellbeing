@@ -6,7 +6,39 @@ import { generateMusicSong, MusicResult } from '@/lib/experience/generator';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
+export const maxDuration = 900;
+
+// Whitespace keeps the HTTP connection active while the lyric service composes.
+// The completed body is a single JSON document for the normal workbench client.
+function streamSong(result: Promise<unknown>) {
+  const encoder = new TextEncoder();
+  let timer: ReturnType<typeof setInterval>;
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const heartbeat = () => controller.enqueue(encoder.encode('\n'));
+      heartbeat();
+      timer = setInterval(heartbeat, 15000);
+      const finish = (body: unknown) => {
+        clearInterval(timer);
+        if (cancelled) return;
+        controller.enqueue(encoder.encode(JSON.stringify(body)));
+        controller.close();
+      };
+      void result.then(finish, error => {
+        console.error('[creative-works/song] failed:', error);
+        finish({ success: false, error: error?.message || '歌曲生成失败，请重试' });
+      });
+    },
+    cancel() {
+      cancelled = true;
+      clearInterval(timer);
+    },
+  });
+  return new Response(stream, { headers: {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no',
+  } });
+}
 
 // POST /api/creative-works/[id]/song — 星光录音棚歌曲创作（工作室 step 2）
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
@@ -42,26 +74,31 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     }
     if (work.title && !scalarParams.title) scalarParams.title = work.title;
 
-    const { title, song } = await generateMusicSong(scalarParams, adjustment);
-    // Lyrics are generated before audio; LLM ranges cannot represent actual alignment.
-    song.lyrics = song.lyrics.map(line => ({ ...line, time: '' }));
+    const compose = async () => {
+      const { title, song } = await generateMusicSong(scalarParams, adjustment);
+      // Lyrics are generated before audio; LLM ranges cannot represent actual alignment.
+      song.lyrics = song.lyrics.map(line => ({ ...line, time: '' }));
 
-    const existing = (work.result && typeof work.result === 'object') ? work.result as Partial<MusicResult> : {};
-    const nextResult: Partial<MusicResult> = {
-      ...existing,
-      title: title || existing.title || work.title,
-      songMeta: song.songMeta,
-      lyrics: song.lyrics,
-      targetPatterns: song.targetPatterns,
-      audio: { vocal: '', backing: '', segments: [], segmentFailures: [], alignmentStatus: 'pending' },
+      const existing = (work.result && typeof work.result === 'object') ? work.result as Partial<MusicResult> : {};
+      const nextResult: Partial<MusicResult> = {
+        ...existing,
+        title: title || existing.title || work.title,
+        songMeta: song.songMeta,
+        lyrics: song.lyrics,
+        targetPatterns: song.targetPatterns,
+        audio: { vocal: '', backing: '', segments: [], segmentFailures: [], alignmentStatus: 'pending' },
+      };
+
+      await withAuthorWorkWrite(client => client.query(
+        `UPDATE creative_works SET result = $1::jsonb, title = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4`,
+        [JSON.stringify(nextResult), nextResult.title, numericId, userId]
+      ));
+
+      return { data: { title: nextResult.title, song } };
     };
 
-    await withAuthorWorkWrite(client => client.query(
-      `UPDATE creative_works SET result = $1::jsonb, title = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4`,
-      [JSON.stringify(nextResult), nextResult.title, numericId, userId]
-    ));
-
-    return NextResponse.json({ data: { title: nextResult.title, song } });
+    if (body?.keepAlive === true && scalarParams.musicRules === 'age-bars-v1') return streamSong(compose());
+    return NextResponse.json(await compose());
   } catch (error) {
     console.error('[creative-works/song] failed:', error);
     return NextResponse.json({ error: (error as Error).message || '歌曲生成失败，请重试' }, { status: 502 });

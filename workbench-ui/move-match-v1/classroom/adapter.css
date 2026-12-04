@@ -138,6 +138,8 @@
 .classroom-stage--reference.mm35-game .mm35-task.is-resolved:before{border-color:#E8BA8F}
 .mm35-task>.mm-outcome{position:absolute;top:calc(16 * var(--ref-u));right:calc(20 * var(--ref-u));z-index:1}
 .mm35-review-item{position:relative}
+.mm-review-mistakes{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-inline-start:auto;padding:0 6px;color:#164f69;font-weight:700;cursor:pointer}
+.mm-review-mistakes input{width:19px;height:19px;margin:0;accent-color:#176f73}
 .mm35-review-item>.mm-outcome{--mm-outcome-size:30px;position:absolute;top:10px;right:10px;z-index:1}
 .mm35-review-item>div{padding-top:24px}
 .mm-outcome-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 24px;font-weight:750;color:#345761}
@@ -387,3 +389,7 @@
 .mm-stick-arms{transform-box:fill-box;transform-origin:50% 58%;animation:mm-gesture-lift 1.5s ease-in-out infinite alternate}
 @keyframes mm-gesture-lift{from{transform:scaleY(.91)}to{transform:scaleY(1.06)}}
 @media(prefers-reduced-motion:reduce){.mm-stick-arms{animation:none}}
+
+.mm-classroom-effects{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+.mm-classroom-effects input{accent-color:#176f73;width:17px;height:17px}
+.reference-station .mm-tray-retry{position:absolute;top:26%;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;white-space:nowrap;padding:.2em .65em;border:2px solid #b95923;border-radius:999px;background:#fff4d7;color:#763613;font-size:clamp(13px,1.5vw,23px);font-weight:750}

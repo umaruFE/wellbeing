@@ -1,6 +1,7 @@
 """Apply the old platform services to the frozen song and music controllers."""
 
 from pathlib import Path
+import json
 import re
 
 
@@ -617,43 +618,169 @@ case 'entry-more':""")
 
 def case_removal(module, text):
     if "caseLibrary?.remove(" in text:
-        return text
+        return text.replace("(caseLibrary?.canDelete?B('删除案例','delete-case','danger',attrs):'')", "(caseLibrary?.deleteButton(attrs)||'')")
     action = "copy" if module == "song" else "entry-copy"
     copy = f"""B('制作同款','{action}','secondary',attrs+' data-wb-button="secondary"')"""
     # The music detail dialog shares this copy button. Add management only to the library card.
     suffix = ":personalEntryActions(data,attrs,true)" if module == "music" else ":(d.lines.length?"
-    text = replace(text, copy + suffix, copy + "+(caseLibrary?.canDelete?B('删除案例','delete-case','danger',attrs):'')" + suffix)
+    text = replace(text, copy + suffix, copy + "+(caseLibrary?.deleteButton(attrs)||'')" + suffix)
     if module == "song":
         return replace(text, "else if(a==='publish-case')", "else if(a==='delete-case'){if(await caseLibrary?.remove(b.dataset.template))render();}\nelse if(a==='publish-case')")
     return replace(text, "case 'publish-case':", "case 'delete-case':void caseLibrary?.remove(el.dataset.entry).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));break;\ncase 'publish-case':")
 
 
-def fixed_beats(module_text):
-    if 'function beatSlotEditor(' in module_text:
-        return module_text
-    text = module_text.replace("风格与时长","风格与拍数").replace("目标时长","整首拍数").replace("整首拍数用于指导创作，实际时长在生成后核对。","4 拍可用 1–2 个英文关键词，8 拍可用 1–4 个。").replace("至少填写一个语言目标。","每项填写一个英文关键词。4 拍最多 2 个，8 拍最多 4 个。").replace("输入词汇、短语、句型或语法点，按回车添加","输入一个英文关键词，按回车添加")
-    text = text.replace('<details class="creation-more creation-music">','<details open class="creation-more creation-music">')
-    text = text.replace("function generateSong(repeat=false) {","function generateSong(repeat=false) {\n  if(!musicBackend){toast('请登录并连接后台后生成定拍歌曲。');return;}")
-    controls = (Path(__file__).parent / "music/beat-slots.js").read_text()
-    text = replace(text, 'function moverClassroomBody(){', controls + '\nfunction moverClassroomBody(){')
-    text = replace(text, "return window.WBMoverClassroom.render({draft:d,", "return '<div data-beat-layout>'+moverBeatStrip()+window.WBMoverClassroom.render({draft:d,")
-    text = replace(text, "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName});", "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName})+'</div>';")
-    text = replace(text, "const workspace=app.querySelector('[data-mover-classroom]');","const workspace=app.querySelector('[data-beat-layout]');")
-    text = replace(text, "function syncPlayback(){","function syncPlayback(){\n  syncBeatCircles();")
-    text = replace(text,"type==='action'?characterControl:''","type==='action'?characterControl+beatSlotEditor(character):''")
-    text = replace(text, "case 'toggle-mover-character':", "case 'fill-beat-slots':void fillBeatSlots(el);break;\ncase 'toggle-mover-character':")
-    text = replace(text, "function input(e){const el=e.target,k=el.dataset.input;", """function input(e){const el=e.target,k=el.dataset.input;
-if(el.hasAttribute('data-beat-slot')){const char=M.moverCharacter(d),slots=[...beatSlots(char)];slots[Number(el.dataset.beatSlot)]=el.value;d.moverSlots={...d.moverSlots,[char]:slots};mark();return;}""")
-    return text
+MUSIC_UI = Path(__file__).parent / 'music'
+
+
+def section(text, start, end, new):
+    begin = text.index(start)
+    return text[:begin] + new + '\n' + text[text.index(end, begin):]
 
 
 def beat_model(text):
-    if "duration:['4 拍','8 拍']" in text:
+    text = section(text, '  function creationConditions(', '  function useGeneratedSong(', (MUSIC_UI / 'song-conditions.js').read_text())
+    start = '  // Older activities may have one shared' if '  // Older activities may have one shared' in text else '  const model='
+    text = section(text, start, '  const model=', (MUSIC_UI / 'beat-model.js').read_text())
+    if 'beatSlots,writeBeatSlots,arrangeSongActions,' in text:
         return text
-    text = text.replace("duration:['约 1 分钟','约 2 分钟','约 3 分钟']", "duration:['4 拍','8 拍']").replace("duration:'约 1 分钟'", "duration:'4 拍'")
-    text = replace(text, "if(Object.prototype.hasOwnProperty.call(raw||{},'languageGoals'))", "if(!creationOptions.duration.includes(result.duration))result.duration='8 拍';\n    if(Object.prototype.hasOwnProperty.call(raw||{},'languageGoals'))")
-    return replace(text, "if(!LanguageGoals.read(c).length)errors.languageGoals='请填写至少一个语言目标。';", """const keywords=LanguageGoals.read(c),limit=c.duration==='4 拍'?2:4;
-    if(!keywords.length || keywords.length>limit || keywords.some(word=>!/^[a-z]{1,18}$/i.test(word)))errors.languageGoals='每项填一个英文单词，本曲需要 1–'+limit+' 个关键词。';""")
+    text = replace(text, 'const model={', 'const model={beatSlots,writeBeatSlots,arrangeSongActions,')
+    text = replace(text, 'current[key]=normalizeMoverSelection', """if(type==='action' && d.placements?.[line]?.beatActions){
+      const slots=beatSlots(d,line).map(id=>values.includes(id)?id:'');
+      for(const id of values.filter(id=>!slots.includes(id))){
+        const free=slots.indexOf('');
+        if(free===-1)throw Error('四拍已填满，请直接更换对应拍的动作。');
+        slots[free]=id;
+      }
+      writeBeatSlots(d,line,slots);return;
+    }
+    current[key]=normalizeMoverSelection""")
+    text = replace(text, 'return {stage,qIndex:index,moverPlacements,', """moverPlacements.forEach((p,i)=>{if(source?.[i]?.beatActions)p.beatActions=[...source[i].beatActions];});
+    return {stage,qIndex:index,moverPlacements,""")
+    text = replace(text,'// Keep legacy single/full identities',"""if(ids.includes('mover') && d.placements?.some(p=>p?.beatActions))content.beatActions=d.lines.map((_,i)=>beatSlots(d,i));
+    // Keep legacy single/full identities""")
+    return text.replace('storedMoverPlacement(d.placements?.[index])]', 'storedMoverPlacement(d.placements?.[index]),beatSlots(d,index)]').replace('storedMoverPlacement(before.placements?.[index]):undefined]', 'storedMoverPlacement(before.placements?.[index]):undefined,before?beatSlots(before,index):undefined]')
+
+
+def poppy_model(text):
+    if 'const sharedActions=' not in text:
+        text = replace(text, 'const actionCatalog=', 'const sharedActions=')
+    start = '  const poppyActions =' if '  const poppyActions =' in text else '  const instrumentCatalog='
+    data = (MUSIC_UI / 'poppy-actions.json').read_text().strip()
+    text = section(text, start, '  const instrumentCatalog=', '  const poppyActions = ' + data + ';\n' + (MUSIC_UI / 'poppy-model.js').read_text())
+    text = text.replace("if(type==='action' && d.placements?.[line]?.beatActions){",
+                        "if(type==='action' && (d.placements?.[line]?.beatActions || moverSelection(d.placements?.[line],'actions').length<=4)){")
+    if 'const model={moverActions,' in text:
+        return text
+    text = replace(text, 'const model={', 'const model={moverActions,')
+    text = replace(text, '    d.moverCharacterId=id;', '    switchPoppyMoves(d,id);\n    d.moverCharacterId=id;')
+    text = text.replace('const catalog={actions:actionCatalog.map(a=>a.id)', 'const catalog={actions:moverActions(d).map(a=>a.id)')
+    text = replace(text, 'const used=(d?.placements||[])', """if(type==='actions' && !d?.moverCatalogVersion && moverCharacter(d)==='poppy' &&
+          Array.isArray(selection) && selection.length===sharedActions.length && sharedActions.every(a=>selection.includes(a.id)))return [type,[...ids]];
+      const used=(d?.placements||[])""")
+    text = replace(text, 'd.moverLibrary=moverLibrary(d);d.schemaVersion=3;', 'd.moverLibrary=moverLibrary(d);d.moverCatalogVersion=2;d.schemaVersion=3;')
+    text = replace(text, 'schemaVersion:3,moverCharacterId:', 'schemaVersion:3,moverCatalogVersion:2,moverCharacterId:')
+    return replace(text, 'd.moverLibrary={...current,[type]:next};', 'd.moverLibrary={...current,[type]:next};d.moverCatalogVersion=2;')
+
+
+def poppy_catalog(text):
+    mappings = {}
+    for item in json.loads((MUSIC_UI / 'poppy-actions.json').read_text()):
+        if item['id'] == 'Wave':
+            continue
+        slug = item['id'].lower().replace(' ', '-')
+        asset = 'assets/poppy-poses/' + slug + '.webp'
+        if not (MUSIC_UI / 'poppy-poses' / (slug + '.webp')).is_file():
+            raise ValueError('Missing Poppy pose: ' + slug)
+        mappings['poppy:' + item['id']] = asset
+    text = re.sub(r'/\* poppy poses \*/.*?/\* end poppy poses \*/', '', text, flags=re.S)
+    entries = json.dumps(mappings, ensure_ascii=False, indent=2)[1:-1]
+    return replace(text, 'characters:{},actions:{', 'characters:{},actions:{/* poppy poses */' + entries + ',/* end poppy poses */')
+
+
+def poppy_editor(text):
+    text = text.replace("choices=library[key],managing=", "choices=type==='action' && character==='poppy' ? [...library[key]].sort((a,b)=>Number(!!actions.find(item=>item.id===b)?.description)-Number(!!actions.find(item=>item.id===a)?.description)) : library[key],managing=")
+    text = text.replace('<h2 id="mover-score-heading">歌词</h2>', '<h2 id="mover-score-heading">歌词与动作</h2>')
+    text = text.replace("B('一键添加动作','fill-beat-slots','small primary',d.lines.length?'':'disabled')",
+                        "B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title=\"整首按 ABAB 填入四拍，相邻两行使用不同动作\"')")
+    if "const availableActions=()=>M.moverActions(d);" in text:
+        return text
+    text = replace(text, 'const actions=M.actionCatalog,', 'const availableActions=()=>M.moverActions(d);\nconst actions=M.actionCatalog,')
+    text = text.replace('choices=isAction?actions:', 'choices=isAction?availableActions():')
+    text = text.replace("==='actions'?actions.length:", "==='actions'?availableActions().length:")
+    text = text.replace("==='actions'?actions.map(x=>x.id):", "==='actions'?availableActions().map(x=>x.id):")
+    text = text.replace('character:M.moverCharacter(d),actions,instruments,roleImage', 'character:M.moverCharacter(d),actions:availableActions(),instruments,roleImage')
+    text = replace(text, "modal(isAction?characterName(character)+' · '+actionName(value):value,", """const details=isAction && character==='poppy' && actions.find(a=>a.id===value)?.description;
+  modal(isAction?characterName(character)+' · '+actionName(value):value,""")
+    text = replace(text, "${isAction?roleImage(character,value):instrumentImage(value)}</div>", """${isAction?roleImage(character,value):instrumentImage(value)}</div>${details?'<p class="mover-pose-description"><strong>'+E(value)+'</strong> · '+E(details)+'</p>':''}""")
+    text = replace(text, "${d.placements?.[i]?.beatActions || d.beatCount || d.moverSlots ? beatSlotEditor(i) : slot('action')}", "${beatSlotEditor(i)}${!d.placements?.[i]?.beatActions && placement.actions.length>4?slot('action'):''}")
+    return text
+
+
+def music_names(text):
+    if 'next.useSongTitle' in text:
+        return text
+    text = replace(text, 'const replacement=keepIdentity(next,previous);', '''const replacement=keepIdentity(next,previous);
+    if(next.useSongTitle){replacement.activityName=next.title;delete next.useSongTitle;}''')
+    text = replace(text, 'const restored=keepIdentity(copy(prior),current);', '''const restored=keepIdentity(copy(prior),current);
+    if(current._workspace.songReplacementUndo.generatedTitle===current.activityName)restored.activityName=prior.activityName;''')
+    text = replace(text, '    return replacement;', '''    if(previous.song && next.creationConditions)replacement._workspace.songReplacementUndo.generatedTitle=replacement.activityName;
+    return replacement;''')
+    return text.replace("level:c?.level||(d.song?", "level:c?.level||(d.song&&!c?")
+
+
+def fixed_beats(text):
+    text = text.replace("coverage=M.targetCoverage(candidate.lines,c)", "coverage=M.targetCoverage(candidate.lines,candidate.teachingTargets?.length?{languageGoals:candidate.teachingTargets}:c)")
+    text = text.replace("label==='特殊要求'?'无':label===", "label===")
+    text = text.replace("backingPlayer.addEventListener('timeupdate',", """let frame;
+  const syncFrame=()=>{
+    if(!playing || backingPlayer.paused || backingOwner!==d)return;
+    const previous=currentLyricIndex();
+    playSeconds=backingPlayer.currentTime;
+    if(currentLyricIndex()!==previous)syncPlayback();else syncBeatCircles();
+    frame=requestAnimationFrame(syncFrame);
+  };
+  backingPlayer.addEventListener('playing',()=>{cancelAnimationFrame(frame);syncFrame();});
+  backingPlayer.addEventListener('pause',()=>cancelAnimationFrame(frame));
+  backingPlayer.addEventListener('timeupdate',""", 1) if 'const syncFrame=' not in text else text
+    # Rebuild the maintained blocks for both frozen and already-packaged inputs.
+    form = (MUSIC_UI / 'creation-form.js').read_text()
+    start = 'function targetFieldBody(' if 'function targetFieldBody(' in text else 'function readCreationValues('
+    text = section(text, start, 'function highlightedLyric(', form)
+    source = (MUSIC_UI / 'beat-slots.js').read_text()
+    if 'let beatArrangementUndo;' in text:
+        return section(text, 'let beatArrangementUndo;', 'function moverClassroomBody(', source)
+    existing = 'function beatSlots(character)' in text
+    if existing:
+        text = section(text, 'function beatSlots(character)', 'function moverClassroomBody(', source)
+        text = text.replace('characterControl+beatSlotEditor(character)','characterControl')
+        text = re.sub(r"if\(el.hasAttribute\('data-beat-slot'\)\).*?mark\(\);return;}", '', text, count=1)
+    else:
+        text = replace(text, 'function moverClassroomBody(){', source + '\nfunction moverClassroomBody(){')
+        text = replace(text, "return window.WBMoverClassroom.render({draft:d,", "return '<div data-beat-layout>'+moverBeatStrip()+window.WBMoverClassroom.render({draft:d,")
+        text = replace(text, "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName});", "character:M.moverCharacter(d),actions,instruments,roleImage,instrumentImage,B,E,actionName,characterName})+'</div>';")
+        text = replace(text, "const workspace=app.querySelector('[data-mover-classroom]');","const workspace=app.querySelector('[data-beat-layout]');")
+        text = replace(text, "function syncPlayback(){","function syncPlayback(){\n  syncBeatCircles();")
+        text = replace(text, "case 'toggle-mover-character':", "case 'fill-beat-slots':void fillBeatSlots(el);break;\ncase 'toggle-mover-character':")
+        text = replace(text,"async function generateSong(repeat=false) {","async function generateSong(repeat=false) {\n  if(!musicBackend){toast('请登录并连接后台后生成歌曲。');return;}")
+    text = replace(text,'function input(e){const el=e.target,k=el.dataset.input;',"""function input(e){const el=e.target,k=el.dataset.input;
+if(el.hasAttribute('data-beat-slot')){changeBeatSlot(el);return;}""")
+    text = replace(text, 'case \'fill-beat-slots\':void fillBeatSlots(el);break;', """case 'fill-beat-slots':fillBeatSlots();break;
+case 'undo-beat-slots':if(beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after){d.placements=beatArrangementUndo.previous;beatArrangementUndo=null;mark();refreshMoverWorkspace();}break;""")
+    text = replace(text, '<h2 id="mover-score-heading">歌词</h2>', '''<h2 id="mover-score-heading">歌词</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',d.lines.length?'':'disabled')}</div>''')
+    text = replace(text, "${slot('action')}${slot('instrument')}", "${d.placements?.[i]?.beatActions || d.beatCount || d.moverSlots ? beatSlotEditor(i) : slot('action')}${slot('instrument')}")
+    text = text.replace('clone(M.moverPlacements(data))','clone(data.placements||[])')
+    text = section(text, "case 'target-add':", "case 'target-cancel':", '').replace("case 'target-cancel':cancelTargetEdit(el.dataset.key);break;",'')
+    text = section(text,"dialog.addEventListener('input',handleTargetInput);","dialog.addEventListener('change',e=>{if(e.target.matches('[data-creation]'))", '')
+    text = text.replace(',creationTags=null','').replace('creationTags=null;','')
+    text = re.sub(r"  const rows=\[\['学生年龄'.*?;", "  const rows=[['学生年龄',c.age],['语言目标',c.languageGoals.join('；')]];",text,count=1)
+    text = text.replace("${E(c.age)} · ${E(c.level)}</p><p>${E(c.style)} · 目标 ${E(c.duration)}", "${E(c.age)}</p><p>${E(M.goalItems(c).join('；'))}")
+    text = re.sub(r"const labels=\{age:'学生年龄'.*?};", "const labels={age:'学生年龄',languageGoals:'语言目标'};",text,count=1)
+    text = text.replace('根据学生情况、教学目标和音乐设置准备歌曲','根据学生年龄和语言目标创作歌曲').replace('后生成定拍歌曲','后生成歌曲')
+    text = text.replace('repeat?clone(d.generatedPreview.conditions):collectCreation()', 'repeat?M.creationConditions(d.generatedPreview.conditions):collectCreation()')
+    text = text.replace('if(pendingCreation){d=L.replaceSong', 'if(pendingCreation){if(d.generatedPreview?.song)d.generatedPreview.song.useSongTitle=true;d=L.replaceSong')
+    text = text.replace("add('action','动作',p.actions.map(actionName).join('、')||'自由动作',p.actions);", """const beats=M.beatSlots(draft,item.line);if(beats.some(Boolean))add('beats','四拍动作',beats.map(id=>id?actionName(id):'待填').join(' · '),beats);
+    add('action','动作',p.actions.map(actionName).join('、')||'自由动作',p.actions);""")
+    return text
 
 
 def patch(module, document):
@@ -671,13 +798,26 @@ def patch(module, document):
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
         return script(document, 'song/app.js', lambda body: case_removal(module, song_activity_language(body)))
     if module == 'music':
-        document = script(document,'model.js',beat_model)
-        if 'data-beat-styles' not in document:
-            document = document.replace('</head>','<style data-beat-styles>'+ (Path(__file__).parent / 'music/beat-slots.css').read_text()+'</style></head>',1)
+        document = script(document,'model.js',lambda body: poppy_model(beat_model(body)))
+        document = script(document,'catalog.js',poppy_catalog)
+        document = script(document,'library.js',music_names)
+        document = script(document, 'mover-classroom.js', lambda text: text.replace(
+            'const values=valuesFor(index,kind),title=titleFor(kind);',
+            "const beats=kind==='action' && placements[index]?.beatActions;\n        const values=beats||valuesFor(index,kind),title=titleFor(kind);").replace(
+            '${assetFor(kind,value)}</span><span class="mover-score-name">${E(labelFor(kind,value))}', """${value?assetFor(kind,value):''}</span><span class="mover-score-name">${E(value?labelFor(kind,value):'待填')}"""))
+        document = script(document,'version-core.js',lambda text: text.replace(
+            'const library=Object.fromEntries(Object.entries(catalog)', 'const library=globalThis.WB?.moverLibrary ? globalThis.WB.moverLibrary(result) : Object.fromEntries(Object.entries(catalog)').replace(
+            'delete result.moverLibrary;\n', 'delete result.moverLibrary;delete result.moverCatalogVersion;delete result.poppyLibrarySelection;\n').replace(
+            '(_,line)=>placement(result.placements?.[line])', '(_,line)=>({...placement(result.placements?.[line]),...(result.placements?.[line]?.beatActions && {beatActions:result.placements[line].beatActions})})'))
+        style = '<style data-beat-styles>' + (MUSIC_UI / 'beat-slots.css').read_text() + '</style>'
+        if 'data-beat-styles' in document:
+            document = re.sub(r'<style data-beat-styles>.*?</style>', lambda _: style, document, count=1, flags=re.S)
+        else:
+            document = document.replace('</head>',style+'</head>',1)
         document = script(document, 'lyric-audio.js', seekable_music_audio)
         document = script(document, 'app.js', lambda body: targeted_work(module, compact_library_buttons(module, music_library_guide(library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + music(body)))))))).replace('window.WBWorkbenchApi.readOnly','musicBackend.readOnly'))
         if 'WBExampleSearchText' not in document:
             document = script(document, 'library.js', lambda body: replace(body, "(!query.trim()||[meta.title,",
                 "(!query.trim()||[meta.source==='library'?root.WBExampleSearchText?.('entry',meta.id,meta.title,meta.goal,meta.kindName):'',meta.title,"))
-        return script(document, 'app.js', lambda body: fixed_beats(music_work_removal(case_removal(module, music_case_preview(body)))))
+        return script(document, 'app.js', lambda body: poppy_editor(fixed_beats(music_work_removal(case_removal(module, music_case_preview(body))))))
     raise ValueError(f"Unsupported song/music module: {module}")

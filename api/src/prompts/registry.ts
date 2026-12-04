@@ -47,6 +47,7 @@ export const PROMPT_META: Record<string, PromptMeta> = {
   // ── 已收编（builtin，Wiki 可覆盖）────────────────────────
   'ai.word-emojis': { description: '儿童英文词卡 emoji 匹配', caller: 'ai/generate-word-emojis', kind: 'pair', source: 'builtin' },
   'ai.speaking-language': { description: '口语翻翻乐的英文操练句与问答生成', caller: 'ai/generate-speaking-language', kind: 'pair', source: 'builtin' },
+  'ai.speaking-tempo': { description: '围绕教师给定的目标生成四行四拍口语练习', caller: 'ai/generate-speaking-language(mode=tempo)', kind: 'pair', source: 'builtin' },
   'ai.speaking-energy': { description: '围绕教师确认的问答生成情绪应答练习', caller: 'ai/generate-speaking-language(mode=energy)', kind: 'pair', source: 'builtin' },
   'picture-book-activity-plan': { description: '绘本活动计划生成（step 1）', caller: 'rag/generate', kind: 'pair', source: 'builtin' },
   'picture-book-design': { description: '绘本逐页设计生成（step 2）', caller: 'rag/generate', kind: 'pair', source: 'builtin' },

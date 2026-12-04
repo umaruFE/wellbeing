@@ -228,3 +228,23 @@ test('changing activity during energy preparation discards a late response', asy
   assert.equal(page.snapshot().draft.preview,null);
   assert.doesNotMatch(page.app.innerHTML,/正在生成本课的情绪答句|后台未返回完整的情绪答句/);
 });
+
+test('tempo sends the original goal and selected dialogue and saves all sixteen beat groups', async () => {
+  const beats = ['dad','mum','sister','father'].map(person=>['My '+person,'and I','cook','together.']);
+  let sent;
+  const page = await openActivityLibrary({readOnly:false,storedActivity:true,
+    prepare(draft,model) {
+      const pack=model.buildLanguage(model.samples.family.input);
+      pack.sel={main:false,full:false,d:[false,false,true]};
+      Object.assign(draft,{input:model.samples.family.input,game:'tempo',pack,confirmed:true,step:3});
+    },
+    async request(path,options) { sent=options.body;return {data:{beats}}; }
+  });
+  await page.click('resume');
+  await page.click('generate-preview');
+  assert.equal(sent.mode,'tempo');
+  assert.equal(sent.lines.length,0);
+  assert.equal(sent.dialog.length,1);
+  assert.match(sent.source,/My father/);
+  assert.deepEqual(page.snapshot().draft.preview, {beats,lines:beats.map(row=>row.join(' '))});
+});

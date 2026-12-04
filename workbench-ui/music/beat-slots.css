@@ -1,1 +1,11 @@
-.mover-beat-editor{border:1px solid #e0d7eb;border-radius:12px;margin:12px 0;padding:10px}.mover-beat-editor>div,.mover-beat-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mover-beat-editor label{display:grid;flex:1 1 90px;font-size:13px}.mover-beat-editor select{min-width:0}.mover-beat-editor button{margin-top:8px}.mover-beat-strip{justify-content:center;padding:12px}.mover-beat-strip>span{display:grid;place-items:center;min-width:70px;border:3px solid #cab8dd;border-radius:50%;background:#fff8ef;color:#352643;padding:7px;transition:transform .13s,background .13s}.mover-beat-strip img,.mover-beat-strip .ip-portrait{max-width:62px;height:56px;object-fit:contain}.mover-beat-strip .on{background:#ffdb71;border-color:#914734;transform:scale(1.2)}@media(prefers-reduced-motion:reduce){.mover-beat-strip .on{transform:none}}
+.mover-beat-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mover-beat-strip{justify-content:center;padding:12px}.mover-beat-strip>span{display:grid;place-items:center;min-width:70px;border:3px solid #cab8dd;border-radius:50%;background:#fff8ef;color:#352643;padding:7px;transition:transform .13s,background .13s}.mover-beat-strip img,.mover-beat-strip .ip-portrait{max-width:62px;height:56px;object-fit:contain}.mover-beat-strip .on{background:#ffdb71;border-color:#914734;transform:scale(1.2)}@media(prefers-reduced-motion:reduce){.mover-beat-strip .on{transform:none}}
+
+.mover-line-beats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:1 1 100%;width:100%}
+.mover-line-beats label{min-width:0;display:grid;gap:3px;font-size:12px;color:#58466c}
+.mover-line-beats select{min-width:0;width:100%;padding:4px;border-radius:6px}
+.mover-score-header .beat-tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mover-beat-strip[hidden]{display:none}
+@media(max-width:620px){.mover-line-beats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.creation-dialog[data-creation-phase=form]{max-width:580px}
+.creation-dialog #creation-goals{width:100%;line-height:1.5;resize:vertical}

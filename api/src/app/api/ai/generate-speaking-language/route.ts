@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { generateJsonWithDeepSeek } from '@/lib/n8n/deepseek';
+import { normalizeTempo, type TempoMaterial } from '@/lib/speaking-tempo';
 import { getPromptPair } from '@/prompts/registry';
 
 export const runtime = 'nodejs';
@@ -92,6 +93,41 @@ async function generateEnergyPreview(question: unknown, answer: unknown) {
   }
 }
 
+async function generateTempoPreview(body: Record<string, unknown>) {
+  let material: TempoMaterial;
+  try {
+    const source = typeof body.source === 'string' ? body.source.trim() : '';
+    if (!source || source.length > 6000 || !Array.isArray(body.lines) || body.lines.length > 2 ||
+        !Array.isArray(body.dialog) || body.dialog.length > 3) throw Error();
+    const lines = body.lines.map(value => englishText(value, 1800));
+    const dialog = body.dialog.map(pair => ({ q: englishText(pair?.q, 1800), a: englishText(pair?.a, 1800) }));
+    if (!lines.length && !dialog.length) throw Error();
+    const confirmed = [...lines, ...dialog.flatMap(pair => [pair.q, pair.a])];
+    const edited = confirmed.filter(text => Array.isArray(body.edited) && body.edited.includes(text));
+    material = { source, lines, dialog, edited };
+  } catch {
+    return NextResponse.json({ success: false, error: '请提供目标语言，并勾选要练的句子或问答。' }, { status: 400 });
+  }
+  try {
+    const end = Date.now() + generationTimeout;
+    let correction = '';
+    for (let attempt = 0; ; attempt++) {
+      const { system, user } = await getPromptPair('ai.speaking-tempo', {}, {
+        material: JSON.stringify({ ...material, correction }),
+      });
+      const raw = await generateJsonWithDeepSeek<Parameters<typeof normalizeTempo>[0]>(system, user, end - Date.now());
+      try {
+        return NextResponse.json({ success: true, data: normalizeTempo(raw, material) });
+      } catch (error) {
+        if (attempt || end - Date.now() < 15000) throw error;
+        correction = (error as Error).message;
+      }
+    }
+  } catch (error) {
+    return generationFailure(error, '未能生成符合四行四拍规则的练习，请重新生成。');
+  }
+}
+
 export async function POST(request: NextRequest) {
   const { user, error } = authenticate(request);
   if (!user?.id) {
@@ -107,15 +143,16 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ success: false, error: '请求需要使用 JSON 格式' }, { status: 400 });
   }
+  if (body?.mode === 'tempo') return generateTempoPreview(body);
   if (body?.mode === 'energy') return generateEnergyPreview(body.question, body.answer);
   const input = typeof body?.input === 'string' ? body.input.trim() : '';
-  if (!/[a-z]{2}/i.test(input) || input.length > 6000) {
-    return NextResponse.json({ success: false, error: '请输入最多 6000 字符的英文课文、句子或问答' }, { status: 400 });
+  if (!/[a-z\u3400-\u9fff]/i.test(input) || input.length > 6000) {
+    return NextResponse.json({ success: false, error: '请输入目标语言、主题或语法点，最多 6000 字符。' }, { status: 400 });
   }
 
   try {
     const { system, user: prompt } = await getPromptPair('ai.speaking-language', {}, { input: JSON.stringify(input) });
-    const generated = await generateJsonWithDeepSeek<GeneratedLanguage>(system + "\n节奏挑战的目标句应有自然的英语重音，优先使用重复词组、平行短句及可拍手的停顿；保留学生原课文的主题和语言水平。", prompt, generationTimeout);
+    const generated = await generateJsonWithDeepSeek<GeneratedLanguage>(system, prompt, generationTimeout);
     return NextResponse.json({ success: true, data: normalizePack(generated) });
   } catch (error) {
     return generationFailure(error, '后台未能生成操练语言，请稍后重试。');

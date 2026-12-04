@@ -3,13 +3,13 @@
   'use strict';
   const base = document.currentScript?.src || location.href;
   const assets = {
-    music: new URL('audio/classroom-loop.wav', base).href,
+    music: 'https://z.wellbeing.newstaredu.cn/wellbeing/workbench/move-match/audio/2026/12/04/1796350966330-cjegs1zm4gc.mp3',
     drop: new URL('audio/card-drop.wav', base).href,
     incorrect: new URL('audio/incorrect.wav', base).href,
   };
   const rateForSeconds = seconds => 6 / Math.min(12, Math.max(3, Number(seconds) || 6));
 
-  function create({ enabled = true, onError = () => {}, onState = () => {} } = {}) {
+  function create({ enabled = true, effectsEnabled = enabled, onError = () => {}, onState = () => {} } = {}) {
     const music = new Audio(assets.music);
     music.preload = 'auto';
     music.loop = true;
@@ -73,7 +73,7 @@
       return effectsPending;
     }
     function unlock() {
-      if (disposed || !enabled) return Promise.resolve('disabled');
+      if (disposed || !(enabled || effectsEnabled)) return Promise.resolve('disabled');
       // Every explicit user action may resume a previously suspended context.
       // Do not let an old unresolved resume promise swallow the new gesture.
       const attempt = ++unlockAttempt;
@@ -90,7 +90,7 @@
           await resume;
           if (disposed || attempt !== unlockAttempt) return 'disabled';
           if (context.state !== 'running') throw new Error('Audio context is suspended');
-          void prepareEffects().catch(report);
+          if (effectsEnabled) void prepareEffects().catch(report);
           await start;
           publish();
           return reported ? 'unavailable' : 'enabled';
@@ -101,24 +101,31 @@
       })();
     }
     function contextChanged() {
-      if (!disposed && enabled && active && context.state !== 'running') {
+      if (!disposed && (enabled || effectsEnabled) && active && context.state !== 'running') {
         unlocked = false; music.pause(); playing = false; stopEffects(); report();
       }
     }
     function play(kind) {
-      if (!['drop', 'incorrect'].includes(kind) || !mayPlay() || !context) return;
+      if (!['drop', 'incorrect'].includes(kind) || !effectsEnabled || !active || !unlocked || disposed || document.hidden || !context) return;
       const now = performance.now();
       if (kind === 'incorrect' && now - lastIncorrect < 500) return;
       if (kind === 'incorrect') lastIncorrect = now;
       const request = generation;
       void prepareEffects().then(() => {
-        if (disposed || !enabled || document.hidden || request !== generation || context.state !== 'running') return;
-        const source = context.createBufferSource(), gain = context.createGain();
-        source.buffer = buffers.get(kind);
-        gain.gain.value = kind === 'drop' ? 0.55 : 0.45;
-        source.connect(gain); gain.connect(context.destination);
-        source.onended = () => { voices.delete(source); source.disconnect(); gain.disconnect(); };
-        voices.add(source); source.start();
+        if (disposed || !effectsEnabled || document.hidden || request !== generation || context.state !== 'running') return;
+        const start = context.currentTime;
+        const tone = (when, duration, pitch) => {
+          const source = context.createBufferSource(), gain = context.createGain();
+          source.buffer = buffers.get(kind);
+          if (source.playbackRate) source.playbackRate.value = pitch;
+          gain.gain.value = kind === 'drop' ? 0.55 : 0.7;
+          source.connect(gain); gain.connect(context.destination);
+          source.onended = () => { voices.delete(source); source.disconnect(); gain.disconnect(); };
+          voices.add(source);
+          if (duration) source.start(when, 0, duration); else source.start();
+        };
+        if (kind === 'incorrect') { tone(start, .13, 1.08); tone(start + .19, .16, .84); }
+        else tone(start, 0, 1);
       }).catch(report);
     }
     const stop = () => { musicRevision++; active = false; music.pause(); playing = false; stopEffects(); publish(); };
@@ -150,9 +157,13 @@
       setEnabled(value) {
         if (enabled !== (value === true)) musicRevision++;
         enabled = value === true;
-        if (!enabled) { music.pause(); playing = false; stopEffects(); }
+        if (!enabled) { music.pause(); playing = false; }
         else { reported = false; blocked = false; void syncMusic(); }
         publish();
+      },
+      setEffectsEnabled(value) {
+        effectsEnabled = value === true;
+        if (!effectsEnabled) stopEffects();
       },
       restart() { musicRevision++; stopEffects(); music.pause(); music.currentTime = 0; lastIncorrect = -Infinity; },
       dispose() {

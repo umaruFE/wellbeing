@@ -123,7 +123,8 @@ test('pausing, speech/dialog blocking and muting preserve music position', async
     assert.equal(f.music.paused, false, reason); assert.equal(f.music.currentTime, 12.5);
   }
   f.audio.setEnabled(false); await settle(); assert.equal(f.music.paused, true);
-  f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 0);
+  f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 1);
+  f.audio.setEffectsEnabled(false); f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 1);
   f.audio.setEnabled(true); await f.audio.unlock(); await settle();
   assert.equal(f.music.paused, false); assert.equal(f.music.currentTime, 12.5);
   f.audio.restart(); assert.equal(f.music.currentTime, 0);
@@ -135,7 +136,7 @@ test('a late decode cannot play effects after pause, mute or disposal', async ()
     const f = fixture({ delayedDecode: true }); await f.audio.unlock();
     f.audio.setRunning(true); f.audio.play('incorrect'); await settle();
     if (action === 'pause') f.audio.setRunning(false);
-    if (action === 'mute') f.audio.setEnabled(false);
+    if (action === 'mute') f.audio.setEffectsEnabled(false);
     if (action === 'dispose') f.audio.dispose();
     f.finishDecode(); await settle();
     assert.equal(f.sources.length, 0, action); f.audio.dispose();
@@ -157,9 +158,9 @@ test('the final landing effect can finish while music stops, but explicit pause 
 test('incorrect alerts are rate limited without swallowing landing effects', async () => {
   const f = fixture(); await f.audio.unlock(); f.audio.setRunning(true); await settle();
   f.audio.play('incorrect'); f.audio.play('incorrect'); await settle();
-  assert.equal(f.sources.length, 1);
-  f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 2);
-  f.time(600); f.audio.play('incorrect'); await settle(); assert.equal(f.sources.length, 3);
+  assert.equal(f.sources.length, 2);
+  f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 3);
+  f.time(600); f.audio.play('incorrect'); await settle(); assert.equal(f.sources.length, 5);
   f.audio.dispose();
 });
 

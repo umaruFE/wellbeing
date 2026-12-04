@@ -53,7 +53,7 @@ export default defineConfig({
       injectManifest: {
         rollupFormat: 'iife',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}', 'assets/{lesson-garden,path-art,path-movement,path-music}-*.jpg'],
-        globIgnores: ['workbench-v6/**'],
+        globIgnores: ['workbench-v6/**', 'pose-model/**'],
         // 增大缓存文件上限到 6 MiB（默认 2 MiB 不够用）
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },

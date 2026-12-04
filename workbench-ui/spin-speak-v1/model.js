@@ -6,7 +6,7 @@ const gerunds={'cook':'cooking','watch films':'watching films','play chess':'pla
 const emoji={'cook':'🍳','watch films':'🍿','play chess':'♟️','go hiking':'🥾','have a picnic':'🧺','read books':'📚','play football':'⚽','ride a bike':'🚲','draw pictures':'🎨','swim':'🏊'};
 const silly=[['a dragon','🐉'],['a pirate','🏴‍☠️'],['a robot','🤖'],['a penguin','🐧'],['a dinosaur','🦖'],['an alien','👽']].map(([text,em])=>({text,em}));
 const games=[
- {id:'tempo',name:'节奏挑战',en:'Tempo Challenge',verb:'跟着节拍说',need:'1 句',description:'转动速度盘，跟着快慢节奏读出目标语言。',color:'#e7eddf'},
+ {id:'tempo',name:'节奏挑战',en:'Tempo Challenge',verb:'跟着节拍说',need:'句子或问答',description:'转动速度盘，按自然重音跟读四行，每行四拍。',color:'#e7eddf'},
  {id:'volume',name:'音量挑战',en:'Volume Challenge',verb:'换个音量说',need:'1 句',description:'抽一个音量档，轻声、正常或响亮地说。',color:'#e3eef2'},
  {id:'energy',name:'情绪应答',en:'Energy Response',verb:'带着情绪答',need:'1 组问答',description:'抽取情绪电量，用对应的语气回应问题。',color:'#e0ece5'},
  {id:'words',name:'动作挑战',en:'Words in Motion',verb:'边说边做',need:'含可替换词的句子',description:'选词填空，为每个词配上一个动作。',color:'#f4ead8'},
@@ -71,7 +71,8 @@ function energyPair(p){
 function requirement(id,p){
  const sentence=p.lines.some(s=>plain(s));
  const qa=p.dialog.filter(d=>d.q.trim()&&d.a.trim());
- if(['tempo','volume','role'].includes(id))return sentence?'':'回到「确认操练语言」，勾选至少一句要练的句子。';
+ if(id==='tempo')return sentence||qa.length?'':'回到「确认操练语言」，勾选要练的句子或问答。';
+ if(['volume','role'].includes(id))return sentence?'':'回到「确认操练语言」，勾选至少一句要练的句子。';
  if(id==='energy')return qa.length?'':'回到「确认操练语言」，填写并勾选一组完整的问答。';
  if(id==='words')return wordFrame(p)&&p.pools.acts.length?'':'需要一个含可替换动作的短句。请在「确认操练语言」中勾选这句话，用 [ ] 标出候选动作词中的一个短语，句框限 14 词。';
  if(id==='silly'){
@@ -88,7 +89,12 @@ function need(id,p){return !requirement(id,p);}
 function generate(id,p,options={}){
  const missing=requirement(id,p);
  if(missing)throw Error(missing);
- if(id==='tempo')return {lines:p.lines.map(s=>String(s).trim()).slice(0,3)};
+ if(id==='tempo'){
+  const beats=options.tempo?.beats;
+  if(!Array.isArray(beats)||beats.length!==4||beats.some(row=>!Array.isArray(row)||row.length!==4||
+    row.some(beat=>typeof beat!=='string'||!beat.trim())))throw Error('节奏挑战需要四行跟读内容，每行四拍。请重新生成。');
+  return {beats:clone(beats),lines:beats.map(row=>row.join(' '))};
+ }
  if(id==='volume'||id==='role')return {line:plain(p.lines.includes(options.line)?options.line:p.lines[0])};
  if(id==='energy'){
   const pair=energyPair(p);
@@ -143,7 +149,7 @@ function copyCase(example){
  }
  if(!owner.pack)owner.pack=packFromClassroom(game,preview,owner.title);
  if(!owner.input){
-  const lines=game==='energy'?[preview.question,...preview.answers.map(row=>row.text)]:
+  const lines=game==='tempo'?preview.lines:game==='energy'?[preview.question,...preview.answers.map(row=>row.text)]:
    [...Object.values(owner.pack.sentences),...owner.pack.dialog.flatMap(d=>[d.q,d.a])];
   owner.input=[...new Set(lines.filter(Boolean))].join('\n');
  }

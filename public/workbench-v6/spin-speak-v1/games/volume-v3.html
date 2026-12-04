@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Volume Challenge · 声音广播站</title>
-  <link rel="stylesheet" href="../volume-v3.css?v=23">
+  <link rel="stylesheet" href="../volume-v3.css?v=26">
   <script src="../game-lifecycle.js?v=1"></script>
   <script src="../session.js?v=9"></script>
 </head>
@@ -181,7 +181,17 @@
         </div>
       </div>
 
-      <p class="volume-verdict" id="volume-verdict" role="status"></p>
+      <section class="volume-panel" aria-label="Microphone feedback">
+        <div class="volume-head">
+          <div><strong>MIC LEVEL</strong> <span class="volume-value" id="mVal">—</span></div>
+          <span id="volume-target">Target —</span>
+        </div>
+        <div class="volume-meter" id="meter" role="meter" aria-label="Microphone input level in dBFS" aria-valuemin="-65" aria-valuemax="0" aria-valuenow="-65" aria-valuetext="Waiting to record">
+          <div id="target" hidden aria-hidden="true"></div>
+          <div id="fill" aria-hidden="true"></div>
+        </div>
+        <p class="volume-verdict" id="volume-verdict" role="status"></p>
+      </section>
     </div>
 
     <div class="picks" id="picks" aria-label="Voice levels"></div>
@@ -204,8 +214,8 @@
       </div>
     </div>
   </main>
-  <script src="/speech-model/classroom.js?v=cf5129847209c9cc"></script>
-  <script src="../volume-v3.js?v=26"></script>
+  <script src="/speech-model/classroom.js?v=062555d06a69d531"></script>
+  <script src="../volume-v3.js?v=29"></script>
   <script>
     if (document.getElementById('stage').dataset.broadcast === 'loading') {
       document.getElementById('tip-copy').textContent = 'The studio could not load. Press RETRY.';

@@ -1,0 +1,6 @@
+MoveNet SinglePose Lightning v4, Google. Licensed under Apache-2.0.
+https://tfhub.dev/google/tfjs-model/movenet/singlepose/lightning/4
+
+TensorFlow.js and TensorFlow.js WebAssembly backend 4.22.0, Google LLC.
+Licensed under Apache-2.0. Distributed from the @tensorflow/tfjs and
+@tensorflow/tfjs-backend-wasm npm packages. See LICENSE.txt.

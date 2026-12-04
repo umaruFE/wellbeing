@@ -85,7 +85,7 @@
     if (take.node) take.node.onaudioprocess = null;
     take.source?.disconnect(); take.node?.disconnect();
     if (take.ownStream) take.stream?.getTracks().forEach(track => track.stop());
-    if (take.context && take.context.state !== 'closed') take.context.close().catch(() => {});
+    if (take.ownContext && take.context && take.context.state !== 'closed') take.context.close().catch(() => {});
     take.source = take.node = take.context = null;
   }
   function discard() {
@@ -121,16 +121,16 @@
       return model;
     });
   }
-  async function start(sharedStream) {
+  async function start(sharedStream, sharedContext) {
     discard();
     const take = {phase:'opening', text:reading(), controller:new AbortController(), chunks:[], words:[],
-      count:0, energy:0, clipped:0, ownStream:!sharedStream};
+      count:0, energy:0, clipped:0, ownStream:!sharedStream, ownContext:!sharedContext};
     current = take;
     display('正在打开麦克风，请在浏览器提示中允许使用。');
     try {
       take.stream = sharedStream || await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
       if (current !== take) { stopMic(take); return; }
-      take.context = new AudioContext();
+      take.context = sharedContext || new (window.AudioContext || window.webkitAudioContext)();
       if (take.context.state === 'suspended') {
         display('麦克风已就绪。', '启用收音', () => take.context?.resume());
         await take.context.resume();

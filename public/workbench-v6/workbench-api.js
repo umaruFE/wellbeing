@@ -47,6 +47,32 @@
 
   function caseLibrary(moduleId) {
     if (offline) return null;
+    if (!document.getElementById('wb-case-action-style')) {
+      const style = document.createElement('style');
+      style.id = 'wb-case-action-style';
+      style.textContent = `.wb-case-card .wb-case-body .wb-case-actions:has(> .wb-case-delete) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 40px;
+  gap: 6px;
+}
+.wb-case-card .wb-case-body .wb-case-actions > .wb-case-delete {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  color: #9c4141;
+  border: 1px solid #e5cdca;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+.wb-case-actions > .wb-case-delete:hover { background: #fff1ee; }
+.wb-case-actions > .wb-case-delete:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.wb-case-actions > button:not([data-action]) { grid-column: 1 / -1; }`;
+      document.head.append(style);
+    }
     const path = '/api/workbench-cases/' + encodeURIComponent(moduleId);
     let items = [];
     let message = '';
@@ -75,6 +101,11 @@
       find(id) { return items.find(item => item.id === id); },
       load,
       get canDelete() { return canDelete; },
+      deleteButton(identity) {
+        if (!canDelete) return '';
+        const label = document.documentElement.lang.startsWith('en') ? 'Delete example' : '删除案例';
+        return `<button type="button" class="wb-case-delete" data-action="delete-case" ${identity} aria-label="${label}" title="${label}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2m-10 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button>`;
+      },
       async remove(id) {
         if (!canDelete || !items.some(item => item.id === id)) return false;
         const english = document.documentElement.lang.startsWith('en');

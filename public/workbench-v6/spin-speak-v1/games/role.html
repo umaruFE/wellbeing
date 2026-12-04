@@ -104,7 +104,7 @@ body{
   padding:0 20px;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #6d44cc}
 }</style><link rel="stylesheet" href="../game.css?v=71"><link rel="stylesheet" href="../play-details.css?v=70"><link rel="stylesheet" href="../scenes.css?v=71"><script src="../game-lifecycle.js?v=1"></script><script src="../session.js?v=9"></script>
 <link rel="stylesheet" href="../role-cards.css?v=1">
-<script src="../role-sound.js?v=1"></script>
+<script src="../role-sound.js?v=3"></script>
 </head>
 <body data-game="role">
 <div id="stage">
@@ -149,14 +149,14 @@ body{
 "use strict";
 /* ================= 角色素材 ================= */
 const ROLES=[
-  {n:"Alien",   voice:"beepy & spacey",     portrait:"../assets/roles/alien.webp"},
-  {n:"Monster", voice:"growly & scary",     portrait:"../assets/roles/monster.webp"},
-  {n:"Robot",   voice:"flat & mechanical",  portrait:"../assets/roles/robot.webp"},
-  {n:"Witch",   voice:"cackly & mysterious",portrait:"../assets/roles/witch.webp"},
-  {n:"Pirate",  voice:"rough & hearty",     portrait:"../assets/roles/pirate.webp"},
-  {n:"Lion",    voice:"big & roaring",      portrait:"../assets/roles/lion.webp"},
-  {n:"Baby",    voice:"whiny & cute",       portrait:"../assets/roles/baby.webp"},
-  {n:"Grandma", voice:"slow & gentle",      portrait:"../assets/roles/grandma.webp"}
+  {n:"Alien",   voice:"beepy & spacey",     portrait:"../assets/roles/alien.webp", sound:"../assets/roles/alien.mp3"},
+  {n:"Monster", voice:"growly & scary",     portrait:"../assets/roles/monster.webp", sound:"../assets/roles/monster.mp3"},
+  {n:"Robot",   voice:"flat & mechanical",  portrait:"../assets/roles/robot.webp", sound:"../assets/roles/robot.mp3"},
+  {n:"Witch",   voice:"cackly & mysterious",portrait:"../assets/roles/witch.webp", sound:"../assets/roles/witch.mp3"},
+  {n:"Pirate",  voice:"rough & hearty",     portrait:"../assets/roles/pirate.webp", sound:"../assets/roles/pirate.mp3"},
+  {n:"Duck",    voice:"bright & quacky",    portrait:"../assets/roles/duck.webp", sound:"../assets/roles/duck.mp3"},
+  {n:"Baby",    voice:"whiny & cute",       portrait:"../assets/roles/baby.webp", sound:"../assets/roles/baby.mp3"},
+  {n:"Grandpa", voice:"slow & gentle",      portrait:"../assets/roles/grandpa.webp", sound:"../assets/roles/grandpa.mp3"}
 ];
 
 /* ================= 状态 / DOM ================= */
@@ -198,7 +198,7 @@ function updatePrompt(){
 }
 function playSound(r){
   lastSound=r;
-  window.RoleSound.play(r.n);
+  window.RoleSound.play(r.n, r.sound);
 }
 function stopSound(){
   lastSound=null;
@@ -271,5 +271,5 @@ function fit(){
 window.addEventListener("resize",fit);
 fit(); reset();
 </script>
-<script src="../game-access.js?v=92762ed3177ded7e"></script><script src="../play-details.js?v=30"></script><script src="/speech-model/classroom.js?v=cf5129847209c9cc"></script></body>
+<script src="../game-access.js?v=eba78a53d5a57962"></script><script src="../play-details.js?v=30"></script><script src="/speech-model/classroom.js?v=062555d06a69d531"></script></body>
 </html>

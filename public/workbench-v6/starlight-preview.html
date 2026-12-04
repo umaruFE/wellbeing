@@ -3489,6 +3489,9 @@ body:has(#main-content .module-page) .scene-tool:focus-visible {outline-color:#f
 .cmp-arranger .cmp-score-heading-copy {
   display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 15px;min-width:0;
 }
+.cmp-arranger .cmp-score-tools {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
 .cmp-arranger .cmp-score-heading h2 {
   margin:0;color:#352547;
   font-size:var(--module-type-section,22px);font-weight:800;line-height:1.3;
@@ -7556,6 +7559,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   var libraryScroll = { action: 0, instrument: 0 };
   var librarySizeFrame = null;
   var pendingPlacement = null;
+  var previousArrangement = null;
   var playing = false;
   var paused = false;
   var performance = false;
@@ -7611,7 +7615,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   }
   function uid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function persist() { if (S.save) S.save(); }
-  function saveAndPaint() { persist(); paintEditor(); paintLibrary(); }
+  function saveAndPaint(keepUndo) {
+    if (!keepUndo) previousArrangement = null;
+    persist(); paintEditor(); paintLibrary();
+  }
   function stop(keepPaused) {
     token += 1;
     window.clearInterval(cueTimer);
@@ -7629,6 +7636,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     else paintAll();
   }
   function resetSession() {
+    previousArrangement = null;
     stop();
     dragEnd();
     selected = null;
@@ -7663,6 +7671,38 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     items(lineId).push({ uid: uid(), type: type, id: id });
     saveAndPaint();
     announce('已将“' + material(type, id).label + '”放入第 ' + (lines().findIndex(function (line) { return line.id === lineId; }) + 1) + ' 句。');
+  }
+  function autoArrangeActions() {
+    var lyricLines = lines();
+    var pool = Array.from(new Set(catalog('action').map(action => action.id)));
+    if (!lyricLines.length || pool.length < (lyricLines.length === 1 ? 2 : 4)) return;
+    stop();
+    var composer = state();
+    previousArrangement = {lines: composer.lines, useArrangedBeats: composer.useArrangedBeats};
+    var arrangement = {...composer.lines};
+    var previousPair = [];
+    for (var line of lyricLines) {
+      var choices = pool.filter(id => !previousPair.includes(id));
+      var take = () => choices.splice(Math.floor(Math.random() * choices.length), 1)[0];
+      var a = take(), b = take();
+      var actions = [a,b,a,b].map(id => ({uid:uid(), type:'action', id}));
+      var instruments = (composer.lines[line.id] || []).filter(item => item.type !== 'action');
+      arrangement[line.id] = actions.concat(instruments);
+      previousPair = [a,b];
+    }
+    composer.lines = arrangement;
+    composer.useArrangedBeats = true;
+    saveAndPaint(true);
+    announce('已为 ' + lyricLines.length + ' 句歌词各编排 4 拍动作。');
+  }
+  function undoArrangement() {
+    if (!previousArrangement) return;
+    stop();
+    state().lines = previousArrangement.lines;
+    state().useArrangedBeats = previousArrangement.useArrangedBeats;
+    saveAndPaint();
+    host.querySelector('[data-cmp="auto-arrange"]').focus({preventScroll:true});
+    announce('已撤销本次动作编排。');
   }
   function removeItem(lineId, itemUid) {
     var list = items(lineId), index = list.findIndex(function (item) { return item.uid === itemUid; });
@@ -7757,8 +7797,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   }
   function editorMarkup() {
     var arranged = lines().filter(function (line) { return items(line.id).length; }).length;
+    var required = lines().length === 1 ? 2 : 4;
+    var available = new Set(catalog('action').map(action => action.id)).size;
+    var unavailable = !lines().length ? '请先添加歌词' : available < required ? '至少需要 ' + required + ' 个不同动作' : '';
     return '<header class="cmp-score-heading"><div class="cmp-score-heading-copy"><h2>歌词</h2><span class="cmp-score-count">' +
-      lines().length + ' 句歌词 · 已编排 ' + arranged + ' 句</span></div></header>' +
+      lines().length + ' 句歌词 · 已编排 ' + arranged + ' 句</span></div><div class="cmp-score-tools">' +
+      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '每句填入四拍 ABAB 动作，相邻两句使用不同动作') + '"' +
+      (unavailable ? ' disabled' : '') + '>一键添加动作</button>' +
+      (previousArrangement ? '<button type="button" class="button secondary" data-cmp="undo-arrangement">撤销编排</button>' : '') + '</div></header>' +
       '<div class="cmp-score-lines" role="list">' + (lines().length ? lines().map(function (line, index) {
         var listening = playing && index === activeLine;
         return '<article class="cmp-score-line' + (index === activeLine ? ' is-active' : '') + (listening ? ' is-playing' : '') + '" role="listitem" data-line-id="' + e(line.id) +
@@ -7910,10 +7956,18 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
           '<div class="ms-instrument-art" role="img" aria-label="' + e(material('instrument', item.id).label) + '">' + stageArtwork(item, 72) + '</div></li>';
       }).join('') : '<li class="ms-empty-instruments">这一句不使用乐器</li>') + '</ul></section>';
   }
+  function currentBeatSlots(){
+    if (state().useArrangedBeats) {
+      const actions = items(current().id).filter(item => item.type === 'action');
+      return Array.from({length:4}, (_, beat) => actions[beat]?.id || '');
+    }
+    const score=S.caseActivity?.beatScore;
+    return score?.rows?.[activeLine]?.slots || score?.slots;
+  }
   function beatRingMarkup(){
-    const score=S.caseActivity?.beatScore, slots=score?.slots;
+    const slots=currentBeatSlots();
     if(!slots?.some(Boolean))return '';
-    return '<div class="stage-beat-rings" aria-label="四拍动作">'+slots.map((id,i)=>'<span data-song-beat="'+i+'">'+(id?(S.character?S.character(id,state().character,72):''):'')+'<b>'+e((S.data.actions||[]).find(a=>a.id===id)?.label||id||'—')+'</b></span>').join('')+'</div>';
+    return '<div class="stage-beat-rings" aria-label="四拍动作">'+slots.map((id,i)=>'<span data-song-beat="'+i+'">'+(id?artwork('action',id,72):'')+'<b>'+e((S.data.actions||[]).find(a=>a.id===id)?.label||id||'—')+'</b></span>').join('')+'</div>';
   }
   function performanceMarkup() {
     var line = current();
@@ -7997,13 +8051,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     paintAll();
     startCueCycle();
     const score=S.caseActivity?.beatScore, source=S.caseActivity?.tracks?.vocal?.url;
-    if (source && [4,8].includes(score?.count) && score.bpm>0) {
+    const row=score?.rows?.[activeLine];
+    if (source && (row && currentBeatSlots()?.some(Boolean) || score?.count>0 && score.bpm>0)) {
       const audio=new Audio(source), perBeat=60/score.bpm;
-      const start=activeLine*4*perBeat, end=Math.min(score.count*perBeat,start+4*perBeat);
+      const start=row?.start ?? activeLine*4*perBeat, end=row?.end ?? start+4*perBeat;
       let raf;
       function updateBeat(){
         if(run!==token || audio.paused)return;
-        host.querySelectorAll('[data-song-beat]').forEach(node=>node.classList.toggle('on',Number(node.dataset.songBeat)===Math.floor(audio.currentTime/perBeat)%4));
+        host.querySelectorAll('[data-song-beat]').forEach(node=>node.classList.toggle('on',Number(node.dataset.songBeat)===Math.floor(4*(audio.currentTime-start)/(end-start))));
         if(audio.currentTime>=end-.015){ended();return;}
         raf=requestAnimationFrame(updateBeat);
       }
@@ -8097,6 +8152,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var action = target.dataset.cmp;
     var lineId = target.dataset.lineId;
     if (['select', 'tab', 'add-to-line'].indexOf(action) < 0) pendingPlacement = null;
+    if (action === 'auto-arrange') { autoArrangeActions(); return; }
+    if (action === 'undo-arrangement') { undoArrangement(); return; }
     if (action === 'add-to-line') { addToLine(lineId, target.dataset.type); return; }
     if (action === 'tab') {
       libraryType = target.dataset.type;

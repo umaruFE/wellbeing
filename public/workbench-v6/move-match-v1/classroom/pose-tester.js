@@ -5,7 +5,7 @@
   const scriptURL = document.currentScript?.src || new URL('pose-tester.js', root.location.href).href;
   const localURL = path => new URL(path, scriptURL).href;
   const HOLD_MS = 420, FRAME_INTERVAL = 75, MAX_FRAME_GAP = 850;
-  const gestureNames = { left: '举左手', right: '举右手', both: '举双手', squat: '下蹲', clap: '合掌', balance: '保持平衡' };
+  const gestureNames = { left: '举左手', right: '举右手', both: '举双手', squat: '下蹲', clap: '胸前合掌', balance: '保持平衡' };
 
   const downloadListeners = new Set();
   let resourcePromise, downloadMessage = '';
@@ -58,30 +58,67 @@
     return resourcePromise;
   }
 
+  async function createCompatibleDetector(onProgress, onInitialize, isActive) {
+    onInitialize('正在载入平板兼容识别，请稍候…');
+    try {
+      const {openDetector} = await import('/pose-model/movenet-v4-tfjs-4.22.0/detector.mjs');
+      return isActive() ? await openDetector(isActive) : null;
+    } catch (error) {
+      console.warn('Move Match compatibility engine', error);
+      throw Object.assign(new Error('Compatibility engine unavailable'), {poseMessage:
+        /fetch|network|load failed|无法载入|HTTP/i.test(String(error)) ? '兼容识别资源下载失败，请检查网络后点重试。'
+          : '平板兼容识别未能启动，请用系统浏览器打开课堂后重试。'});
+    }
+  }
+
   async function createLocalDetector(onProgress, onInitialize, isActive) {
-    downloadListeners.add(onProgress);
-    let resources;
+    let gl, startupTimer, abandoned = false, ready = false;
     try {
-      onProgress(downloadMessage || '正在下载动作识别资源…');
-      resources = await loadResources();
-    } finally { downloadListeners.delete(onProgress); }
-    if (!isActive()) return null;
-    onInitialize();
-    const [{vision, files, binary}, modelAssetBuffer] = resources;
-    const wasmURL = URL.createObjectURL(binary.slice(0, binary.size, 'application/wasm'));
-    try {
-      return await vision.PoseLandmarker.createFromOptions({...files, wasmBinaryPath:wasmURL}, {
-        baseOptions: { modelAssetBuffer, delegate:'CPU' },
-        runningMode:'VIDEO', numPoses:2,
-        minPoseDetectionConfidence:.5, minPosePresenceConfidence:.5,
-        minTrackingConfidence:.5, outputSegmentationMasks:false,
-      });
-    } finally { URL.revokeObjectURL(wasmURL); }
+      const canvas = document.createElement('canvas');
+      gl = canvas.getContext('webgl2');
+      if (gl) {
+        downloadListeners.add(onProgress);
+        onProgress(downloadMessage || '正在下载动作识别资源…');
+        const [{vision, files, binary}, modelAssetBuffer] = await loadResources();
+        downloadListeners.delete(onProgress);
+        if (!isActive()) return null;
+        onInitialize();
+        const wasmURL = URL.createObjectURL(binary.slice(0, binary.size, 'application/wasm'));
+        const primary = vision.PoseLandmarker.createFromOptions({...files, wasmBinaryPath:wasmURL}, {
+          canvas, baseOptions: { modelAssetBuffer, delegate:'CPU' },
+          runningMode:'VIDEO', numPoses:2,
+          minPoseDetectionConfidence:.5, minPosePresenceConfidence:.5,
+          minTrackingConfidence:.5, outputSegmentationMasks:false,
+        }).then(detector => {
+          if (abandoned || !isActive()) { detector.close(); return null; }
+          return detector;
+        }).finally(() => URL.revokeObjectURL(wasmURL));
+        const deadline = new Promise((_, reject) => {
+          startupTimer = root.setTimeout(() => reject(new Error('Primary engine startup timed out')), 15000);
+        });
+        const detector = await Promise.race([primary, deadline]);
+        if (!detector) return null;
+        ready = true;
+        return {
+          retryWithCompatibility: true,
+          detectForVideo: (video, timestamp) => detector.detectForVideo(video, timestamp),
+          close() { try { detector.close(); } finally { gl.getExtension('WEBGL_lose_context')?.loseContext(); } },
+        };
+      }
+    } catch (error) {
+      console.warn('Move Match primary engine', error);
+    } finally {
+      abandoned = true;
+      root.clearTimeout(startupTimer);
+      downloadListeners.delete(onProgress);
+      if (!ready) gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    return isActive() ? createCompatibleDetector(onProgress, onInitialize, isActive) : null;
   }
 
   // Load the two static resources while the class is on the start screen.
   // Camera permission continues to be requested only by the Start action.
-  if (document.getElementById?.('root') && /\/classroom\//.test(root.location.pathname)) {
+  if (root.WebGL2RenderingContext && document.getElementById?.('root') && /\/classroom\//.test(root.location.pathname)) {
     loadResources().catch(() => {});
   }
 
@@ -138,33 +175,42 @@
       run.matches = 0;
       run.candidate = null;
     }
+    function showTrackingHint(run, now, message, status) {
+      if (run.hint?.text !== message) {
+        run.hint = { text: message, since: now, shown: run.hint?.shown || '正在观察动作…' };
+      }
+      if (now - run.hint.since >= 700) run.hint.shown = message;
+      publish(status, run.hint.shown, 0, true);
+    }
     // The classroom supplies the available moves, never the expected answer.
     function inspectQuestion(run, question, people, aspectRatio, now) {
       const key = question?.key;
       if (run.questionKey !== key) {
         run.questionKey = key;
         run.releaseSince = null;
+        run.hint = null;
         resetHold(run);
       }
       if (!question) {
         publish('tracking', '摄像头已就绪。', 0, true);
         return;
       }
-      const separateClap = question.actions.includes('clap');
       const poses = people.length === 1 ? question.actions.map(gesture => ({
-        gesture, ...root.MMClassroomPoseClassifier.evaluate(people[0], { gesture, seated: question.seated, aspectRatio, separateClap }),
+        gesture, ...root.MMClassroomPoseClassifier.evaluate(people[0], { gesture, seated: question.seated, aspectRatio }),
       })) : [];
       const matches = poses.filter(pose => pose.matched);
       // Bent knees can coexist with a deliberate hand signal. The raised hands take priority.
       const raisedHand = matches.some(pose => ['left', 'right', 'both'].includes(pose.gesture));
-      const choices = raisedHand ? matches.filter(pose => pose.gesture !== 'squat') : matches;
+      const chest = matches.find(pose => pose.gesture === 'clap');
+      const choices = chest ? [chest] : raisedHand ? matches.filter(pose => pose.gesture !== 'squat') : matches;
       const gesture = choices.length === 1 ? choices[0].gesture : null;
       const name = gesture === 'squat' && question.seated ? '双手放在腿上' : gestureNames[gesture];
       const unavailable = people.length !== 1 || poses.every(pose => pose.status === 'missing');
       const guidance = people.length > 1 ? '画面中请只保留一位同学。'
         : !people.length ? '请站到摄像头前，让身体进入画面。'
         : choices.length > 1 ? '请一次只做一个分类动作。'
-        : unavailable ? poses[0]?.message : '请按分类筐的图示做动作，举手时让手腕高过肩膀。';
+        : unavailable && poses.length && poses.every(pose => pose.message === poses[0].message) ? poses[0].message
+        : '按分类筐的图示做动作，保持半秒。';
       // A held answer can cross a card boundary. Rearm after a visible release
       // or accept a different sustained move, including a correction on this card.
       if (run.latched && poses.find(pose => pose.gesture === run.latched)?.status === 'adjust') {
@@ -177,24 +223,34 @@
       if (!question.accept) {
         resetHold(run);
         if (question.preview) {
-          publish(unavailable ? 'waiting' : 'tracking', gesture ? '已识别' + name + '，点击开始游戏即可答题。' : guidance, 0, true);
+          if (gesture) {
+            run.hint = null;
+            publish('tracking', '已识别' + name + '，点击开始游戏即可答题。', 0, true);
+          } else {
+            showTrackingHint(run, now, guidance, unavailable ? 'waiting' : 'tracking');
+          }
         } else {
           publish('tracking', '摄像头已就绪。', 0, true);
         }
         return;
       }
       if (!gesture || gesture === run.latched) {
-        if (!gesture && !matches.length && run.candidate && now - run.lastMatch < 160) return;
+        if (people.length === 1 && !gesture && !matches.length && run.candidate && now - run.lastMatch < 240) return;
         resetHold(run);
-        publish(unavailable ? 'waiting' : 'tracking', gesture ? '已识别' + name + '，请先放松再做下一个动作。' : guidance, 0, true);
+        if (gesture) {
+          publish('tracking', '已识别' + name + '，请先放松再做下一个动作。', 0, true);
+        } else {
+          showTrackingHint(run, now, guidance, unavailable ? 'waiting' : 'tracking');
+        }
         return;
       }
+      run.hint = null;
       if (run.candidate !== gesture) resetHold(run);
       run.candidate = gesture;
       run.lastMatch = now;
       run.holdSince ??= now;
       run.matches++;
-      const progress = Math.min(1, (now - run.holdSince) / HOLD_MS);
+      const progress = Math.min(1, (now - run.holdSince) / (gesture === 'clap' ? 500 : HOLD_MS));
       if (progress >= 1 && run.matches >= 3) {
         run.latched = gesture;
         run.releaseSince = null;
@@ -217,7 +273,7 @@
       if (now - run.lastAttempt < FRAME_INTERVAL) { schedule(run); return; }
       run.lastAttempt = now;
       if (video.readyState < 2 || !video.videoWidth || !video.videoHeight || video.currentTime === run.lastVideoTime) {
-        if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP) {
+        if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP + (run.inferenceMs || 0)) {
           resetHold(run);
           run.releaseSince = null;
           publish(getQuestion ? 'waiting' : 'tracking', '等待新的摄像头画面，请保持在画面内。', 0, true);
@@ -225,7 +281,7 @@
         schedule(run);
         return;
       }
-      if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP) {
+      if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP + (run.inferenceMs || 0)) {
         resetHold(run);
         run.releaseSince = null;
       }
@@ -233,7 +289,9 @@
       run.lastSample = now;
       try {
         // detectForVideo is synchronous; never overlap inferences or count a frame twice.
+        const started = root.performance?.now();
         const result = run.detector.detectForVideo(video, now);
+        run.inferenceMs = started === undefined ? 0 : root.performance.now() - started;
         if (active !== run || disposed) return;
         const people = participants(result?.landmarks || [], video.videoWidth / video.videoHeight);
         const landmarks = people.length === 1 ? people[0] : null;
@@ -249,23 +307,63 @@
             ...run.target, aspectRatio: video.videoWidth / video.videoHeight,
           });
         if (!answer.matched) {
-          resetHold(run);
-          publish('tracking', answer.message, 0, true);
+          if (!(people.length === 1 && answer.status === 'missing' && run.matches && now - run.lastMatch < 240)) {
+            resetHold(run);
+            showTrackingHint(run, now, answer.message, 'tracking');
+          }
         } else {
+          run.hint = null;
+          run.lastMatch = now;
           if (run.holdSince === null) run.holdSince = now;
           run.matches++;
-          const progress = Math.min(1, (now - run.holdSince) / HOLD_MS);
+          const progress = Math.min(1, (now - run.holdSince) / (run.target.gesture === 'clap' ? 500 : HOLD_MS));
           if (progress >= 1 && run.matches >= 3) {
             finish('success', '动作正确，测试通过！');
             return;
           }
           publish('holding', '动作正确，请保持片刻…', progress, true);
         }
-      } catch {
-        if (active === run) finish('error', '动作识别暂时中断，请重新开启摄像头。');
+      } catch (error) {
+        if (active !== run) return;
+        if (run.detector.retryWithCompatibility) {
+          console.warn('Move Match video processing', error);
+          closeDetector(run.detector);
+          run.detector = null;
+          resetHold(run);
+          startDetector(run, createCompatibleDetector);
+        } else {
+          finish('error', '动作识别暂时中断，请重新开启摄像头。');
+        }
         return;
       }
       if (active === run) schedule(run);
+    }
+    function startDetector(run, factory) {
+      const report = message => { if (active === run) publish('loading', message, 0, true); };
+      const initialize = (message = '资源已就绪，正在启动动作识别…') => {
+        root.clearTimeout(run.timeout);
+        report(message);
+        run.timeout = root.setTimeout(() => {
+          if (active === run) finish('error', '动作识别引擎启动超时，请重试。');
+        }, modelTimeoutMs);
+      };
+      if (factory !== createLocalDetector && factory !== createCompatibleDetector) initialize();
+      Promise.resolve().then(() => factory(report, initialize, () => active === run)).then(detector => {
+        if (active !== run || disposed) { closeDetector(detector); return; }
+        root.clearTimeout(run.timeout);
+        if (!detector || typeof detector.detectForVideo !== 'function') {
+          closeDetector(detector);
+          finish('error', '动作识别组件未能启动，请重新开启摄像头。');
+          return;
+        }
+        run.detector = detector;
+        publish(getQuestion ? 'waiting' : 'tracking', '请面向摄像头，让双肩和双手进入画面。', 0, true);
+        run.resolveStart?.(true);
+        run.resolveStart = null;
+        schedule(run);
+      }).catch(error => {
+        if (active === run && !disposed) finish('error', error?.poseMessage || '动作识别未能启动，请用系统浏览器打开课堂后重试。');
+      });
     }
     function start(video, target = {}) {
       if (disposed) return Promise.resolve(false);
@@ -291,32 +389,7 @@
       camera.start(video).then(opened => {
         if (active !== run || disposed) return;
         if (!opened) { finish('error', camera.getState().message || '摄像头未能开启，请重试。'); return; }
-        const report = message => { if (active === run) publish('loading', message, 0, true); };
-        const initialize = () => {
-          report('资源已就绪，正在启动动作识别…');
-          run.timeout = root.setTimeout(() => {
-            if (active === run) finish('error', '动作识别引擎启动超时，请重试。');
-          }, modelTimeoutMs);
-        };
-        if (createDetector !== createLocalDetector) initialize();
-        Promise.resolve().then(() => createDetector(report, initialize, () => active === run)).then(detector => {
-          if (active !== run || disposed) { closeDetector(detector); return; }
-          root.clearTimeout(run.timeout);
-          if (!detector || typeof detector.detectForVideo !== 'function') {
-            closeDetector(detector);
-            finish('error', '动作识别组件未能启动，请重新开启摄像头。');
-            return;
-          }
-          run.detector = detector;
-          publish(getQuestion ? 'waiting' : 'tracking', '请面向摄像头，让身体完整进入画面。', 0, true);
-          run.resolveStart?.(true);
-          run.resolveStart = null;
-          schedule(run);
-        }).catch(error => {
-          if (active === run && !disposed) finish('error', run.timeout
-            ? '动作识别引擎未能启动，请检查浏览器是否支持 WebGL，再点重试。'
-            : error?.name === 'AbortError' ? '动作识别资源下载中断，请检查网络后重试。' : '无法下载动作识别资源，请检查网络后重试。');
-        });
+        startDetector(run, createDetector);
       }).catch(() => {
         if (active === run && !disposed) finish('error', '摄像头未能开启，请重试。');
       });
