@@ -144,8 +144,8 @@
     },
     "music": {
       "file": "music.html",
-      "sha256": "b8df6f1353a1df3cd9f2aba7d20b019b8dd71cb931936e9593030e0bbeb37f25",
-      "bytes": 4580909,
+      "sha256": "d01c261a8c137ec5073a6e4ff4641bf6f364e546da2d271c5fc889a3ddea4685",
+      "bytes": 4581373,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -338,8 +338,8 @@
         {
           "file": "assets/poppy-poses/sit.webp",
           "source": "workbench-ui/music/poppy-poses/sit.webp",
-          "sha256": "f7fedd61dabc30fdef8c6c095a892a24b6d8d7b5f1ec6d21e821c03bd8872fac",
-          "bytes": 8834
+          "sha256": "34e6db391e558056a79685c901f37755327bbbcf4a69cdc58c5740b108687fc7",
+          "bytes": 41454
         },
         {
           "file": "assets/poppy-poses/squat.webp",
@@ -1297,8 +1297,8 @@
     {
       "path": "starlight-preview.html",
       "source": "prototype/prep-workbench-six-modules-v1/starlight-preview.html",
-      "sha256": "d4688e6a3926aaf03e2d18575cc98653f4f639ac6f60070e414fababe5e01b99",
-      "bytes": 3051136,
+      "sha256": "0388f6711d3de0a30da763378495836a45977fe8321d54205919d2ed6775d3eb",
+      "bytes": 3056133,
       "maintainedSource": "public/workbench-v6/starlight-preview.html"
     }
   ],
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97620367,
+    "bytesExcludingManifest": 97658448,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1393,8 +1393,8 @@
     {
       "file": "assets/poppy-poses/sit.webp",
       "source": "workbench-ui/music/poppy-poses/sit.webp",
-      "sha256": "f7fedd61dabc30fdef8c6c095a892a24b6d8d7b5f1ec6d21e821c03bd8872fac",
-      "bytes": 8834
+      "sha256": "34e6db391e558056a79685c901f37755327bbbcf4a69cdc58c5740b108687fc7",
+      "bytes": 41454
     },
     {
       "file": "assets/poppy-poses/squat.webp",

@@ -4558,23 +4558,27 @@ return {song,yoga,music,render,open};
     draft.placements[row] = {...previous, actions:[...new Set(slots.filter(Boolean))], beatActions:slots};
     delete draft.placements[row].action;
   }
-  function arrangeSongActions(draft, random=Math.random) {
+  function arrangementActionIds(draft) {
     const pool = moverLibrary(draft).actions.slice();
+    const required = Math.min(8, draft.lines.length * 4);
     for (const {id} of moverActions(draft)) {
-      if (pool.length >= 4) break;
+      if (pool.length >= required) break;
       if (!pool.includes(id)) pool.push(id);
     }
+    return pool;
+  }
+  function arrangeSongActions(draft, random=Math.random) {
+    const pool = arrangementActionIds(draft);
     let previous = [];
     draft.lines.forEach((_, row) => {
       const choices = pool.filter(id => !previous.includes(id));
-      const take = () => choices.splice(Math.floor(random() * choices.length), 1)[0];
-      const a = take(), b = take();
-      writeBeatSlots(draft, row, [a,b,a,b]);
-      previous = [a,b];
+      const slots = Array.from({length:4}, () => choices.splice(Math.floor(random() * choices.length), 1)[0]);
+      writeBeatSlots(draft, row, slots);
+      previous = slots;
     });
   }
 
-  const model={moverActions,beatSlots,writeBeatSlots,arrangeSongActions,goalItems:LanguageGoals.read,shuffleOptions,selectedStageIds,setSelectedStages,activityScopeLabel,reviewEntries,classroomIdentity,classroomProgress,lyricError,applyLyricCorrection,lyricReviewItems,acknowledgeLyricReview,addSinger,singerIds,targetItems,mergeTargetItems,wordOrder,setWordOrder,moveWordOrder,shuffleWordOrder,generateListeningQuestion,selectQuestionLine,selectBlankWord,questionAudioText,questionNeedsRefresh,questionPrompts,questionPrompt,moveQuestionWithinType,questionTypes,questionLimit,questionCounts,questionCountError,planQuestionCounts,reconcileBlankQuestions,stages,characters,actionCatalog,instrumentCatalog,moverLibrary,moverLibraryUsage,moverPlacements,setMoverLibrary,upgradeDraft,moverCharacter,setMoverCharacter,assignAction,assignSinger,setHint,createDraft,words,evaluate,toggleMask,assign,validate,creationOptions,creationConditions,validateCreation,useGeneratedSong,languageTargets,targetRanges,targetCoverage};
+  const model={moverActions,beatSlots,writeBeatSlots,arrangeSongActions,arrangementActionIds,goalItems:LanguageGoals.read,shuffleOptions,selectedStageIds,setSelectedStages,activityScopeLabel,reviewEntries,classroomIdentity,classroomProgress,lyricError,applyLyricCorrection,lyricReviewItems,acknowledgeLyricReview,addSinger,singerIds,targetItems,mergeTargetItems,wordOrder,setWordOrder,moveWordOrder,shuffleWordOrder,generateListeningQuestion,selectQuestionLine,selectBlankWord,questionAudioText,questionNeedsRefresh,questionPrompts,questionPrompt,moveQuestionWithinType,questionTypes,questionLimit,questionCounts,questionCountError,planQuestionCounts,reconcileBlankQuestions,stages,characters,actionCatalog,instrumentCatalog,moverLibrary,moverLibraryUsage,moverPlacements,setMoverLibrary,upgradeDraft,moverCharacter,setMoverCharacter,assignAction,assignSinger,setHint,createDraft,words,evaluate,toggleMask,assign,validate,creationOptions,creationConditions,validateCreation,useGeneratedSong,languageTargets,targetRanges,targetCoverage};
   model.navigationIssues=navigationIssues;
   model.songDuration=songDuration;
   if(typeof module!=='undefined')module.exports=model;else root.WB=model;
@@ -4700,7 +4704,7 @@ return {song,yoga,music,render,open};
   "poppy:Clap": "assets/poppy-poses/clap.webp",
   "poppy:Squat": "assets/poppy-poses/squat.webp",
   "poppy:Hop": "assets/poppy-poses/hop.webp",
-  "poppy:Sit": "assets/poppy-poses/sit.webp",
+  "poppy:Sit": "assets/poppy-poses/sit.webp?v=2",
   "poppy:Kick": "assets/poppy-poses/kick.webp",
   "poppy:Open your arms": "assets/poppy-poses/open-your-arms.webp",
   "poppy:Point to the left": "assets/poppy-poses/point-to-the-left.webp",
@@ -6262,7 +6266,7 @@ function moverEditor(){
     const key=type==='action'?'actions':'instruments',label=type==='action'?'动作':'乐器',choices=type==='action' && character==='poppy' ? [...library[key]].sort((a,b)=>Number(!!actions.find(item=>item.id===b)?.description)-Number(!!actions.find(item=>item.id===a)?.description)) : library[key],managing=moverLibraryOpen===key;
     return `<section class="mover-palette-section" id="mover-palette-${key}" role="tabpanel" aria-labelledby="mover-palette-tab-${type}" ${paletteType===type?'':'hidden'}>${type==='action'?characterControl:''}${managing?section(key):`<div class="mover-prep-choices resource-library-grid" role="group" aria-label="${label}素材，点击看大图，拖到歌词行添加">${choices.map(value=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-choice">${B(`${type==='action'?roleImage(character,value):instrumentImage(value)}<span class="resource-card-name">${E(name)}</span>`,'mover-asset-open','image-card mover-source-card resource-library-card',`data-mover-source data-name="${E(name)}" data-row="${row}" data-type="${type}" data-value="${E(value)}" data-kind="${type}" data-character="${character}" aria-haspopup="dialog" aria-label="查看${label}：${E(name)}" title="点击看大图，拖到歌词行添加" ${d.lines[row]?'':'disabled'}`)}</div>`;}).join('')||`<div class="mover-picker-empty"><p>本课还没有${label}。</p>${B('添加'+label,'mover-library-manage','small',`data-type="${key}"`)}</div>`}</div>`}${previousMoverLibrary?.type===key?`<div class="mover-manager-undo">${B('撤销'+E(previousMoverLibrary.label),'mover-library-undo','small flat')}</div>`:''}</section>`;
   };
-  return `<div class="mover-workspace ${d.mode==='full'?'full-activity':''}" data-mover-workspace><div class="mover-prep-layout"><section class="mover-lyrics-reference lyric-score" id="mover-lyrics" aria-labelledby="mover-score-heading"><header class="mover-score-header lyric-score-header" tabindex="-1"><h2 id="mover-score-heading">歌词与动作</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title="整首按 ABAB 填入四拍，相邻两行使用不同动作"')}</div></header><ol class="lyric-score-lines" data-mover-scroll="lyrics">${d.lines.map((l,i)=>{
+  return `<div class="mover-workspace ${d.mode==='full'?'full-activity':''}" data-mover-workspace><div class="mover-prep-layout"><section class="mover-lyrics-reference lyric-score" id="mover-lyrics" aria-labelledby="mover-score-heading"><header class="mover-score-header lyric-score-header" tabindex="-1"><h2 id="mover-score-heading">歌词与动作</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title="每句四拍使用四个不同动作，相邻两句的动作也不同"')}</div></header><ol class="lyric-score-lines" data-mover-scroll="lyrics">${d.lines.map((l,i)=>{
     const placement=placements[i];
     const slot=type=>{
       const values=placement[type==='action'?'actions':'instruments'],label=type==='action'?'动作':'乐器',empty=type==='action'?'自由动作':'无乐器';
@@ -6318,7 +6322,7 @@ function beatSlotEditor(row) {
   const slots = M.beatSlots(d,row), options = M.moverLibrary(d).actions;
   const catalog = M.moverActions(d);
   const extra = M.moverCharacter(d)==='poppy' ? catalog.filter(a=>a.description && !options.includes(a.id)) : [];
-  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':'')+'>'+E(a.name)+'</option>';
+  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':slots.includes(a.id)?' disabled':'')+'>'+E(a.name)+'</option>';
   return '<div class="mover-line-beats" role="group" aria-label="第 '+(row+1)+' 行四拍动作">'+slots.map((id,i)=>
     '<label><span>第 '+(i+1)+' 拍</span><select data-beat-slot="'+i+'" data-row="'+row+'" aria-label="第 '+(row+1)+' 行第 '+(i+1)+' 拍动作"><option value="">待填</option>'+
     catalog.filter(a=>options.includes(a.id)).map(a=>option(a,id)).join('')+
@@ -6329,6 +6333,11 @@ function changeBeatSlot(el) {
   const row=Number(el.dataset.row), beat=Number(el.dataset.beatSlot);
   if (classroom || !d.lines[row] || !Number.isInteger(beat) || beat<0 || beat>3) return;
   const slots=M.beatSlots(d,row);
+  if (el.value && slots.some((id,index)=>index!==beat && id===el.value)) {
+    el.value=slots[beat];
+    toast('这一句已使用该动作，请选择其他动作',true);
+    return;
+  }
   if(el.value && !M.moverLibrary(d).actions.includes(el.value))M.setMoverLibrary(d,'actions',[...M.moverLibrary(d).actions,el.value]);
   slots[beat]=el.value;
   M.writeBeatSlots(d,row,slots); mark(); refreshMoverWorkspace('[data-beat-slot="'+beat+'"][data-row="'+row+'"]');
@@ -6599,7 +6608,8 @@ function starlightCasePreview(draft) {
   const assets = window.WBAssets;
   const actionArt = {'Arms Circle':'circle','Make A Heart':'heart',Jump:'jump','Arms up':'arms','Knee Pat':'knees','Chest Pat':'chest',Stomp:'stamp',Wave:'wave'};
   const instrumentArt = {'沙锤':'maraca','响板':'castanet','鼓':'drum','手铃':'bell','铃鼓':'tambourine','木琴':'xylophone','三角铁':'triangle','木鱼':'woodblock'};
-  const actions = M.actionCatalog.filter(a => library.actions.includes(a.id)).map(a => ({
+  const actionIds = M.arrangementActionIds(draft);
+  const actions = M.moverActions(draft).filter(a => actionIds.includes(a.id)).map(a => ({
     id:a.id, label:a.name, en:a.id, art:character === 'poppy' ? actionArt[a.id] : null, src:assets.actions[character + ':' + a.id]
   }));
   const instruments = library.instruments.map(id => ({id, label:id, en:'', art:instrumentArt[id], src:assets.instruments[id]}));

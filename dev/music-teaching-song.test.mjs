@@ -49,8 +49,8 @@ for (const [i, age] of ['3–6 岁','7–9 岁','10–12 岁','13–15 岁'].ent
     let previous=[];
     timed.forEach((_,i)=>{
       const slots=Array.from(model.beatSlots(activity,i));
-      assert.equal(slots.length,4);assert.equal(new Set(slots).size,2);
-      assert.deepEqual(slots.slice(0,2), slots.slice(2));
+      assert.equal(slots.length,4);assert.equal(new Set(slots).size,4);
+      assert.ok(slots.every(Boolean));
       assert.ok(slots.every(id=>!previous.includes(id)));
       assert.equal(activity.placements[i].instruments[0],'铃鼓'); previous=slots;
     });

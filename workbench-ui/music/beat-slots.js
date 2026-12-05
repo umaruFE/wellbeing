@@ -11,7 +11,7 @@ function beatSlotEditor(row) {
   const slots = M.beatSlots(d,row), options = M.moverLibrary(d).actions;
   const catalog = M.moverActions(d);
   const extra = M.moverCharacter(d)==='poppy' ? catalog.filter(a=>a.description && !options.includes(a.id)) : [];
-  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':'')+'>'+E(a.name)+'</option>';
+  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':slots.includes(a.id)?' disabled':'')+'>'+E(a.name)+'</option>';
   return '<div class="mover-line-beats" role="group" aria-label="第 '+(row+1)+' 行四拍动作">'+slots.map((id,i)=>
     '<label><span>第 '+(i+1)+' 拍</span><select data-beat-slot="'+i+'" data-row="'+row+'" aria-label="第 '+(row+1)+' 行第 '+(i+1)+' 拍动作"><option value="">待填</option>'+
     catalog.filter(a=>options.includes(a.id)).map(a=>option(a,id)).join('')+
@@ -22,6 +22,11 @@ function changeBeatSlot(el) {
   const row=Number(el.dataset.row), beat=Number(el.dataset.beatSlot);
   if (classroom || !d.lines[row] || !Number.isInteger(beat) || beat<0 || beat>3) return;
   const slots=M.beatSlots(d,row);
+  if (el.value && slots.some((id,index)=>index!==beat && id===el.value)) {
+    el.value=slots[beat];
+    toast('这一句已使用该动作，请选择其他动作',true);
+    return;
+  }
   if(el.value && !M.moverLibrary(d).actions.includes(el.value))M.setMoverLibrary(d,'actions',[...M.moverLibrary(d).actions,el.value]);
   slots[beat]=el.value;
   M.writeBeatSlots(d,row,slots); mark(); refreshMoverWorkspace('[data-beat-slot="'+beat+'"][data-row="'+row+'"]');

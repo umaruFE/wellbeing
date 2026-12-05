@@ -26,7 +26,8 @@ function starlightCasePreview(draft) {
   const assets = window.WBAssets;
   const actionArt = {'Arms Circle':'circle','Make A Heart':'heart',Jump:'jump','Arms up':'arms','Knee Pat':'knees','Chest Pat':'chest',Stomp:'stamp',Wave:'wave'};
   const instrumentArt = {'沙锤':'maraca','响板':'castanet','鼓':'drum','手铃':'bell','铃鼓':'tambourine','木琴':'xylophone','三角铁':'triangle','木鱼':'woodblock'};
-  const actions = M.actionCatalog.filter(a => library.actions.includes(a.id)).map(a => ({
+  const actionIds = M.arrangementActionIds(draft);
+  const actions = M.moverActions(draft).filter(a => actionIds.includes(a.id)).map(a => ({
     id:a.id, label:a.name, en:a.id, art:character === 'poppy' ? actionArt[a.id] : null, src:assets.actions[character + ':' + a.id]
   }));
   const instruments = library.instruments.map(id => ({id, label:id, en:'', art:instrumentArt[id], src:assets.instruments[id]}));

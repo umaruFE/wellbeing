@@ -2053,6 +2053,10 @@ body[data-route="composer"] .cmp-performance{
 .cmp-performance .ms-triangle-striker{animation:ms-triangle-striker calc(1.9s * var(--ms-motion-rate,1)) ease-in-out infinite paused!important}
 .cmp-performance .ms-drumstick{animation:ms-drumstick calc(1.2s * var(--ms-motion-rate,1)) ease-in-out infinite paused!important}
 .cmp-performance .ms-sway{animation:ms-sway calc(2.7s * var(--ms-motion-rate,1)) ease-in-out infinite alternate paused!important}
+.cmp-performance .ms-kick{transform-box:view-box;animation:ms-kick calc(1.8s * var(--ms-motion-rate,1)) ease-in-out infinite paused!important}
+.cmp-performance .ms-settle{transform-box:view-box;animation:ms-settle calc(2s * var(--ms-motion-rate,1)) ease-in-out infinite alternate paused!important}
+@keyframes ms-kick{0%,100%{transform:rotate(12deg)}45%,60%{transform:rotate(-9deg)}}
+@keyframes ms-settle{from{transform:scaleY(1)}to{transform:scaleY(.93)}}
 .cmp-performance .ms-moving{animation-play-state:paused!important}
 .cmp-performance[data-playing="true"][data-quiet="false"] .ms-moving{animation-play-state:running!important}
 .cmp-performance[data-lighting="true"][data-quiet="false"] .ms-ambient{animation-play-state:running!important}
@@ -5840,7 +5844,71 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       (Object.prototype.hasOwnProperty.call(icons, name) ? icons[name] : icons.star) + '</svg>';
   };
 
+  const restingLegs = ['M108 136L106 195', 'M132 136L134 195'];
+  const restingFeet = [[103,200], [138,200]];
+  const restingArms = ['M77 114Q67 137 72 159', 'M165 114Q175 137 170 159'];
+  const restingHands = [[72,159,177], [170,159,177]];
+  const standing = {legs:restingLegs, feet:restingFeet, arms:restingArms, hands:restingHands};
+  function pointing(side, x, y, angle) {
+    const arms = restingArms.slice(), hands = restingHands.slice();
+    const right = side === 'right', index = right ? 1 : 0;
+    arms[index] = 'M' + (right ? 165 : 77) + ' 114L' + x + ' ' + y;
+    hands[index] = [x, y, angle, true, 'point'];
+    return {...standing, arms, hands};
+  }
   const poses = {
+    stand: standing,
+    squat: {
+      arms:['M77 114Q66 140 91 149','M165 114Q179 140 150 149'],
+      hands:[[91,149,135,true],[150,149,-135,true]],
+      legs:['M108 136L82 149L101 169','M132 136L159 149L140 169'],
+      feet:[[96,172],[145,172]], transform:'translate(0 28)', front:true
+    },
+    hop: {
+      arms:['M77 114L60 125L45 103','M165 114L184 102L179 83'],
+      hands:[[45,102,-14,true],[179,82,12,true]],
+      legs:['M108 136L105 184','M132 136L154 154L140 165'],
+      feet:[[101,189],[137,165,22]], headTilt:-5
+    },
+    sit: {
+      arms:['M77 114Q62 130 58 154','M165 114Q161 133 149 143'],
+      hands:[[58,154,166],[149,143,120,true]],
+      legs:['M107 136Q115 138 137 122Q144 118 150 126L173 151',
+            'M131 137Q142 138 155 126Q163 120 169 130L192 149'],
+      feet:[[177,153,-9],[196,150,-9]], transform:'translate(-5 48)', front:true
+    },
+    kick: {
+      arms:['M77 114L54 135L43 128','M165 114Q184 122 187 98'],
+      hands:[[42,128,-90,true],[187,97,12,true]],
+      legs:['M108 136L103 196','M132 136L158 151L192 131'],
+      feet:[[99,200],[196,128,-37]], headTilt:-6
+    },
+    'point-to-the-left': pointing('left',32,114,-90),
+    'point-to-the-right': pointing('right',207,114,90),
+    'point-up': pointing('right',174,48,0),
+    'point-down': pointing('left',69,174,180),
+    'big-x': {
+      arms:['M77 114L25 111','M165 114L215 111'],
+      hands:[[24,111,-90],[216,111,90]],
+      legs:['M108 136L73 194','M132 136L168 194'],
+      feet:[[69,198,-10],[172,198,10]]
+    },
+    'side-bend': {
+      arms:['M84 110Q49 118 91 143','M146 108Q139 43 78 54'],
+      hands:[[91,143,83,true],[78,54,-94]],
+      legs:['M108 136L81 195','M132 136L157 195'],
+      feet:[[77,200],[161,200]], headTilt:-22, front:true
+    },
+    'head-pat': {...standing, arms:[restingArms[0],'M165 114Q194 62 137 63'],
+      hands:[restingHands[0],[136,63,-90,true]], front:true},
+    'shoulder-pat': {...standing, arms:['M77 114Q96 144 154 110',restingArms[1]],
+      hands:[[154,110,55,true],restingHands[1]], front:true},
+    snap: {...standing, arms:[restingArms[0],'M165 114Q185 125 188 91'],
+      hands:[restingHands[0],[188,91,15,true]],
+      extra:'<path d="m183 78-2-6m11 6 3-7m3 12 6-3" fill="none" stroke="#B5A4FC" stroke-width="2.6" stroke-linecap="round"/>'},
+    'touch-toes': {arms:['M77 114Q54 129 79 157','M165 114Q184 127 163 157'],
+      hands:[[79,157,160],[163,157,-160]],legs:['M108 136L83 161','M132 136L158 161'],
+      feet:[[80,165],[162,165]],transform:'translate(0 35)',headTilt:10,front:true},
     wave: {
       arms: ['M76 114Q53 122 47 150', 'M166 113Q191 111 187 84L198 59'],
       hands: [[47, 151, 175], [198, 57, 17]],
@@ -5937,6 +6005,13 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     }
   };
 
+  if (S.caseActivity && S.state.composer?.character === 'Poppy') {
+    S.data.actions = S.data.actions.map(entry => {
+      const pose = entry.id === 'Open your arms' ? 'stretch' : entry.id.toLowerCase().replaceAll(' ', '-');
+      return !entry.art && Object.hasOwn(poses,pose) ? {...entry, art:pose} : entry;
+    });
+  }
+
   const characterColors = {
     Poppy: { light: '#FFD2E9', mid: '#F7ADCE', low: '#E78CB5', edge: '#BB6F97', cheek: '#ED8EB5' },
     PoppyMint: { light: '#D0FFF2', mid: '#90E8CF', low: '#60CCB5', edge: '#429F93', cheek: '#F5A8CD' },
@@ -5954,7 +6029,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   function hand(data, colors) {
     return '<g transform="translate(' + data[0] + ' ' + data[1] + ') rotate(' + (data[2] || 0) + ')">' +
       '<ellipse cx="0" cy="1" rx="5" ry="5.6" fill="' + colors.light + '" stroke="' + colors.edge +
-      '" stroke-width="1.4"/>' + (data[3] ? '' :
+      '" stroke-width="1.4"/>' + (data[4] === 'point' ? limb('M0 0L0 -12', colors, 4.3) : data[3] ? '' :
         '<path d="M-3-1v-5m3 4v-6m3 7 2-5" fill="none" stroke="' + colors.mid +
         '" stroke-width="2.5" stroke-linecap="round"/>') + '</g>';
   }
@@ -7448,8 +7523,20 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
         wrap(pose, paths, classes, origin);
         wrap(pose, [palms[index]], classes, origin);
       });
-    } else if (id === 'jump') {
+    } else if (id === 'jump' || id === 'hop') {
       wrap(pose.parentNode, [pose], 'ms-jump ms-moving');
+    } else if (id === 'kick') {
+      const legs = children(pose, 'path').filter(path => {
+        const point = firstPoint(path);
+        return point && point[0] === 132 && point[1] === 136;
+      });
+      const foot = children(pose, 'ellipse')[1];
+      if (legs.length === 2 && foot) {
+        wrap(pose, legs, 'ms-kick ms-moving', [132, 136]);
+        wrap(pose, [foot], 'ms-kick ms-moving', [132, 136]);
+      }
+    } else if (id === 'squat' || id === 'sit') {
+      wrap(pose.parentNode, [pose], 'ms-settle ms-moving', [120, 201]);
     } else {
       // Other catalog poses retain their complete gesture and use a quiet sway.
       // Their ground shadow and any instruction marks behind the pose stay still.
@@ -7666,8 +7753,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     });
     persist();
   }
+  function duplicateAction(lineId, type, id) {
+    if (type !== 'action' || !items(lineId).some(item => item.type === 'action' && item.id === id)) return false;
+    announce('这一句已使用该动作，请选择其他动作。');
+    return true;
+  }
   function add(type, id, lineId) {
     if (!catalog(type).some(function (item) { return item.id === id; }) || !selectLineForEdit(lineId)) return;
+    if (duplicateAction(lineId, type, id)) return;
     items(lineId).push({ uid: uid(), type: type, id: id });
     saveAndPaint();
     announce('已将“' + material(type, id).label + '”放入第 ' + (lines().findIndex(function (line) { return line.id === lineId; }) + 1) + ' 句。');
@@ -7675,20 +7768,19 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   function autoArrangeActions() {
     var lyricLines = lines();
     var pool = Array.from(new Set(catalog('action').map(action => action.id)));
-    if (!lyricLines.length || pool.length < (lyricLines.length === 1 ? 2 : 4)) return;
+    if (!lyricLines.length || pool.length < (lyricLines.length === 1 ? 4 : 8)) return;
     stop();
     var composer = state();
     previousArrangement = {lines: composer.lines, useArrangedBeats: composer.useArrangedBeats};
     var arrangement = {...composer.lines};
-    var previousPair = [];
+    var previous = [];
     for (var line of lyricLines) {
-      var choices = pool.filter(id => !previousPair.includes(id));
-      var take = () => choices.splice(Math.floor(Math.random() * choices.length), 1)[0];
-      var a = take(), b = take();
-      var actions = [a,b,a,b].map(id => ({uid:uid(), type:'action', id}));
+      var choices = pool.filter(id => !previous.includes(id));
+      var slots = Array.from({length:4}, () => choices.splice(Math.floor(Math.random() * choices.length), 1)[0]);
+      var actions = slots.map(id => ({uid:uid(), type:'action', id}));
       var instruments = (composer.lines[line.id] || []).filter(item => item.type !== 'action');
       arrangement[line.id] = actions.concat(instruments);
-      previousPair = [a,b];
+      previous = slots;
     }
     composer.lines = arrangement;
     composer.useArrangedBeats = true;
@@ -7718,6 +7810,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var source = items(sourceId), from = source.findIndex(function (item) { return item.uid === itemUid; });
     if (from < 0) return;
     if (!selectLineForEdit(targetId)) return;
+    if (sourceId !== targetId && duplicateAction(targetId, source[from].type, source[from].id)) return;
     var item = source.splice(from, 1)[0], target = items(targetId);
     var requestedIndex = index;
     if (sourceId === targetId && requestedIndex != null && requestedIndex > from) requestedIndex -= 1;
@@ -7797,12 +7890,12 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   }
   function editorMarkup() {
     var arranged = lines().filter(function (line) { return items(line.id).length; }).length;
-    var required = lines().length === 1 ? 2 : 4;
+    var required = lines().length === 1 ? 4 : 8;
     var available = new Set(catalog('action').map(action => action.id)).size;
     var unavailable = !lines().length ? '请先添加歌词' : available < required ? '至少需要 ' + required + ' 个不同动作' : '';
     return '<header class="cmp-score-heading"><div class="cmp-score-heading-copy"><h2>歌词</h2><span class="cmp-score-count">' +
       lines().length + ' 句歌词 · 已编排 ' + arranged + ' 句</span></div><div class="cmp-score-tools">' +
-      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '每句填入四拍 ABAB 动作，相邻两句使用不同动作') + '"' +
+      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '每句四拍使用四个不同动作，相邻两句的动作也不同') + '"' +
       (unavailable ? ' disabled' : '') + '>一键添加动作</button>' +
       (previousArrangement ? '<button type="button" class="button secondary" data-cmp="undo-arrangement">撤销编排</button>' : '') + '</div></header>' +
       '<div class="cmp-score-lines" role="list">' + (lines().length ? lines().map(function (line, index) {

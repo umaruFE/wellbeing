@@ -662,6 +662,8 @@ def beat_model(text):
 
 
 def poppy_model(text):
+    if 'arrangeSongActions,arrangementActionIds,' not in text:
+        text = replace(text, 'writeBeatSlots,arrangeSongActions,', 'writeBeatSlots,arrangeSongActions,arrangementActionIds,')
     if 'const sharedActions=' not in text:
         text = replace(text, 'const actionCatalog=', 'const sharedActions=')
     start = '  const poppyActions =' if '  const poppyActions =' in text else '  const instrumentCatalog='
@@ -691,17 +693,18 @@ def poppy_catalog(text):
         asset = 'assets/poppy-poses/' + slug + '.webp'
         if not (MUSIC_UI / 'poppy-poses' / (slug + '.webp')).is_file():
             raise ValueError('Missing Poppy pose: ' + slug)
-        mappings['poppy:' + item['id']] = asset
+        mappings['poppy:' + item['id']] = asset + ('?v=2' if item['id'] == 'Sit' else '')
     text = re.sub(r'/\* poppy poses \*/.*?/\* end poppy poses \*/', '', text, flags=re.S)
     entries = json.dumps(mappings, ensure_ascii=False, indent=2)[1:-1]
     return replace(text, 'characters:{},actions:{', 'characters:{},actions:{/* poppy poses */' + entries + ',/* end poppy poses */')
 
 
 def poppy_editor(text):
+    text = text.replace("整首按 ABAB 填入四拍，相邻两行使用不同动作", "每句四拍使用四个不同动作，相邻两句的动作也不同")
     text = text.replace("choices=library[key],managing=", "choices=type==='action' && character==='poppy' ? [...library[key]].sort((a,b)=>Number(!!actions.find(item=>item.id===b)?.description)-Number(!!actions.find(item=>item.id===a)?.description)) : library[key],managing=")
     text = text.replace('<h2 id="mover-score-heading">歌词</h2>', '<h2 id="mover-score-heading">歌词与动作</h2>')
     text = text.replace("B('一键添加动作','fill-beat-slots','small primary',d.lines.length?'':'disabled')",
-                        "B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title=\"整首按 ABAB 填入四拍，相邻两行使用不同动作\"')")
+                        "B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title=\"每句四拍使用四个不同动作，相邻两句的动作也不同\"')")
     if "const availableActions=()=>M.moverActions(d);" in text:
         return text
     text = replace(text, 'const actions=M.actionCatalog,', 'const availableActions=()=>M.moverActions(d);\nconst actions=M.actionCatalog,')
