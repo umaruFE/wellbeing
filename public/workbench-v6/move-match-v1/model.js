@@ -175,7 +175,7 @@
       if (hasPreparation) {
         if (Array.from(category.label.trim()).length > 24) add('categories', '分类名称不能超过 24 个字符。');
         if (category.label.trim() !== preparation.categoryNames[index]) add('categories', '生成分类名称与基础信息不一致，请重新生成。');
-        if (category.action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为举左手、举右手、举双手和胸前合掌。');
+        if (category.action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为举左手、举右手、举双手和下蹲。');
       } else if (expected && (!expected[index] || expected[index].some((value, part) => value !== [category.id, category.label, category.action][part]))) {
         add('categories', '请保留当前案例的分类顺序与动作对应。');
       }

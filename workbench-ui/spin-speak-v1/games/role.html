@@ -103,7 +103,7 @@ body{
 .notes .close{margin-top:16px;border:none;background:var(--purple);color:#fff;border-radius:12px;height:44px;
   padding:0 20px;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #6d44cc}
 }</style><link rel="stylesheet" href="../game.css?v=71"><link rel="stylesheet" href="../play-details.css?v=70"><link rel="stylesheet" href="../scenes.css?v=71"><script src="../game-lifecycle.js?v=1"></script><script src="../session.js?v=9"></script>
-<link rel="stylesheet" href="../role-cards.css?v=1">
+<link rel="stylesheet" href="../role-cards.css?v=6">
 <script src="../role-sound.js?v=3"></script>
 </head>
 <body data-game="role">
@@ -113,8 +113,19 @@ body{
     <div class="head">
       <span class="badge">🎭 ROLE PLAY</span>
       <div class="guide">
-        Pick a role and say in its voice:
-        <span class="target">“There are <span class="num">four</span> people in my family.”</span>
+        <div class="role-script">
+          <div class="ftip" id="ftip" aria-live="polite"></div>
+          <span class="target">“There are <span class="num">four</span> people in my family.”</span>
+        </div>
+        <button class="big ghost" id="doneBtn" disabled>
+          <span class="role-mic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/></svg></span>
+          <span class="role-cue" id="role-cue" aria-hidden="true">
+            <span class="role-cue-label">准备开口</span>
+            <strong class="role-cue-number"></strong>
+            <span class="role-cue-lamps"><i></i><i></i><i></i></span>
+          </span>
+          <span class="button-text">开始朗读</span>
+        </button>
       </div>
       <button class="iconbtn" id="helpBtn" title="How to play">?</button>
     </div>
@@ -123,27 +134,20 @@ body{
 
     <div class="foot">
       <button class="shuffle" id="shuffleBtn">🔁&nbsp;Shuffle &amp; re-deal</button>
-      <div class="ftip" id="ftip" aria-live="polite"></div>
-      <button class="big ghost" id="doneBtn" disabled>✓ COMPLETE</button>
     </div>
 
     <div class="notes" id="notes">
       <div class="cardn">
         <h3>角色扮演（Role Play）· 怎么玩</h3>
-        <p>卡组里有八个角色。翻开一张，看角色画像、听它的出场声，再模仿它的声音读出目标句。点卡片上的<b>重听</b>可以再听一次。</p>
+        <p>卡组里有八个角色。翻开一张，看角色画像、听它的出场声，再模仿它的声音读出目标句。点「重听角色音效」可以再听一次。</p>
 
-        <h4>玩法</h4>
-        <ol>
-          <li><span class="n">1</span><div>学生翻一张角色卡，用<b>这个角色的声音和语气</b>把框里的句子说出来：<b>“There are four people in my family.”</b> 四个人可以换成自己家的真实人数（three / five …）。</div></li>
-          <li><span class="n">2</span><div>角色随机发牌，一局一张；抽到不合适的就按 <b>🔁 Shuffle &amp; re-deal</b> 或按 <b>R</b> 重新发牌，再翻一张。</div></li>
-          <li><span class="n">3</span><div>老师判两件事：<b>声音像不像这个角色</b>（音色、音量、表情有没有演出来）；<b>句子读得对不对</b>（词有没有漏、数字有没有换对）。可以就点 <b>✓ COMPLETE</b> 过关；不行就重翻一张再演。</div></li>
-        </ol>
-
+        <p>点「开始朗读」，看到「正在录音」后，用角色的语气读出屏幕上的英文句子。读完稍停会自动评分，也可以点「读完了」。本轮评分展示发音匹配和清晰度。</p>
         <button class="close" id="closeNotes">知道了</button>
       </div>
     </div>
   </div>
 </div>
+
 
 <script>
 "use strict";
@@ -164,6 +168,7 @@ if(SS_DATA){document.querySelector('.target').textContent='“'+SS_DATA.line+'�
 let deck=[], revealed=[], finished=false, lastSound=null;
 const $=s=>document.querySelector(s);
 const el={board:$("#board"),done:$("#doneBtn"),ftip:$("#ftip"),notes:$("#notes")};
+const cue=$("#role-cue"), doneLabel=el.done.querySelector(".button-text");
 function setTip(html){ el.ftip.innerHTML=html; }
 
 /* ================= 渲染 ================= */
@@ -194,7 +199,7 @@ function updatePrompt(){
   el.done.className=r?"big go":"big ghost";
   setTip(r
     ? "<b>"+SS_ESCAPE(r.n)+"</b> — read the sentence in a "+SS_ESCAPE(r.voice)+" voice."
-    : "Flip a card, listen, then read in that voice.<br>SPACE = COMPLETE　·　R = SHUFFLE");
+    : "翻开一张角色卡，听听它的声音。");
 }
 function playSound(r){
   lastSound=r;
@@ -208,10 +213,25 @@ function reset(){
   stopSound();
   deck=shuffled(ROLES); revealed=[];
   finished=false;
-  el.done.textContent="✓ COMPLETE";
+  doneLabel.textContent="开始朗读";
   updatePrompt();
   render();
 }
+
+window.RoleCardReading = {
+  selected: () => deck[revealed[revealed.length-1]],
+  countdown(seconds) {
+    cue.dataset.seconds = seconds;
+    cue.querySelector('.role-cue-number').textContent = seconds;
+  },
+  replay: () => playSound(window.RoleCardReading.selected()),
+  finish() {
+    finished=true;
+    doneLabel.textContent='↺ PLAY AGAIN';
+    setTip('本轮朗读已完成。');
+  },
+  reset
+};
 
 /* ================= 交互 ================= */
 el.board.onclick=function(e){
@@ -231,6 +251,7 @@ el.board.onclick=function(e){
   if(up){
     revealed.push(i);
     playSound(r);
+    window.SpeakingCheck.warm();
   }else{
     revealed.splice(revealed.indexOf(i),1);
     if(lastSound===r) stopSound();
@@ -239,22 +260,18 @@ el.board.onclick=function(e){
 };
 $("#shuffleBtn").onclick=function(){ if(!finished) reset(); };
 el.done.onclick=function(){
-  if(finished){ location.reload(); return; }
-  if(el.done.disabled) return;
-  finished=true;
-  stopSound();
-  el.board.querySelectorAll("button").forEach(button=>button.disabled=true);
-  el.done.className="big go ready"; el.done.textContent="↺ PLAY AGAIN";
-  setTip("🏆 Done — role played!<br>Press PLAY AGAIN for a new round.");
+  if(finished){reset();return;}
+  const role=deck[revealed[revealed.length-1]];
+  if(role) window.SpeakingCheck.open();
 };
 $("#helpBtn").onclick=()=>{stopSound(); el.notes.classList.add("on");};
 $("#closeNotes").onclick=()=>el.notes.classList.remove("on");
 el.notes.onclick=e=>{ if(e.target===el.notes) el.notes.classList.remove("on"); };
 document.addEventListener("keydown",function(e){
   if(e.metaKey||e.ctrlKey||e.altKey) return;
-  if(el.notes.classList.contains("on")) return;
+  if(window.SpeakingCheck?.isOpen()||el.notes.classList.contains("on")) return;
   if(e.key===" "||e.code==="Space"){
-    if(e.target.closest?.(".role-replay")) return;
+    if(e.target.closest?.("button")) return;
     e.preventDefault();
     if(e.repeat) return;
     if(!el.done.disabled) el.done.click();

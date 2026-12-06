@@ -196,7 +196,7 @@ body{
   </div>
 
   <div class="foot">
-    <div class="ftip" id="ftip">Click both machines, then say the whole answer.<br>SPACE = COMPLETE　·　R = RE-SPIN</div>
+    <div class="ftip" id="ftip">Click both machines, then say the whole answer.<br>SPACE = START READING　·　R = RE-SPIN</div>
     <button class="big ghost" id="doneBtn" disabled>✓ COMPLETE</button>
   </div>
 
@@ -209,7 +209,7 @@ body{
       <ol>
         <li><span class="n">1</span><div>学生点左边的机器抽一个动作（cooking / watching films …），再点右边抽一个角色（a dragon / a pirate / a penguin …），像拉老虎机一样随机停住。</div></li>
         <li><span class="n">2</span><div>用拼好的答句完整回答，比如：<b>“We like having a picnic with a penguin.”</b> 组合越离谱越好笑，读的时候也可以加上表情和动作。想说别的组合就再点机器重抽（老师也可以按 <b>R</b> 两台一起重抽）。</div></li>
-        <li><span class="n">3</span><div>老师判两件事：<b>句型对不对</b>（We like <b>+ doing / to do</b> with + a/an + 角色）；<b>词说得对不对</b>（动作和角色的词、冠词 a/an 有没有说准）。可以就点 <b>✓ COMPLETE</b> 过关；不行就重抽一组再说一遍。</div></li>
+        <li><span class="n">3</span><div>老师判两件事：<b>句型对不对</b>（We like <b>+ doing / to do</b> with + a/an + 角色）；<b>词说得对不对</b>（动作和角色的词、冠词 a/an 有没有说准）。点「开始朗读」读出组合的整句，读完稍停即可查看评分。</div></li>
       </ol>
 
       <button class="close" id="closeNotes">知道了</button>
@@ -247,7 +247,7 @@ function reset(){
   });
   setSlot("slotA","ACTION ?"); setSlot("slotB","WHO ?");
   el.done.className="big ghost"; el.done.disabled=true; el.done.textContent="✓ COMPLETE";
-  setTip("Click both machines, then say the whole answer.<br>SPACE = COMPLETE　·　R = RE-SPIN");
+  setTip("Click both machines, then say the whole answer.<br>SPACE = START READING　·　R = RE-SPIN");
 }
 function setSlot(id,txt){
   var s=document.getElementById(id);
@@ -309,9 +309,9 @@ function update(){
   el.done.className=ready?"big go":"big ghost";
   el.done.disabled=!ready;
   if(ready){
-    setTip('Say it together. Teacher listens, then taps ✓ COMPLETE.');
+    setTip('组合完成，点「开始朗读」读出整句。');
   } else {
-    setTip("Click both machines, then say the whole answer.<br>SPACE = COMPLETE　·　R = RE-SPIN");
+    setTip("Click both machines, then say the whole answer.<br>SPACE = START READING　·　R = RE-SPIN");
   }
 }
 

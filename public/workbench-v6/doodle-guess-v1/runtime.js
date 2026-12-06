@@ -115,6 +115,7 @@
         state.previousSound = null;
       }
       state.hidden = hidden;
+      if (hidden && state.ready && typeof classroomTablets !== 'undefined') classroomTablets.reset();
       if (hidden) pause(); // Showing the frame never resumes a round or speaks.
     }
     function stop() {
@@ -135,6 +136,11 @@
         const complete = guesses.get(data.id);
         guesses.delete(data.id);
         complete?.(data);
+      }
+      if (state.ready && !state.stopped && typeof classroomTablets !== 'undefined') {
+        if (data.command === 'tablet-state') classroomTablets.setConnected(data.connected);
+        if (data.command === 'tablet-reset') classroomTablets.reset();
+        if (data.command === 'tablet-input' && !state.hidden) classroomTablets.receive(data);
       }
       if (data.command === 'visibility') setVisible(data.visible === true);
       if (data.command === 'destroy') stop();
@@ -351,6 +357,12 @@
               fail(runtimeError('CLASSROOM_ERROR', data.message || '课堂启动失败，请重试。'));
             } else if (data.status === 'ready' && !ready && !failed) {
               ready = true;
+              if (options.tabletButton && env.DoodlePenTablets) {
+                let focusDocument = doc;
+                try { focusDocument = env.top.document; } catch (_) { /* A separately hosted embed uses its own focus. */ }
+                cleanups.push(env.DoodlePenTablets.mount({button: options.tabletButton, notify: options.notify, send: post,
+                  active: () => visible && !doc.hidden && focusDocument.hasFocus() && !!host.getClientRects().length}));
+              }
               if (timer !== null) env.clearTimeout(timer);
               timer = null;
               checkVisibility();

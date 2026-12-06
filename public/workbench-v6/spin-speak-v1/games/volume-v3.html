@@ -209,13 +209,13 @@
     <div class="notes" id="notes" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
       <div class="card" lang="zh-CN">
         <h3 id="help-title">音量挑战 · 怎么玩</h3>
-        <p>抽取音量档后，麦克风会自动开启。倒计时结束，按目标音量朗读。读完点 COMPLETE，查看音量是否达标及口语评分。</p>
+        <p>抽取音量档后，点「开始朗读」。倒计时结束后，按目标音量读出句子。读完稍停会自动显示音量达标结果、发音匹配和清晰度。</p>
         <button type="button" class="close" id="closeNotes">知道了</button>
       </div>
     </div>
   </main>
-  <script src="/speech-model/classroom.js?v=062555d06a69d531"></script>
-  <script src="../volume-v3.js?v=29"></script>
+  <script src="/speech-model/classroom.js?v=a9f8cdcec4f54d1d"></script>
+  <script src="../volume-v3.js?v=31"></script>
   <script>
     if (document.getElementById('stage').dataset.broadcast === 'loading') {
       document.getElementById('tip-copy').textContent = 'The studio could not load. Press RETRY.';

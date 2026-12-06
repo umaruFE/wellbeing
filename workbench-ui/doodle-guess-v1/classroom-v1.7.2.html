@@ -3074,7 +3074,7 @@ body.practice-reviewing .buddy-pop-star{animation:none!important}
 
 /* Shared drawing controls. Append after demo-director.css.
    Keep each tray's existing padding, border, margin and 48px control baseline.
-   Two separate 48px circular tools rest on the wood, with a 12px gap.
+   The 48px circular tools rest on the wood, with a 12px gap.
    The transparent outer group remains 48px tall for shared scene sizing. */
 
 .studio-room.studio-tall .tool-row .drawing-tools,
@@ -3097,9 +3097,7 @@ body.practice-reviewing .buddy-pop-star{animation:none!important}
   display:inline-flex;
   align-items:center;
   flex:0 0 auto;
-  width:108px;
-  min-width:108px;
-  max-width:108px;
+  width:max-content;
   height:48px;
   min-height:48px;
   max-height:48px;
@@ -3198,6 +3196,12 @@ body.practice-reviewing .buddy-pop-star{animation:none!important}
   width:22px;
   height:22px;
   flex:0 0 22px;
+}
+
+.doodle-tablet-cursor{position:fixed;z-index:9998;width:17px;height:17px;border:2px solid #40786a;border-radius:50%;box-shadow:0 0 0 1px white;pointer-events:none;transform:translate(-50%,-50%)}
+.doodle-tablet-cursor[hidden]{display:none}
+html:is([data-pen-input], [data-drawing-tablet-connected]) :is(#pad, #duelCanvas0, #duelCanvas1) {
+  cursor: none !important;
 }
 
 /* A light and dark double outline stays visible over both paper and pencil.
@@ -3936,7 +3940,6 @@ body:not(.duel-mode) #foundBadge{display:none}
 <style>
 .drawing-tools,.duel-tools{gap:6px}
 #duelRoom .duel-tools{display:flex;align-items:center;justify-content:center}
-.teacher-answer:disabled{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
@@ -4145,8 +4148,8 @@ body:not(.duel-mode) #foundBadge{display:none}
       </div>
             <div class="tool-row">
           <div class="drawing-tools">
-  <button class="btn primary teacher-answer" id="clearPractice" onclick="clearPad()" disabled>Clear board</button>
   <div class="drawing-tool-switch" role="group" aria-label="Drawing tools">
+    <button id="clearPractice" class="tool-btn" type="button" onclick="clearPad()" aria-label="Clear board" title="Clear board" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
     <button id="practicePenButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('pen')" aria-pressed="true" aria-label="Use pen" title="Pen"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
     <button id="practiceEraserButton" class="tool-btn drawing-tool-button" type="button" onclick="setPracticeTool('eraser')" aria-pressed="false" aria-label="Erase part of the drawing" title="Eraser: drag to erase part of a line"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
   </div>
@@ -4187,8 +4190,8 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName0">Blue Team</h2><span id="duelScore0" class="duel-score">0 pts</span><span id="duelSideTime0" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas0" width="1000" height="800" aria-label="Blue team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty0" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the left board.</span></div><div id="duelFinish0" class="duel-finish" role="status" hidden></div><div id="duelPaused0" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
-          <button class="duel-button teacher-answer" id="clearTeam0" onclick="clearDuelSide(0)" aria-label="Clear this board" disabled>Clear board</button>
           <div class="drawing-tool-switch" role="group" aria-label="Left board tools">
+            <button id="clearTeam0" class="duel-button" type="button" onclick="clearDuelSide(0)" aria-label="Clear left board" title="Clear left board" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
             <button id="duelPen0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'pen')" title="Pen" aria-label="Left board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser0" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(0,'eraser')" title="Eraser" aria-label="Left board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
           </div>
@@ -4202,8 +4205,8 @@ body:not(.duel-mode) #foundBadge{display:none}
 <header class="duel-station-heading"><span class="duel-team-dot" aria-hidden="true"></span><h2 id="duelTeamName1">Gold Team</h2><span id="duelScore1" class="duel-score">0 pts</span><span id="duelSideTime1" class="duel-side-time">Ready</span></header>
         <div class="duel-canvas-frame"><div class="duel-easel-clip" aria-hidden="true"><i></i></div><div class="duel-paper"><canvas id="duelCanvas1" width="1000" height="800" aria-label="Gold team drawing board">Your browser needs Canvas support to draw.</canvas><div id="duelEmpty1" class="duel-empty" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg><strong>Draw here</strong><span>Draw on the right board.</span></div><div id="duelFinish1" class="duel-finish" role="status" hidden></div><div id="duelPaused1" class="duel-paused-notice" role="status" hidden><strong>Paused</strong><span>Select Resume above.</span></div></div></div>
         <div class="duel-tool-tray"><div class="duel-tools">
-          <button class="duel-button teacher-answer" id="clearTeam1" onclick="clearDuelSide(1)" aria-label="Clear this board" disabled>Clear board</button>
           <div class="drawing-tool-switch" role="group" aria-label="Right board tools">
+            <button id="clearTeam1" class="duel-button" type="button" onclick="clearDuelSide(1)" aria-label="Clear right board" title="Clear right board" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
             <button id="duelPen1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'pen')" title="Pen" aria-label="Right board pen" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
             <button id="duelEraser1" class="duel-button drawing-tool-button" type="button" onclick="setDuelTool(1,'eraser')" title="Eraser" aria-label="Right board eraser" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eraser"/></svg></button>
           </div>
@@ -5250,6 +5253,119 @@ function pos(e) {
   const r = pad.getBoundingClientRect();
   return { x:(e.clientX - r.left) * pad.width / r.width, y:(e.clientY - r.top) * pad.height / r.height };
 }
+function bindDrawingCursor() {
+  const root = document.documentElement;
+  function selectInput(event) {
+    if (!event.isTrusted) return;
+    if (event.pointerType === 'pen' || event.pointerType === 'mouse') {
+      root.toggleAttribute('data-pen-input', event.pointerType === 'pen');
+    }
+  }
+  function leaveWindow(event) {
+    if (!event.relatedTarget && event.pointerType === 'pen') root.removeAttribute('data-pen-input');
+  }
+  for (const type of ['pointerover', 'pointermove', 'pointerdown']) {
+    document.addEventListener(type, selectInput, {capture:true, passive:true});
+  }
+  document.addEventListener('pointerout', leaveWindow, {capture:true, passive:true});
+  window.addEventListener('blur', () => root.removeAttribute('data-pen-input'));
+}
+// Route an authorized USB pen through the same drawing, erasing and guessing handlers as a pointer.
+const classroomTablets = (() => {
+  const pens = [0, 1].map(index => {
+    const cursor = document.createElement('i');
+    cursor.className = 'doodle-tablet-cursor';
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.hidden = true;
+    document.body.append(cursor);
+    return {id: 700001 + index, cursor, connected: false, canvas: null, down: false, blocked: false};
+  });
+  const swap = document.createElement('button');
+  swap.type = 'button';
+  swap.className = 'duel-button';
+  swap.textContent = '交换手写板';
+  swap.hidden = true;
+  document.querySelector('.duel-topbar-actions').append(swap);
+  let reversed = false, lastMatch;
+  function dispatch(pen, type) {
+    pen.canvas.dispatchEvent(new PointerEvent(type, {pointerId: pen.id, pointerType: 'pen', bubbles: true,
+      cancelable: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1,
+      pressure: type === 'pointerup' ? 0 : 0.5, clientX: pen.x, clientY: pen.y}));
+  }
+  function release(pen) {
+    if (pen.canvas) dispatch(pen, 'pointerup');
+    pen.canvas = null;
+    swap.disabled = pens.some(p => p.canvas);
+  }
+  function reset() {
+    for (const pen of pens) {
+      release(pen);
+      pen.cursor.hidden = true;
+      pen.blocked = pen.down;
+    }
+  }
+  swap.onclick = () => { if (!swap.disabled) { reset(); reversed = !reversed; } };
+  function setConnected(connected) {
+    if (!Array.isArray(connected) || connected.length !== 2) return;
+    pens.forEach((pen, index) => {
+      pen.connected = connected[index] === true;
+      if (!pen.connected) {
+        release(pen);
+        pen.down = pen.blocked = false;
+        pen.cursor.hidden = true;
+      }
+    });
+    document.documentElement.toggleAttribute('data-drawing-tablet-connected', pens.some(p => p.connected));
+    swap.hidden = !pens.every(p => p.connected);
+  }
+  function receive({index, x, y, down, near}) {
+    const pen = pens[index];
+    if (!pen?.connected || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (lastMatch !== duel) { reset(); lastMatch = duel; }
+    const side = reversed ? 1 - index : index;
+    const board = duel && duelInputs[side];
+    const canvas = duel ? board?.canvas : pad;
+    pen.down = down;
+    if (!down) pen.blocked = false;
+    const locked = duel ? !['ready', 'playing'].includes(duel.phase) || duel.sides[side]?.done :
+      practicePaused || finished || gateClosed || duelSetupOpen;
+    if (document.hidden || locked || !canvas || document.querySelector('.overlay.show,dialog:modal')) {
+      release(pen);
+      pen.blocked = down;
+      pen.cursor.hidden = true;
+      return;
+    }
+    const other = pens[1 - index];
+    if (down && !duel && other.canvas) pen.blocked = true;
+    if (pen.blocked || (!duel && other.canvas)) { pen.cursor.hidden = true; return; }
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) { release(pen); pen.cursor.hidden = true; return; }
+    pen.x = rect.left + 1 + x * (rect.width - 2);
+    pen.y = rect.top + 1 + y * (rect.height - 2);
+    if (!duel && near) other.cursor.hidden = true;
+    pen.cursor.hidden = !near;
+    pen.cursor.style.left = pen.x + 'px';
+    pen.cursor.style.top = pen.y + 'px';
+    pen.cursor.style.borderColor = !duel ? '#40786a' : side ? '#ac730d' : '#146ba7';
+    if (!down) { release(pen); return; }
+    if (pen.canvas) { dispatch(pen, 'pointermove'); return; }
+    pen.canvas = canvas;
+    dispatch(pen, 'pointerdown');
+    if ((duel ? board.owner : practiceContact)?.id !== pen.id) { pen.canvas = null; pen.blocked = true; }
+    swap.disabled = pens.some(p => p.canvas);
+  }
+  window.addEventListener('pointerdown', event => {
+    if (!event.isTrusted || !pens.some(p => p.connected) || !['pad','duelCanvas0','duelCanvas1'].includes(event.target.id)) return;
+    if (event.pointerType === 'pen' || (event.pointerType === 'mouse' && pens.some(p => !p.cursor.hidden))) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+  return {receive, reset, setConnected};
+})();
+
+bindDrawingCursor();
 bindPracticeInput();
 const endStroke = () => finishPracticeContact();
 

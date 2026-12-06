@@ -69,12 +69,12 @@
       (hasRead ? '↺ READ AGAIN' : '▶ READ & MOVE');
     done.disabled = !choice;
     done.className = done.disabled ? 'big ghost' : 'big go';
-    done.textContent = finished ? '↺ PLAY AGAIN' : '✓ COMPLETE';
+    done.textContent = finished ? '↺ PLAY AGAIN' : '开始朗读';
     if (finished) tip.textContent = 'Round complete!';
     else if (active >= 0) {
       const { word, label } = cue(active);
       tip.textContent = (paused ? 'Paused · ' : '') + (active + 1) + ' / ' + words.length + ' · ' + word + ' — ' + label;
-    } else tip.textContent = hasRead ? 'Read it again, or choose COMPLETE.' :
+    } else tip.textContent = hasRead ? 'Read it again, or start your scored reading.' :
       choice ? 'Read the sentence together, or tap a word to practise.' : 'Pick an activity to begin, or tap a word to try its move.';
   }
 
@@ -171,6 +171,7 @@
     for (const button of [...sentence.children, ...chips.children]) button.disabled = true;
     syncControls();
   }
+  window.WordsReading = {follow:()=>{ if (choice && !finished) startBeat(0,true); }};
   done.addEventListener('click', complete);
 
   notes.querySelector('.card').replaceChildren(byId('words-help').content.cloneNode(true));

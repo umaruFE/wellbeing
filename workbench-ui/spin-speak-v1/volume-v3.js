@@ -332,7 +332,6 @@
   const microphone = createMicrophoneRig();
 
   function selectVoice(voice) {
-    window.SpeakingCheck?.cancel();
     selected = voice;
     target.hidden = !voice;
     targetLabel.textContent = voice ? `Target ${voice.name} · ${voice.range[0]} to ${voice.range[1]} dBFS` : 'Target —';
@@ -383,10 +382,12 @@
     const finished = next === 'complete';
     drawButton.disabled = occupied || finished;
     drawButton.classList.toggle('hint', next === 'ready');
-    recordButton.disabled = !selected || finished;
+    recordButton.disabled = !selected || preparing || next === 'drawing' || finished;
+    recordButton.hidden = finished;
+    doneButton.hidden = !finished;
     doneButton.disabled = !selected || (next !== 'live' && (occupied || (!finished && !assessment)));
     drawButton.innerHTML = drawIcon + '<span>' + (next === 'drawing' ? 'TUNING…' : selected ? 'DRAW AGAIN' : 'DRAW A LEVEL') + '</span>';
-    const recordLabel = preparing ? 'CANCEL' : next === 'live' ? 'STOP RECORDING' : 'START RECORDING';
+    const recordLabel = next === 'live' ? '正在录音' : '开始朗读';
     recordButton.innerHTML = (next === 'live' ? stopIcon : recordIcon) + '<span>' + recordLabel + '</span>';
     doneButton.innerHTML = (finished ? replayIcon : checkIcon) + '<span>' + (finished ? 'PLAY AGAIN' : 'COMPLETE') + '</span>';
     tip.textContent = message;
@@ -396,26 +397,20 @@
 
   function drawLevel() {
     if (drawButton.disabled || SS_LIFECYCLE.paused) return;
-    void startRecording(true);
-  }
-
-  function drawVoice(current) {
     selectVoice(null);
     showPhase('drawing', 'Drawing a voice level…');
     let index = 0;
-    current.roll = SS_LIFECYCLE.setInterval(() => {
+    const roll = SS_LIFECYCLE.setInterval(() => {
       cards.forEach((card, position) => card.classList.toggle('roll', position === index));
       index = (index + 1) % cards.length;
     }, 75);
-    return new Promise(resolve => SS_LIFECYCLE.setTimeout(() => {
-      SS_LIFECYCLE.clearInterval(current.roll);
-      if (capture === current) {
-        cards.forEach(card => card.classList.remove('roll'));
-        selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
-        showPhase('requesting', '请在浏览器提示中允许使用麦克风。');
-      }
-      resolve();
-    }, 740));
+    SS_LIFECYCLE.setTimeout(() => {
+      SS_LIFECYCLE.clearInterval(roll);
+      cards.forEach(card => card.classList.remove('roll'));
+      selectVoice(VOICES[Math.floor(Math.random() * VOICES.length)]);
+      showPhase('selected','音量已抽好，点「开始朗读」。');
+      window.SpeakingCheck.warm();
+    }, 740);
   }
 
   function stopRecording(message, assess = false) {
@@ -424,13 +419,11 @@
     if (assess && phase === 'live' && current.frames > 0) {
       const pass = current.voiced >= 8 && current.inRange / Math.max(1,current.voiced) >= .48;
       assessment = {pass};
-      message = current.voiced < 8 ? 'No clear voice yet. Try reading again.' :
-        pass ? 'Volume target reached!' : 'Volume target not reached. Try the highlighted voice again.';
+      message = current.voiced < 8 ? '音量检测：有效人声太短，请再读一次。' :
+        pass ? '音量检测：达到本轮目标。' : '音量检测：未达到本轮目标，可以按所选档位再读一次。';
       verdict.textContent = message;
     }
-    if (assess) window.SpeakingCheck?.freeze(); else window.SpeakingCheck?.cancel();
     capture = null;
-    SS_LIFECYCLE.clearInterval(current.roll);
     SS_LIFECYCLE.cancelAnimationFrame(current.countdownFrame);
     SS_LIFECYCLE.clearInterval(current.timer);
     current.source?.disconnect();
@@ -446,13 +439,13 @@
     current.frames = current.voiced = current.inRange = 0;
     const ambient = current.ambient.sort((a,b)=>a-b);
     const gate = Math.max(-62,Math.min(-34,(ambient[Math.floor(ambient.length / 2)] ?? -65) + 7));
-    window.SpeakingCheck?.start(current.stream, current.context);
-    const instruction = 'Read aloud, then press COMPLETE.';
+    const instruction = '正在录音，读完稍停就会自动评分。';
     const [track] = current.stream.getAudioTracks();
     const inputName = track.label || '麦克风';
     const noSignal = '「' + inputName + '」没有输入信号，请检查静音和输入设备。';
     let lastSignal = performance.now();
     showPhase('live', instruction);
+    window.SpeakingCheck.start(current.stream, current.context);
     current.timer = SS_LIFECYCLE.setInterval(() => {
       const db = measure(analyser, buffer);
       if (!track.muted && current.context.state === 'running' && db > -100) {
@@ -477,10 +470,11 @@
     const start = performance.now();
     const deadline = start + COUNTDOWN_SECONDS * 1000;
     let remaining = COUNTDOWN_SECONDS;
-    const message = () => `Recording starts in ${remaining}…`;
+    const message = () => `准备朗读 · ${remaining}`;
     microphone.startTurn(start);
     countdownValue.textContent = remaining;
     showPhase('countdown', message());
+    window.SpeakingCheck.countdown(remaining);
     function advance(now) {
       if (capture !== current) return;
       current.ambient.push(measure(analyser,samples));
@@ -496,19 +490,20 @@
         remaining = next;
         countdownValue.textContent = remaining;
         tip.textContent = message();
+        window.SpeakingCheck.countdown(remaining);
       }
       current.countdownFrame = SS_LIFECYCLE.requestAnimationFrame(advance);
     }
     advance(start);
   }
 
-  async function startRecording(draw = false) {
-    if ((!draw && phase !== 'selected') || SS_LIFECYCLE.paused) return;
+  async function startRecording() {
+    if (phase !== 'selected' || SS_LIFECYCLE.paused) return;
     assessment = null; verdict.textContent = '';
     const current = {};
     capture = current;
-    const levelReady = draw ? drawVoice(current) : Promise.resolve();
-    if (!draw) showPhase('requesting', '请在浏览器提示中允许使用麦克风。');
+    showPhase('requesting', '请在浏览器提示中允许使用麦克风。');
+    window.SpeakingCheck.preparing('正在打开麦克风，请在浏览器提示中允许使用。');
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext || !navigator.mediaDevices?.getUserMedia) throw new Error('当前页面无法使用麦克风，请在浏览器中打开活动的 HTTPS 页面。');
@@ -523,7 +518,6 @@
         return;
       }
       current.stream = stream;
-      await levelReady;
       if (capture !== current) return;
       if (current.context.state !== 'running') {
         let timer;
@@ -531,7 +525,7 @@
           await Promise.race([resumed, new Promise(resolve => { timer = setTimeout(resolve, 3000); })]);
         } finally { clearTimeout(timer); }
         if (capture !== current) return;
-        if (current.context.state !== 'running') throw new Error('浏览器暂停了收音，请点 START RECORDING 重新启用。');
+        if (current.context.state !== 'running') throw new Error('浏览器暂停了收音，请点 「开始朗读」重新启用。');
       }
       const analyser = current.context.createAnalyser();
       analyser.fftSize = 512;
@@ -545,40 +539,39 @@
       const [track] = stream.getAudioTracks();
       if (!track || track.readyState === 'ended') throw new DOMException('Microphone disconnected', 'NotFoundError');
       track.addEventListener('ended', () => {
-        if (capture === current) stopRecording('Microphone disconnected. Press START RECORDING to try again.');
+        if (capture === current) {
+          stopRecording('麦克风已断开。');
+          window.SpeakingCheck.failed('麦克风已断开，请重新连接后再读。');
+        }
       });
       beginCountdown(current, analyser);
     } catch (error) {
-      await levelReady;
       if (capture !== current) return;
       const message = {
-        NotAllowedError: '麦克风权限未开启。请在网站和系统设置中允许麦克风，再点 START RECORDING。',
-        NotFoundError: '没有找到麦克风。请连接或选择输入设备，再点 START RECORDING。',
-        NotReadableError: '无法读取麦克风。请检查设备是否被占用，再点 START RECORDING。'
-      }[error.name] || (error.name === 'Error' ? error.message : '麦克风未能开启，请检查输入设备，再点 START RECORDING。');
+        NotAllowedError: '麦克风权限未开启。请在网站和系统设置中允许麦克风，再点 「开始朗读」。',
+        NotFoundError: '没有找到麦克风。请连接或选择输入设备，再点 「开始朗读」。',
+        NotReadableError: '无法读取麦克风。请检查设备是否被占用，再点 「开始朗读」。'
+      }[error.name] || (error.name === 'Error' ? error.message : '麦克风未能开启，请检查输入设备，再点 「开始朗读」。');
       stopRecording(message);
+      window.SpeakingCheck.failed(message);
     }
   }
 
-  drawButton.onclick = drawLevel;
-  recordButton.onclick = () => {
-    if (phase === 'live') stopRecording('Recording ended. Press COMPLETE or try again.', true);
-    else if (phase === 'countdown') stopRecording('Countdown cancelled. Press START RECORDING to try again.');
-    else if (phase === 'requesting') stopRecording('Microphone check cancelled. Press START RECORDING to try again.');
-    else startRecording();
-  };
-  doneButton.onclick = async () => {
-    if (doneButton.disabled) return;
-    if (phase === 'complete') {
-      selectVoice(null);
-      showPhase('ready', 'Draw your voice level.');
-    } else {
-      if (phase === 'live') stopRecording('Reading captured.', true);
-      const round = assessment;
-      if (!await window.SpeakingCheck.submit() || assessment !== round || SS_LIFECYCLE.paused) return;
-      showPhase('complete', assessment?.pass ? 'Target reached. Play again for a new level.' : 'Target not reached. Play again to practise.');
+  function resetRound() {
+    selectVoice(null);
+    showPhase('ready','Draw your voice level.');
+  }
+  window.VolumeReading = {
+    start:startRecording,
+    stop:assess=>stopRecording('点「开始朗读」可以再读一次。',assess),
+    finish(next) {
+      if (next) resetRound();
+      else showPhase('complete',verdict.textContent);
     }
   };
+  drawButton.onclick = drawLevel;
+  recordButton.onclick = () => window.SpeakingCheck.open();
+  doneButton.onclick = resetRound;
 
   $('helpBtn').disabled = false;
   $('helpBtn').onclick = () => {
@@ -592,6 +585,7 @@
   $('closeNotes').onclick = closeNotes;
   notes.onclick = event => { if (event.target === notes) closeNotes(); };
   document.addEventListener('keydown', event => {
+    if (window.SpeakingCheck.isOpen()) return;
     if (!notes.hidden) {
       if (event.key === 'Escape') closeNotes();
       else if (event.key === 'Tab') event.preventDefault();
@@ -607,7 +601,7 @@
 
   SS_LIFECYCLE.subscribe(({ paused }) => {
     if (paused) {
-      stopRecording('Recording paused. Press START RECORDING when you’re ready.');
+      stopRecording('录音已暂停。准备好后可重新朗读。');
       microphone.park();
     }
   });

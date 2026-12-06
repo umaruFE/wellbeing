@@ -1,0 +1,204 @@
+/* The dialog lives outside each scaled game board. Use the active game's artwork
+   at its native aspect ratio so the controls and text can resize independently. */
+.role-reading {
+  --ink-color:var(--ink,#38264d);
+  --secondary:#55455c;
+  --rim:var(--shade,#654673);
+  --paper:#fffaf0;
+  --header:#f7e9d2;
+  --surface:#fff3d4;
+  --surface-alt:#f1e8fa;
+  --button:var(--accent,#7044aa);
+  --button-text:#fff;
+  --fill:var(--accent,#7044aa);
+  --fill-alt:var(--shade,#785d98);
+  --round:18px;
+  --button-round:13px;
+  --card-round:12px;
+  --art-scale:385px;
+  --art-crop:100% 55%;
+  box-sizing:border-box;
+  position:fixed;
+  inset:0;
+  width:min(620px,calc(100vw - 28px));
+  max-width:none;
+  max-height:calc(100dvh - 26px);
+  margin:auto;
+  padding:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:2px solid var(--rim);
+  border-radius:var(--round);
+  background:var(--paper);
+  color:var(--ink-color);
+  box-shadow:0 4px 0 var(--rim),0 13px 32px #24162b40;
+  font-family:inherit;
+  line-height:1.4;
+  text-align:left;
+}
+.role-reading::backdrop {background:color-mix(in srgb,var(--rim) 35%,transparent);}
+.role-reading [hidden] {display:none!important;}
+.role-reading *, .role-reading *::before, .role-reading *::after {box-sizing:border-box;}
+
+.role-reading[data-activity=tempo] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/scenes-v12/tempo-reference-colors.png');
+  --art-crop:11% 0%; --art-scale:725px;
+  --paper:#fffaf8; --header:#ffe6c7; --rim:#694196;
+  --surface:#f2e7fb; --surface-alt:#fff1c6;
+  --button:#8047b9; --fill:#9851c9; --fill-alt:#d99a27;
+  --round:22px; --button-round:30px;
+}
+.role-reading[data-activity=volume] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/volume-v3/school-radio.png');
+  --art-crop:100% 40%; --art-scale:440px;
+  --paper:#fff8eb; --header:#c6e0fa; --rim:#526295;
+  --surface:#e8f2fc; --surface-alt:#fff0d0;
+  --button:#ffdb69; --button-text:#482658; --fill:#4f8ac4; --fill-alt:#de805e;
+  --round:20px; --card-round:8px;
+}
+.role-reading[data-activity=energy] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/energy-v3/giant-battery.png');
+  --art-crop:60% 21%; --art-scale:395px;
+  --paper:var(--cream,#fffaf1); --header:#def3d7; --rim:var(--edge,#77518e);
+  --surface:#e7f5dc; --surface-alt:#f0e5fb;
+  --button:#c39ae9; --button-text:#3c2155; --fill:#62a37c; --fill-alt:#a67bc8;
+  --round:19px 19px 30px 12px;
+}
+.role-reading[data-activity=words] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/scenes-v7/words.png');
+  --art-crop:100% 63%; --art-scale:340px;
+  --paper:#fffaf0; --header:#f9dfb5; --rim:var(--shade,#93421e);
+  --surface:#fff0cf; --surface-alt:#eaf0d3;
+  --fill:#bb672e; --fill-alt:#748946; --round:16px; --card-round:9px;
+}
+.role-reading[data-activity=role] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/scenes-v7/role.png');
+  --art-crop:100% 33%; --art-scale:345px;
+  --paper:#fff8ef; --header:#f8dde5; --rim:var(--shade,#78335e);
+  --surface:#fae5ee; --surface-alt:#efe6fb;
+  --fill:#b04c7c; --fill-alt:#9170b6; --round:20px;
+}
+.role-reading[data-activity=silly] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/scenes-v7/silly.png');
+  --art-crop:100% 25%; --art-scale:400px;
+  --paper:#fff8df; --header:#f9e8ab; --rim:var(--shade,#4d3381);
+  --surface:#fff1b9; --surface-alt:#f1e5fb;
+  --fill:#ce9440; --fill-alt:#9361b9; --round:16px; --card-round:9px;
+}
+.role-reading[data-activity=flip] {
+  --art:url('/workbench-v6/spin-speak-v1/assets/scenes-v7/flip.png');
+  --art-crop:100% 58%; --art-scale:370px;
+  --paper:#fffcef; --header:#ccebe2; --rim:var(--shade,#235465);
+  --surface:#e0f3e9; --surface-alt:#fbefce;
+  --fill:#438f86; --fill-alt:#bd914e; --round:17px; --card-round:11px;
+}
+
+.reading-header {
+  position:relative;
+  isolation:isolate;
+  min-height:94px;
+  padding:16px min(38%,230px) 16px 24px;
+  border-bottom:2px solid var(--rim);
+  background:var(--header);
+}
+.reading-header::before {
+  content:''; position:absolute; z-index:-1; inset:0 40px 0 auto; width:34%;
+  background-image:var(--art); background-position:var(--art-crop);
+  background-size:var(--art-scale) auto; background-repeat:no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 42%,#000 92%,transparent);
+}
+.role-reading[data-phase=submitting] .reading-header::after {
+  content:'';position:absolute;bottom:-2px;left:0;width:28%;height:3px;
+  background:var(--fill);animation:reading-progress 2s ease-in-out infinite alternate;
+}
+@keyframes reading-progress {to {left:72%;}}
+#readingContext {margin:0 0 5px;color:var(--ink-color);font-size:14px;font-weight:800;overflow-wrap:anywhere;}
+#roleHeading {margin:0;color:var(--ink-color);font-size:clamp(22px,3vw,30px);font-weight:900;line-height:1.23;}
+.reading-main {padding:18px 24px 22px;min-width:0;}
+#readingSentence {
+  font-size:clamp(18px,2.6vw,26px);line-height:1.38;font-weight:800;white-space:pre-line;
+  overflow-wrap:anywhere;margin:0 0 14px;
+}
+#readingStatus,.reading-transcript {
+  margin:10px 0 0;color:var(--secondary);font-size:16px;line-height:1.52;overflow-wrap:anywhere;
+}
+.reading-transcript {border-top:1px dashed color-mix(in srgb,var(--rim) 40%,transparent);padding-top:10px;}
+#readingTranscript {color:var(--ink-color);font-weight:700;}
+#readingVerdict {margin:12px 0 0;font-weight:800;color:var(--ink-color);}
+.role-reading:is([data-phase=unscored],[data-phase=micError],[data-phase=captured]) #readingStatus {
+  padding:10px 14px;border-inline-start:4px solid var(--fill);border-radius:6px;
+  background:var(--surface);color:var(--ink-color);
+}
+
+.role-reading button {
+  appearance:none;position:static;width:auto;height:auto;cursor:pointer;letter-spacing:normal;text-transform:none;
+  font:inherit;font-weight:800;line-height:1.25;color:var(--ink-color);
+  border:2px solid var(--rim);border-radius:var(--button-round);
+  background:var(--paper);box-shadow:0 3px 0 var(--rim),inset 0 2px 0 #ffffff80;
+  transition:translate .12s ease,filter .12s ease;
+}
+.role-reading button:hover:not(:disabled) {filter:brightness(1.04);}
+.role-reading button:active:not(:disabled) {translate:0 2px;box-shadow:0 1px 0 var(--rim);}
+.role-reading button:focus-visible {outline:3px solid var(--rim);outline-offset:3px;}
+.role-reading button:disabled {opacity:.55;cursor:default;}
+.role-reading .reading-close {
+  position:absolute;z-index:2;inset:10px 10px auto auto;display:grid;place-items:center;
+  width:34px;height:34px;padding:0;border-radius:50%;font:bold 23px/1 system-ui;
+}
+.reading-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;}
+.reading-actions button {padding:9px 20px;min-height:43px;font-size:16px;}
+#readingAction {background:var(--button);color:var(--button-text);}
+.role-reading[data-activity=volume][data-phase=scored] {--button:#c49ae9;}
+
+.reading-character {display:none;}
+[data-activity=role] .reading-character {
+  display:flex;align-items:center;gap:12px;padding:7px 10px 7px 7px;margin:0 0 14px;
+  background:var(--surface);border:1px solid #c891a8;border-radius:14px;
+}
+.reading-character img {width:55px;height:61px;object-fit:cover;border-radius:9px;background:#fff8ef;}
+.reading-character div {min-width:0;flex:1;}
+.reading-character strong,.reading-character span {display:block;overflow-wrap:anywhere;}
+.reading-character strong {font-size:20px;color:var(--rim);}
+.reading-character span {font-size:14px;}
+.reading-character button {padding:7px 10px;font-size:13px;}
+
+.reading-scores {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px;}
+.reading-scores > div {
+  padding:9px 14px 12px;border:1.5px solid color-mix(in srgb,var(--rim) 62%,var(--surface));
+  border-radius:var(--card-round);background:var(--surface);box-shadow:inset 0 2px 0 #fffc;
+}
+.reading-scores > div+div {--fill:var(--fill-alt);background:var(--surface-alt);}
+.reading-scores dt {font-size:15px;font-weight:800;}
+.reading-scores dd {margin:0;color:var(--ink-color);line-height:1.1;}
+.reading-scores b {font-size:clamp(34px,5vw,49px);font-weight:900;font-variant-numeric:tabular-nums;}
+.reading-scores small {font-size:13px;font-weight:700;}
+.reading-scores dd::after {
+  content:'';display:block;height:6px;margin-top:7px;border-radius:6px;
+  background:linear-gradient(to right,var(--fill) var(--score-fill,0%),transparent 0),#ffffffbc;
+}
+[data-activity=tempo] .reading-scores > div {border-width:2px;box-shadow:inset 0 2px 0 #fff,0 2px 0 #c7a6da;}
+[data-activity=volume] .reading-scores dd::after,[data-activity=energy] .reading-scores dd::after {
+  height:8px;mask-image:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent 0 10%);
+}
+[data-activity=words] .reading-scores > div {outline:1px dashed #b49664;outline-offset:-5px;}
+[data-activity=silly] .reading-scores > div {border:3px double #a68c66;box-shadow:inset 0 2px 4px #6c4a7024,0 2px 0 #c3a36c;}
+[data-activity=flip] .reading-scores > div {border-top:4px solid var(--fill);box-shadow:0 2px 0 #a3cabe;}
+
+[data-game=flip]:has(#okBtn[data-reading-phase]) #keybox {display:block;}
+[data-game=flip]:has(#rv.on) #keybox {display:none;}
+button[data-reading-phase] {font-variant-numeric:tabular-nums;}
+button[data-reading-phase=listening] {outline:3px solid #b93248;outline-offset:2px;}
+@media(max-width:540px), (max-height:440px) {
+  .reading-header {min-height:74px;padding:11px 64px 11px 16px;}
+  .reading-header::before {right:34px;width:26%;opacity:.65;}
+  .reading-main {padding:14px 16px 17px;}
+  .reading-scores {gap:8px;}
+  .reading-scores > div {padding:8px 10px;}
+  .reading-actions {gap:8px;margin-top:12px;}
+  .reading-character button {max-width:94px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .role-reading button {transition:none;}
+  .role-reading[data-phase=submitting] .reading-header::after {animation:none;}
+}
+[data-game=volume] :is(#recBtn,#doneBtn)[hidden] {display:none;}

@@ -96,10 +96,7 @@
         // This call stays in the explicit start action. Neither creation nor visibility requests access.
         // A caller may provide its own independently owned clone of a live stream.
         // This controller always releases every track it acquires.
-        const constraints = {
-          audio: false,
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 360 } },
-        };
+        const constraints = { audio: false, video: true };
         acquisition = stream || (typeof acquireStream === 'function' ? acquireStream(constraints) : media.getUserMedia(constraints));
       } catch (error) { acquisition = Promise.reject(error); }
 
@@ -130,6 +127,20 @@
           for (const track of tracks) track.removeEventListener('ended', interrupted);
           element.removeEventListener('error', playbackError);
         };
+        // Frame the chosen camera after acquisition so capture dimensions cannot select another device.
+        const track = tracks.find(track => track.readyState !== 'ended');
+        if (track?.applyConstraints) {
+          try {
+            await track.applyConstraints({
+              aspectRatio: { ideal: 9 / 16 }, width: { ideal: 405 }, height: { ideal: 720 },
+              resizeMode: { ideal: 'crop-and-scale' },
+            });
+          } catch { /* The preview also crops cameras with a fixed output format. */ }
+          if (!current() || stream !== candidate) {
+            if (revision === generation && !disposed) finish();
+            return false;
+          }
+        }
         element.muted = true;
         element.defaultMuted = true;
         element.playsInline = true;

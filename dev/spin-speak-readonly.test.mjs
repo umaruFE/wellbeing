@@ -8,7 +8,7 @@ const modelSource = readFileSync(new URL('model.js', sourceRoot), 'utf8');
 const appSource = readFileSync(new URL('app.js', sourceRoot), 'utf8');
 const artSource = readFileSync(new URL('../public/workbench-v6/spin-speak-v1/art.js', import.meta.url), 'utf8');
 
-async function openActivityLibrary({ readOnly, storedActivity = false, rejectWrites = false, prepare, flush, request, search = '', items = [] }) {
+async function openActivityLibrary({ readOnly, storedActivity = false, rejectWrites = false, prepare, flush, request, search = '', items = [], catalog }) {
   const listeners = new Map();
   const writes = [];
   const title = { matches: () => true };
@@ -30,7 +30,9 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
   };
   const nodes = new Map([
     ['#app', app],
-    ['#player', { open: false, addEventListener() {} }],
+    ['#player', { open: false, showModal() { this.open = true; }, addEventListener() {} }],
+    ['#player-title', {}],
+    ['#player-frame', {}],
     ['#player-close', {}],
     ['#storage-warning', warning],
     ['#toast', { classList: { add() {}, remove() {} } }],
@@ -61,6 +63,10 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
   let snapshot = storedActivity ? JSON.stringify({ draft: saved, items }) : null;
   context.WBWorkbenchApi = {
     readOnly, request,
+    caseLibrary: catalog && (() => ({
+      items: catalog, load: async () => {}, find: id => catalog.find(item => item.id === id),
+      deleteButton: () => '',
+    })),
     activityStore: () => ({
       readOnly,
       load: async () => {},
@@ -85,6 +91,8 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
   await new Promise(resolve => setImmediate(resolve));
   return {
     app, title, checkbox, warning, writes,
+    playerURL: () => new URL(nodes.get('#player-frame').src, 'https://example.test/'),
+    session: id => JSON.parse(sessionStorage.get('wellbeing-six-modules-v1-speak-session:' + id)),
     snapshot: () => JSON.parse(snapshot),
     canLeave: () => context.WBPrepareModuleSwitch(),
     control: action => app.actions.find(button => button.dataset.action === action),
@@ -106,6 +114,24 @@ test('an empty read-only activity library prevents a new draft and releases menu
   assert.equal(page.control('case-preview'), undefined);
   assert.equal(page.warning.hidden, true);
   assert.equal(await page.canLeave(), true);
+  assert.deepEqual(page.writes, []);
+});
+
+test('each published case opens its own content with reading scores, including teacher-published IDs', async () => {
+  const games = ['role', 'tempo', 'volume', 'energy', 'words', 'silly', 'flip'];
+  const catalog = games.map(game => ({
+    id: 'published-' + game, game, title: game, preview: { line: 'A sentence for ' + game },
+  }));
+  const page = await openActivityLibrary({ readOnly: true, catalog });
+  assert.equal(page.app.actions.filter(button => button.dataset.action === 'case-preview').length, games.length);
+  for (const item of catalog) {
+    await page.click('case-preview', { game: item.id });
+    const url = page.playerURL();
+    const file = ['energy','volume'].includes(item.game) ? item.game + '-v3' : item.game;
+    assert.equal(url.pathname, '/games/' + file + '.html');
+    assert.equal(url.searchParams.get('practice'), 'case');
+    assert.deepEqual(page.session(url.searchParams.get('session')), item.preview);
+  }
   assert.deepEqual(page.writes, []);
 });
 

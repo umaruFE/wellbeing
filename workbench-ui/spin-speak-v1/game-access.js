@@ -29,9 +29,6 @@
  const help=document.querySelector('#helpBtn');if(help){help.textContent='玩法';help.setAttribute('aria-label','查看玩法');}
  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[role="button"]')){e.preventDefault();e.target.click();}if(e.key==='Escape')document.querySelector('.notes')?.classList.remove('on');});
  const notes=document.querySelector('.notes'); if(notes){notes.setAttribute('role','dialog');notes.setAttribute('aria-label','玩法说明');}
- if(game==='role'){
-  const guide=document.querySelector('.guide');if(guide){guide.childNodes.forEach(n=>{if(n.nodeType===3)n.remove();});const instruction=document.createElement('span');instruction.className='voice-instruction';instruction.textContent='Pick a role and say in its voice:';guide.prepend(instruction);}
- }
  if(game==='flip'){document.querySelectorAll('.mdec').forEach(el=>el.remove());document.querySelector('.rv-sub').textContent='Three answers collected — now read the whole introduction.';document.querySelector('.rv-badge').textContent='ALL ANSWERS FOUND · 3/3';}
  if(game==='volume'){
   setMode('teacher');
@@ -45,8 +42,8 @@
   else if(typeof ac!=='undefined'&&ac){try{ac.close()?.catch(()=>{});}catch{}ac=null;}
  }
  SS_LIFECYCLE.subscribe(({paused})=>{if(paused)stopAudio();});
- if(SS_DATA){
-   const generic={tempo:tempoBeats?'转动速度盘，用抽到的速度读四行，每行四拍。每组词跟一拍，轻读词跟相邻的重音一起读。读完点击 COMPLETE 查看口语评分。':'转动速度盘，跟着节奏读完整句。朗读后点击 COMPLETE 查看口语评分。',volume:'抽取一个音量档，用这个音量读完整句。默认由老师判断；麦克风辅助显示相对输入强度，不代表标准分贝或口语评分。',energy:'抽取一个情绪，用对应语气回答左边的问题。老师判断语气和读词，完成后点击 COMPLETE。',words:'选择一个词组填空，为它编一个动作，再逐词边读边做动作。say your own 表示口头说出自己的词组。',role:'翻开一张角色卡，看画像、听角色的出场声。点卡面上的「重听」可以再听一次。模仿它的声音读目标句，读完点 COMPLETE 查看本轮评分。',silly:'分别抽取动作和角色，读出组合后的完整答句。两个滚轮都停下后，老师可点击 COMPLETE。',flip:'先听问题，翻开匹配的答案卡并说出答案。翻错会自动盖回，翻对后朗读并点击 COMPLETE 评分，完成三题再读完整介绍。'};
-   const panel=notes?.querySelector('.cardn,.card'); if(panel){panel.innerHTML='<h3>'+names[game]+' · 怎么玩</h3><p>'+generic[game]+'</p><p style="margin-top:16px">R：重新抽取 / 洗牌　空格：完成当前任务</p><button class="close" id="closeNotes">知道了</button>';panel.querySelector('button').onclick=()=>notes.classList.remove('on');}
+ if(SS_DATA && game!=='role'){
+   const generic={tempo:'抽取速度，跟着节拍读完屏幕上的内容。',volume:'抽取音量档，用目标音量朗读。',energy:'抽取情绪，用对应语气回答问题。',words:'选择词组或自己说一个词组，跟着动作朗读整句。',silly:'等两个滚轮停下，读出动作和角色组成的整句。',flip:'翻到匹配的卡片后朗读本题答句，集齐三张再朗读完整介绍。'};
+   const panel=notes?.querySelector('.cardn,.card'); if(panel){panel.innerHTML='<h3>'+names[game]+' · 怎么玩</h3><p>'+generic[game]+'</p><p style="margin-top:16px">点「开始朗读」后开口，读完稍停会自动评分。</p><button class="close" id="closeNotes">知道了</button>';panel.querySelector('button').onclick=()=>notes.classList.remove('on');}
  }
 })();

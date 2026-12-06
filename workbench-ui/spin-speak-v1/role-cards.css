@@ -87,3 +87,145 @@
   [data-game=role] .flip-inner { transition: none; }
   [data-game=role] .flip.up .role-replay { animation: none; }
 }
+
+/* The microphone and the count share the theatre's plum ink and warm bulbs. */
+[data-game=role] #doneBtn {
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  position:relative;
+  width:100%;
+  min-width:0;
+  margin:0;
+  height:72px;
+  padding:0 12px;
+  border:3px solid #552440;
+  border-radius:22px;
+  background:linear-gradient(#a43a70,#87275b);
+  box-shadow:inset 0 2px 0 #ec91b1,0 5px 0 #552440,0 8px 12px #79335238;
+  color:#fffbef;
+  font-size:27px;
+  line-height:1.1;
+  font-weight:850;
+  letter-spacing:0;
+}
+[data-game=role] #doneBtn:disabled {
+  background:#efe0e5;
+  border-color:#ab8799;
+  color:#76596b;
+  box-shadow:0 3px 0 #b397a6;
+  opacity:1;
+}
+[data-game=role] #doneBtn:focus-visible {outline:4px solid #fff5c8;outline-offset:2px;}
+[data-game=role] #doneBtn:enabled:active {translate:0 3px;}
+[data-game=role] .role-mic {
+  width:41px;height:41px;
+  flex-shrink:0;
+  display:grid;place-items:center;
+  background:#ffdf90;color:#602541;border-radius:50%;
+}
+[data-game=role] .role-mic svg {width:27px;height:27px;}
+[data-game=role] #doneBtn:disabled .role-mic {background:#e3cfd8;color:inherit;}
+[data-game=role] #doneBtn[data-reading-phase=listening] {background:#982e46;outline:none;}
+[data-game=role] #doneBtn[data-reading-phase=listening]:focus-visible {outline:4px solid #fff5c8;}
+[data-game=role] #doneBtn[data-reading-phase=listening] .role-mic svg,
+[data-game=role] .round-complete .role-mic {display:none;}
+[data-game=role] #doneBtn[data-reading-phase=listening] .role-mic::after {
+  content:'';width:15px;height:15px;border-radius:3px;background:currentColor;
+}
+
+/* The title, progress and help share a single row above the script. */
+[data-game=role] #stage::before {
+  box-sizing:border-box;
+  height:66px;
+}
+[data-game=role] .play-progress {
+  top:49px;
+  transform:translateY(-50%);
+}
+[data-game=role] .head {padding-right:0;}
+[data-game=role] .guide {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 200px;
+  align-items:center;
+  gap:12px;
+  width:840px;
+  min-height:150px;
+  margin:26px auto 0;
+  padding:9px 12px 9px 24px;
+  border:2px solid #bd92a8;
+  border-radius:21px;
+  background:linear-gradient(120deg,#fffcf4,#faeae7);
+  box-shadow:inset 0 2px 0 #fff,0 4px 0 #bb8fa2;
+}
+[data-game=role] .role-script {min-width:0;}
+[data-game=role] .guide .target {
+  max-height:4.05em;
+  overflow:auto;
+  overflow-wrap:anywhere;
+  margin:0;
+  padding:0;
+  border:0;
+  background:none;
+  box-shadow:none;
+  border-radius:0;
+  font-size:30px;
+  line-height:1.35;
+}
+[data-game=role] .guide .ftip {
+  margin:0 0 5px;
+  padding:0;
+  color:#775369;
+  background:none;
+  font-size:16px;
+  line-height:1.3;
+}
+[data-game=role] #doneBtn[data-reading-phase=countdown] {
+  height:128px;
+  padding-inline:7px;
+  border-color:#60334f;
+  background:linear-gradient(120deg,#733957,#512a44);
+  box-shadow:inset 0 0 0 2px #edcd94,0 4px 0 #60334f;
+  cursor:default;
+}
+[data-game=role] #doneBtn[data-reading-phase=countdown] .role-mic {display:none;}
+[data-game=role] #doneBtn[data-reading-phase=countdown] .button-text {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+.role-cue {display:none;pointer-events:none;}
+#doneBtn[data-reading-phase=countdown] .role-cue {
+  display:grid;
+  grid-template-columns:auto 1fr;
+  grid-template-rows:1fr 1fr;
+  column-gap:8px;
+  align-items:center;
+  justify-items:center;
+  color:#fff3ca;
+}
+.role-cue-number {
+  grid-row:1 / 3;
+  grid-column:1;
+  min-width:1ch;
+  font-family:system-ui,sans-serif;
+  font-size:132px;
+  line-height:.9;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+  color:#ffedb1;
+  text-shadow:0 3px 0 #8d4f5e;
+}
+.role-cue-label {align-self:end;font-size:19px;line-height:1.4;white-space:nowrap;}
+.role-cue-lamps {align-self:start;display:flex;gap:8px;margin-top:8px;}
+.role-cue-lamps i {width:10px;height:10px;border-radius:50%;background:#ffd77c;}
+.role-cue[data-seconds="2"] i:last-child,
+.role-cue[data-seconds="1"] i:not(:first-child) {background:#895a73;}
+
+[data-game=role] #doneBtn .button-text {min-width:0;white-space:normal;}
+[data-game=role] #doneBtn:is([data-reading-phase=listening],[data-reading-phase=submitting],[data-reading-phase=opening]) {
+  gap:8px;padding-inline:8px;font-size:22px;text-wrap:balance;
+}
+@media (max-width:540px) {
+  [data-game=role] #doneBtn, [data-game=role] #doneBtn[data-reading-phase=countdown] {height:144px;}
+}

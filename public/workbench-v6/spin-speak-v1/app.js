@@ -72,7 +72,7 @@ function libraryResults(){
       <div class="game-body wb-case-body">
         <h3 class="wb-case-title">${E(example.game?example.title:example.name)}</h3><div class="en">${E(game.en)}</div><p>${E(example.description||game.description)}</p>
         <div class="row game-actions wb-case-actions">
-          ${B('预览案例', 'case-preview', 'primary', `data-game="${E(example.id)}" data-wb-button="primary"`)}
+          ${B('<span class="case-score-zh">预览案例</span><span class="case-score-en" lang="en">Preview example</span>', 'case-preview', 'primary', `data-game="${E(example.id)}" data-wb-button="primary"`)}
           ${B('制作同款', 'use-case', 'secondary', `data-game="${E(example.id)}" data-wb-button="secondary"`)}
           ${caseLibrary?.deleteButton(`data-game="${E(example.id)}"`) || ''}
         </div>
@@ -104,7 +104,7 @@ function home(){
   const sources=[['cases','案例库',cases().length],['mine','我制作的',personalEntries().length]];
   return `<main class="library-home library-main speak-library">
     <header class="lh-header wb-library-header">
-      <div><h1>口语翻翻乐</h1><p>进入活动后，看到「正在收音」就朗读。读完点 COMPLETE，分数会出现在游戏下方。</p></div>
+      <div><h1>口语翻翻乐</h1><p>选择一个活动，跟随游戏里的提示开口读英语。</p></div>
       <div class="lh-header-actions">${B(uiIcon('plus')+'新建活动','new','primary','data-wb-create')}</div>
     </header>
     <div class="lh-library-head wb-library-tools"><div class="lh-tabs wb-library-tabs" role="tablist" aria-label="活动来源">
@@ -269,7 +269,17 @@ $('#app').addEventListener('cancel',event=>{
  if(event.target.matches('.speak-preview-window:modal')){event.preventDefault();togglePreviewSize();}
 },true);
 function move(n){cancelPreview();validationStep=0;error='';draft.step=n;persist();render();window.scrollTo({top:0});}
-function openPlayer(id,content,title,teaching=false){try{$('#player-title').textContent=(teaching?'授课版 · ':'试玩 · ')+title;$('#player-close').textContent=teaching?'结束授课':'退出试玩';$('#player-frame').src=sessionURL(id,M.clone(content),'player');$('#player').showModal();forwardVisibility();}catch(e){notify(e.message);}}
+function openPlayer(id,content,title,mode){
+  try {
+    const teaching=mode==='teach';
+    $('#player-title').textContent=(teaching?'授课版 · ':'试玩 · ')+title;
+    $('#player-close').textContent=teaching?'结束授课':'退出试玩';
+    const url=sessionURL(id,M.clone(content),'player');
+    $('#player-frame').src=mode==='case'?url+'&practice=case':url;
+    $('#player').showModal();
+    forwardVisibility();
+  } catch(e) { notify(e.message); }
+}
 function closePlayer(){$('#player-frame').src='about:blank';releaseSession('player');$('#player').close();forwardVisibility();}
 $('#player-close').onclick=closePlayer;$('#player').addEventListener('cancel',e=>{e.preventDefault();closePlayer();});
 $('#app').addEventListener('input',e=>{
@@ -344,7 +354,7 @@ $('#app').addEventListener('click',async e=>{
  }
  if(a==='case-preview'){
   const item=caseLibrary?caseLibrary.find(b.dataset.game):offlineExample(b.dataset.game);
-  if(item)openPlayer(item.game||item.id,item.preview,item.title,false);
+  if(item)openPlayer(item.game||item.id,item.preview,item.title,'case');
   return;
  }
  if(a==='step'){const n=+b.dataset.step;if(canStep(n))move(n);return;}
@@ -448,7 +458,7 @@ $('#app').addEventListener('click',async e=>{
  }
  if(a==='modify'){draft.finalized=false;draft.step=2;view='edit';persist();render();return;}
  if(a==='edit'){const entry=saved[+b.dataset.index];if(!entry)return;stashDraft();draft=M.clone(entry);draft.step=canStep(draft.step)?draft.step:draft.pack?2:1;view='edit';persist();render();return;}
- if(a==='teach'||a==='teach-current'){const d=a==='teach'&&+b.dataset.index>=0?saved[+b.dataset.index]:draft;if(d?.published&&!(d.id===draft.id&&draft.finalized&&releasePhase()!=='saved'))openPlayer(d.published.game,d.published.content,d.published.title,true);return;}
+ if(a==='teach'||a==='teach-current'){const d=a==='teach'&&+b.dataset.index>=0?saved[+b.dataset.index]:draft;if(d?.published&&!(d.id===draft.id&&draft.finalized&&releasePhase()!=='saved'))openPlayer(d.published.game,d.published.content,d.published.title,'teach');return;}
  if(a==='export'){const blob=new Blob([JSON.stringify({draft,items:saved},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),link=document.createElement('a');link.href=u;link.download='口语翻翻乐-备份.json';link.click();URL.revokeObjectURL(u);return;}
  if(a==='retry-save'){storageError='';persist();render();return;}
 });
@@ -504,7 +514,7 @@ function initialize(){
  if(!item){render();notify('此活动已不存在或当前账号无法访问。');return;}
  if(link.get('action')==='teach'){
    render();
-   if(item.published)openPlayer(item.published.game,item.published.content,item.published.title,true);
+   if(item.published)openPlayer(item.published.game,item.published.content,item.published.title,'teach');
    else notify('这份活动还没有已保存的授课版。');
    return;
  }

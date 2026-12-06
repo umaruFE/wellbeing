@@ -57,7 +57,7 @@ test('capture begins only on explicit start, requests no microphone, and stop fu
   const opening = f.controller.start(video);
   assert.equal(f.requests.length, 1);
   assert.equal(f.requests[0].constraints.audio, false);
-  assert.equal(f.requests[0].constraints.video.facingMode.ideal, 'user');
+  assert.equal(f.requests[0].constraints.video, true);
   assert.equal(f.controller.getState().status, 'requesting');
   f.requests[0].resolve(stream);
   assert.equal(await opening, true);
@@ -69,6 +69,22 @@ test('capture begins only on explicit start, requests no microphone, and stop fu
   assert.equal(video.srcObject, null);
   assert.equal(video.listenerCount(), 0);
   assert.equal(stream.track.listenerCount(), 0);
+  f.controller.dispose();
+});
+
+test('a fixed-format browser-selected camera still opens when portrait constraints are unavailable', async () => {
+  const f = fixture(), video = makeVideo(), stream = makeStream();
+  let requested;
+  stream.track.applyConstraints = async constraints => {
+    requested = constraints;
+    throw Object.assign(new Error('Unsupported format'), { name: 'OverconstrainedError' });
+  };
+  const opening = f.controller.start(video);
+  f.requests[0].resolve(stream);
+  assert.equal(await opening, true);
+  assert.equal(requested.aspectRatio.ideal, 9 / 16);
+  assert.equal(video.srcObject, stream);
+  assert.equal(f.requests.length, 1);
   f.controller.dispose();
 });
 
