@@ -73,6 +73,28 @@ function starlightCasePreview(draft) {
   };
 }
 
+const gameRoutes = {hunter:'lyrics', mover:'composer', echo:'echo', studio:'star'};
+
+function resumeStarlightGame(activity, data) {
+  if (classSession.gameState) return classSession.gameState;
+  if (!classSession.resuming) return null;
+  // Older classroom sessions stored the question and progress under preparation IDs.
+  const lyrics = {current:qIndex, answers:{}, solved:{}, hints:{}};
+  activity.questions.forEach((q, i) => {
+    const source = data.questions[i], answer = classAnswers[source.id];
+    if (!answer) return;
+    const value = q.type === 'order' ? answer.ordered?.map(String) : source.options.find(o => o.id === answer.picked)?.text;
+    if (value != null) lyrics.answers[q.id] = value;
+    if (answer.feedback === 'correct') lyrics.solved[q.id] = true;
+  });
+  const row = Math.max(0, data.lines.findLastIndex(line => line.time <= playSeconds));
+  const selected = M.selectedStageIds(data);
+  return {...activity.state, lyrics, echo:{...activity.state.echo, current:stage==='echo'?row:0},
+    star:{...activity.state.star, current:stage==='studio'?row:0},
+    stageStatus:Object.fromEntries(selected.map((id, i) => [gameRoutes[id], complete || i < selected.indexOf(stage)])),
+    lastRoute:complete?'map':gameRoutes[stage]};
+}
+
 function openStarlightPreview(data){
   if(openStarlightPreview.active)return;
   stopQuestionAudio();playing=false;
@@ -81,26 +103,50 @@ function openStarlightPreview(data){
   overlay.setAttribute('aria-labelledby','music-reference-title');
   overlay.innerHTML='<header class="music-reference-bar"><div><strong id="music-reference-title">A Sunny Day · 示例预览</strong><span>本次试玩进度仅在预览中保留</span></div><button type="button" class="music-reference-exit">退出预览</button></header><div class="music-reference-content"><p class="music-reference-loading" role="status">正在打开活动预览…</p><div class="music-reference-error" role="alert" hidden><p>活动预览暂时无法打开</p><button type="button">重新加载</button></div><iframe title="星光音乐棚活动示例预览" allow="camera \'self\'; fullscreen" allowfullscreen></iframe></div>';
   const frame=overlay.querySelector('iframe'),loading=overlay.querySelector('.music-reference-loading'),error=overlay.querySelector('.music-reference-error');
-  if(classReturn.view==='library'){
+  const teaching=!classReturn.preview;
+  if(teaching||classReturn.view==='library'){
     frame.starlightCase=starlightCasePreview(data);
-    overlay.querySelector('#music-reference-title').textContent=frame.starlightCase.name+' · 案例预览';
+    overlay.querySelector('#music-reference-title').textContent=frame.starlightCase.name+' · '+(teaching?classReturn.label:'案例预览');
     frame.title=frame.starlightCase.name+' · 活动舞台';
   }
-  const routes={hunter:'lyrics',mover:'composer',echo:'echo',studio:'star'};
-  const selected=M.selectedStageIds(data),route=selected.length===1?routes[selected[0]]:'map';
+  const selected=M.selectedStageIds(data);
+  if(teaching){
+    overlay.classList.add('music-teaching');
+    const status=overlay.querySelector('.music-reference-bar span');
+    status.textContent='';
+    overlay.querySelector('.music-reference-exit').textContent='退出授课';
+    loading.textContent='正在打开游戏舞台…';
+    error.querySelector('p').textContent='游戏舞台暂时无法打开';
+    const session=classSession;
+    frame.starlightCase.saveGame=state=>{
+      if(closed||classSession!==session)return false;
+      session.gameState=state;
+      stage=selected.find(id=>gameRoutes[id]===state.lastRoute)||stage;
+      qIndex=state.lyrics.current;
+      if(stage==='echo'||stage==='studio'){
+        const row=state[gameRoutes[stage]].current;
+        playSeconds=data.lines[row]?.time||0;
+      }
+      complete=selected.every(id=>state.stageStatus[gameRoutes[id]]);
+      const saved=persistClassSession();
+      status.textContent=saved?'课堂进度已保存':sessionSaveError;
+      return saved;
+    };
+  }
   const token=crypto.randomUUID();let timeout=null,closed=false;
   const previousOverflow=document.body.style.overflow;
   function failed(){clearTimeout(timeout);loading.hidden=true;error.hidden=false;frame.hidden=true;}
   function cleanupFrame(){
     try{frame.contentWindow?.StarlightPreview?.dispose();}catch(error){console.warn('预览清理未完成',error);}
   }
-  function close(){
+  function dispose(){
     if(closed)return;closed=true;clearTimeout(timeout);window.removeEventListener('message',message);cleanupFrame();
     const returnPosition=classReturn?.position;
-    frame.remove();overlay.close();overlay.remove();document.body.style.overflow=previousOverflow;openStarlightPreview.active=null;exitClass();
+    frame.remove();overlay.close();overlay.remove();document.body.style.overflow=previousOverflow;openStarlightPreview.active=null;
     // Reassert after the original page has laid out again; scroll anchoring can otherwise shift the restored position.
     if(returnPosition)window.requestAnimationFrame?.(()=>{if(!classroom)window.scrollTo(returnPosition.x,returnPosition.y);});
   }
+  function close(){exitClass();}
   function showStage(){
     const child=frame.contentWindow;
     if(!child?.StarlightPreview?.ready||(frame.starlightCase&&child.Starlight?.caseActivity!==frame.starlightCase))return false;
@@ -114,7 +160,9 @@ function openStarlightPreview(data){
   }
   function load(){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>routes[id]).join(','));url.searchParams.set('previewToken',token);
+    if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
+    const route=frame.starlightCase?.resumeState?.lastRoute||(selected.length===1?gameRoutes[selected[0]]:'map');
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
@@ -127,5 +175,5 @@ function openStarlightPreview(data){
   overlay.querySelector('.music-reference-exit').addEventListener('click',close);
   error.querySelector('button').addEventListener('click',load);
   window.addEventListener('message',message);document.body.append(overlay);document.body.style.overflow='hidden';
-  openStarlightPreview.active={close,requestExit(){overlay.querySelector('.music-reference-bar span').textContent='请先退出预览，再切换模块。';overlay.querySelector('.music-reference-exit').focus();}};overlay.showModal();load();overlay.querySelector('.music-reference-exit').focus();
+  openStarlightPreview.active={close,dispose,requestExit(){overlay.querySelector('.music-reference-bar span').textContent=(teaching?'请先退出授课，再切换模块。':'请先退出预览，再切换模块。');overlay.querySelector('.music-reference-exit').focus();}};overlay.showModal();load();overlay.querySelector('.music-reference-exit').focus();
 }

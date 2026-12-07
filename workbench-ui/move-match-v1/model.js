@@ -10,12 +10,12 @@
   const DEFAULT_SETTINGS = Object.freeze({ seconds: 6, seated: false, sound: true });
   const RENDERER_VERSION = 'v39-adapter-v1';
   const TEMPLATE_GROUPS = Object.freeze({
-    'articles-four': [['a', 'a', 'left'], ['an', 'an', 'right'], ['the', 'the', 'both'], ['zero', 'Ø', 'squat']],
+    'articles-four': [['a', 'a', 'left'], ['an', 'an', 'right'], ['the', 'the', 'both'], ['zero', 'Ø', 'clap']],
     'articles-two': [['a', 'a', 'left'], ['an', 'an', 'right']],
     'be-three': [['am', 'am', 'left'], ['is', 'is', 'right'], ['are', 'are', 'both']]
   });
   const TEMPLATE_IDS = new Set([...Object.keys(TEMPLATE_GROUPS), 'custom']);
-  const ACTION_ORDER = ['left', 'right', 'both', 'squat'];
+  const ACTION_ORDER = ['left', 'right', 'both', 'clap'];
   const PREPARATION_AGES = new Set(['4–6岁', '7–9岁', '10–12岁']);
   const PHASES = new Set(['ready', 'answering', 'revealed', 'flying', 'complete']);
   const SCENARIOS = new Set(['smooth', 'retry', 'away', 'wait']);
@@ -168,15 +168,16 @@
       }
       if (!category.id.trim()) add('categories', '分类标识不能为空。');
       if (categoryIds.has(category.id)) add('categories', '分类标识不能重复。');
-      if (actions.has(category.action)) add('categories', '每个分类必须对应不同动作。');
+      const action = category.action === 'squat' ? 'clap' : category.action;
+      if (actions.has(action)) add('categories', '每个分类必须对应不同动作。');
       categoryIds.add(category.id);
-      actions.add(category.action);
+      actions.add(action);
       if (!category.label.trim()) add('categories', '分类名称不能为空。');
       if (hasPreparation) {
         if (Array.from(category.label.trim()).length > 24) add('categories', '分类名称不能超过 24 个字符。');
         if (category.label.trim() !== preparation.categoryNames[index]) add('categories', '生成分类名称与基础信息不一致，请重新生成。');
-        if (category.action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为举左手、举右手、举双手和下蹲。');
-      } else if (expected && (!expected[index] || expected[index].some((value, part) => value !== [category.id, category.label, category.action][part]))) {
+        if (action !== ACTION_ORDER[index]) add('categories', '分类动作应依次为举左手、举右手、举双手，以及胸前合掌半秒后提左腿或右腿。');
+      } else if (expected && (!expected[index] || expected[index].some((value, part) => value !== [category.id, category.label, action][part]))) {
         add('categories', '请保留当前案例的分类顺序与动作对应。');
       }
     });

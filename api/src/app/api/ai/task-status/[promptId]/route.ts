@@ -170,7 +170,9 @@ export async function GET(
     }
 
     // Without an explicit GPU origin, let the active n8n workflow select its configured service.
-    if (useComfyUI && apiUrl) {
+    // n8n holds the scheduler credential and resolves the worker for pooled jobs.
+    const pooled = /^(?:gpu_[0-9a-f]{16}__|pool_[0-9a-f-]{36}$)/.test(promptId);
+    if (useComfyUI && apiUrl && !pooled) {
       const result = await queryComfyUIHistory(promptId, apiUrl);
       if (result) return NextResponse.json(result);
     }

@@ -5,7 +5,8 @@
   const scriptURL = document.currentScript?.src || new URL('pose-tester.js', root.location.href).href;
   const localURL = path => new URL(path, scriptURL).href;
   const HOLD_MS = 420, FRAME_INTERVAL = 75, MAX_FRAME_GAP = 850;
-  const gestureNames = { left: '举左手', right: '举右手', both: '举双手', squat: '下蹲', clap: '胸前合掌', balance: '保持平衡' };
+  const gestureNames = { left: '举左手', right: '举右手', both: '举双手', squat: '下蹲', clap: '合掌后提腿', balance: '保持平衡' };
+  const PALMS_HOLD_MS = 500;
 
   const downloadListeners = new Set();
   let resourcePromise, downloadMessage = '';
@@ -175,6 +176,40 @@
       run.matches = 0;
       run.candidate = null;
     }
+    function evaluateGesture(run, points, options, now) {
+      const evaluate = root.MMClassroomPoseClassifier.evaluate;
+      if (options.gesture !== 'clap') return evaluate(points, options);
+      const holding = (message, progress) => ({ matched: false, status: 'holding', message, progress });
+      const sequence = run.clapSequence ??= { step: 'palms', since: now, samples: 0 };
+      if (sequence.step === 'palms') {
+        const palms = evaluate(points, options);
+        if (!palms.matched) {
+          run.clapSequence = null;
+          return palms;
+        }
+        sequence.samples++;
+        const elapsed = now - sequence.since;
+        if (elapsed < PALMS_HOLD_MS || sequence.samples < 3)
+          return holding('第一步：双手在胸前合掌，保持半秒。', Math.min(elapsed / PALMS_HOLD_MS, 1) * .5);
+        sequence.step = 'lift';
+      }
+      const leg = evaluate(points, { ...options, gesture: 'legLift' });
+      if (sequence.step === 'done') {
+        if (leg.neutral) run.clapSequence = null;
+        return { matched: false, status: 'adjust', message: '已完成合掌提腿，请放下腿再做下一次。' };
+      }
+      // A leg that was already raised at the end of the palm hold must come down first.
+      if (leg.neutral) sequence.ready = true;
+      if (leg.status === 'missing') sequence.ready = false;
+      if (leg.matched && sequence.ready && sequence.side === leg.side) {
+        sequence.step = 'done';
+        return leg;
+      }
+      sequence.side = leg.matched && sequence.ready ? leg.side : null;
+      const cue = leg.status === 'missing' ? leg.message : !sequence.ready
+        ? '请先放下双腿，再提起左腿或右腿。' : '第二步：提起左腿或右腿。';
+      return holding(cue, sequence.side ? .8 : .5);
+    }
     function showTrackingHint(run, now, message, status) {
       if (run.hint?.text !== message) {
         run.hint = { text: message, since: now, shown: run.hint?.shown || '正在观察动作…' };
@@ -185,8 +220,10 @@
     // The classroom supplies the available moves, never the expected answer.
     function inspectQuestion(run, question, people, aspectRatio, now) {
       const key = question?.key;
-      if (run.questionKey !== key) {
+      if (run.questionKey !== key || run.accept !== question?.accept) {
         run.questionKey = key;
+        run.accept = question?.accept;
+        run.clapSequence = null;
         run.releaseSince = null;
         run.hint = null;
         resetHold(run);
@@ -196,13 +233,14 @@
         return;
       }
       const poses = people.length === 1 ? question.actions.map(gesture => ({
-        gesture, ...root.MMClassroomPoseClassifier.evaluate(people[0], { gesture, seated: question.seated, aspectRatio }),
+        gesture, ...evaluateGesture(run, people[0], { gesture, seated: question.seated, aspectRatio }, now),
       })) : [];
       const matches = poses.filter(pose => pose.matched);
-      // Bent knees can coexist with a deliberate hand signal. The raised hands take priority.
       const raisedHand = matches.some(pose => ['left', 'right', 'both'].includes(pose.gesture));
       const chest = matches.find(pose => pose.gesture === 'clap');
-      const choices = chest ? [chest] : raisedHand ? matches.filter(pose => pose.gesture !== 'squat') : matches;
+      const squat = matches.find(pose => pose.gesture === 'squat');
+      const preferSquat = squat && !question.seated && raisedHand && !matches.some(pose => pose.overhead);
+      const choices = chest ? [chest] : preferSquat ? [squat] : raisedHand ? matches.filter(pose => pose.gesture !== 'squat') : matches;
       const gesture = choices.length === 1 ? choices[0].gesture : null;
       const name = gesture === 'squat' && question.seated ? '双手放在腿上' : gestureNames[gesture];
       const unavailable = people.length !== 1 || poses.every(pose => pose.status === 'missing');
@@ -210,6 +248,7 @@
         : !people.length ? '请站到摄像头前，让身体进入画面。'
         : choices.length > 1 ? '请一次只做一个分类动作。'
         : unavailable && poses.length && poses.every(pose => pose.message === poses[0].message) ? poses[0].message
+        : !question.seated && poses.some(p => p.gesture === 'squat' && p.status === 'missing') && !unavailable ? '做下蹲时，请让腰部和两个膝盖进入画面。'
         : '按分类筐的图示做动作，保持半秒。';
       // A held answer can cross a card boundary. Rearm after a visible release
       // or accept a different sustained move, including a correction on this card.
@@ -218,6 +257,12 @@
         if (now - run.releaseSince >= 200) run.latched = null;
       } else {
         run.releaseSince = null;
+      }
+      const step = poses.find(pose => pose.status === 'holding');
+      if (!gesture && step && (question.accept || question.preview)) {
+        resetHold(run);
+        publish('holding', step.message, step.progress, true);
+        return;
       }
       // A player may lower their arms while the previous card flies to its tray.
       if (!question.accept) {
@@ -245,15 +290,22 @@
         return;
       }
       run.hint = null;
+      if (gesture === 'clap') {
+        resetHold(run);
+        run.latched = null;
+        onAnswer(gesture, key);
+        return;
+      }
       if (run.candidate !== gesture) resetHold(run);
       run.candidate = gesture;
       run.lastMatch = now;
       run.holdSince ??= now;
       run.matches++;
-      const progress = Math.min(1, (now - run.holdSince) / (gesture === 'clap' ? 500 : HOLD_MS));
+      const progress = Math.min(1, (now - run.holdSince) / HOLD_MS);
       if (progress >= 1 && run.matches >= 3) {
         run.latched = gesture;
         run.releaseSince = null;
+        run.clapSequence = null;
         resetHold(run);
         onAnswer(gesture, key);
       } else {
@@ -275,6 +327,7 @@
       if (video.readyState < 2 || !video.videoWidth || !video.videoHeight || video.currentTime === run.lastVideoTime) {
         if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP + (run.inferenceMs || 0)) {
           resetHold(run);
+          run.clapSequence = null;
           run.releaseSince = null;
           publish(getQuestion ? 'waiting' : 'tracking', '等待新的摄像头画面，请保持在画面内。', 0, true);
         }
@@ -283,6 +336,7 @@
       }
       if (run.lastSample !== null && now - run.lastSample > MAX_FRAME_GAP + (run.inferenceMs || 0)) {
         resetHold(run);
+        run.clapSequence = null;
         run.releaseSince = null;
       }
       run.lastVideoTime = video.currentTime;
@@ -295,6 +349,7 @@
         if (active !== run || disposed) return;
         const people = participants(result?.landmarks || [], video.videoWidth / video.videoHeight);
         const landmarks = people.length === 1 ? people[0] : null;
+        if (!landmarks) run.clapSequence = null;
         onLandmarks(landmarks);
         if (getQuestion) {
           inspectQuestion(run, getQuestion(), people, video.videoWidth / video.videoHeight, now);
@@ -303,10 +358,15 @@
         }
         const answer = people.length > 1
           ? { matched: false, message: '画面中请只保留一位同学。' }
-          : root.MMClassroomPoseClassifier.evaluate(landmarks, {
+          : evaluateGesture(run, landmarks, {
             ...run.target, aspectRatio: video.videoWidth / video.videoHeight,
-          });
-        if (!answer.matched) {
+          }, now);
+        if (answer.status === 'holding') {
+          publish('holding', answer.message, answer.progress, true);
+        } else if (answer.matched && run.target.gesture === 'clap') {
+          finish('success', '合掌满半秒，再提腿，动作正确！');
+          return;
+        } else if (!answer.matched) {
           if (!(people.length === 1 && answer.status === 'missing' && run.matches && now - run.lastMatch < 240)) {
             resetHold(run);
             showTrackingHint(run, now, answer.message, 'tracking');
@@ -316,7 +376,7 @@
           run.lastMatch = now;
           if (run.holdSince === null) run.holdSince = now;
           run.matches++;
-          const progress = Math.min(1, (now - run.holdSince) / (run.target.gesture === 'clap' ? 500 : HOLD_MS));
+          const progress = Math.min(1, (now - run.holdSince) / HOLD_MS);
           if (progress >= 1 && run.matches >= 3) {
             finish('success', '动作正确，测试通过！');
             return;
@@ -330,6 +390,7 @@
           closeDetector(run.detector);
           run.detector = null;
           resetHold(run);
+          run.clapSequence = null;
           startDetector(run, createCompatibleDetector);
         } else {
           finish('error', '动作识别暂时中断，请重新开启摄像头。');
@@ -357,7 +418,8 @@
           return;
         }
         run.detector = detector;
-        publish(getQuestion ? 'waiting' : 'tracking', '请面向摄像头，让双肩和双手进入画面。', 0, true);
+        const usesLegs = run.target.gesture === 'clap' || getQuestion?.()?.actions?.includes('clap');
+        publish(getQuestion ? 'waiting' : 'tracking', usesLegs ? '请面向摄像头，让双手、腰部和双膝进入画面。' : '请面向摄像头，让双肩和双手进入画面。', 0, true);
         run.resolveStart?.(true);
         run.resolveStart = null;
         schedule(run);

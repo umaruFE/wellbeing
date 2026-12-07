@@ -8,7 +8,7 @@ const requireApi = createRequire(new URL('../api/package.json', import.meta.url)
 const ts = requireApi('typescript');
 const rules = readFileSync(new URL('../api/src/lib/experience/teaching-song.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(rules, {compilerOptions:{module:ts.ModuleKind.ESNext, target:ts.ScriptTarget.ES2022}});
-const {songProfile, teachingLyrics, teachingAudioRequest, alignTeachingLyrics} = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+const {songProfile, teachingLyrics, teachingAudioRequest, alignTeachingLyrics, reviewTeachingTake} = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
 const html = readFileSync(new URL('../public/workbench-v6/music.html', import.meta.url), 'utf8');
 const scripts = new Map([...html.matchAll(/<script data-build-source="([^"]+)">([\s\S]*?)<\/script>/g)].map(m=>[m[1],m[2]]));
 const scope = vm.createContext({});
@@ -46,17 +46,77 @@ for (const [i, age] of ['3–6 岁','7–9 岁','10–12 岁','13–15 岁'].ent
     activity.lines=timed; activity.placements=timed.map(()=>({instruments:['铃鼓']}));
     activity.moverLibrary={actions:['Wave'],instruments:['铃鼓']};
     model.arrangeSongActions(activity);
-    let previous=[];
+    const pair = Array.from(model.beatSlots(activity,0)).slice(0,2);
+    assert.notEqual(pair[0],pair[1]);
     timed.forEach((_,i)=>{
       const slots=Array.from(model.beatSlots(activity,i));
-      assert.equal(slots.length,4);assert.equal(new Set(slots).size,4);
+      assert.deepEqual(slots,[...pair,...pair]);
       assert.ok(slots.every(Boolean));
-      assert.ok(slots.every(id=>!previous.includes(id)));
-      assert.equal(activity.placements[i].instruments[0],'铃鼓'); previous=slots;
+      assert.equal(activity.placements[i].instruments[0],'铃鼓');
     });
     assert.deepEqual(model.classroomProgress(activity).moverPlacements[2].beatActions, activity.placements[2].beatActions);
   });
 }
+test('word alignment uses measured line boundaries and reports unrecognized lyrics before timestamp errors', () => {
+  const profile = songProfile('3-6');
+  const bar = 240 / profile.bpm;
+  const lines = Array.from({ length: 4 * profile.lines }, () => ({ text: 'Clap with me now' }));
+  const words = lines.flatMap((_, i) => {
+    const start = i * bar;
+    return [
+      { word: 'Clap', start, end: start + .5 },
+      { word: 'with', start: start + .49, end: start + .7 },
+      { word: 'me', start: start + .7, end: start + .7 },
+      { word: 'now', start: start + .7, end: (i + 1) * bar },
+      { word: '.', start: (i + 1) * bar, end: (i + 1) * bar },
+    ];
+  });
+  const align = words => alignTeachingLyrics(profile, lines, {
+    lyrics: [], actualDuration: lines.length * bar + 1, recognizedWords: [{ words }],
+  });
+  assert.deepEqual(align(words), lines.map((line, i) => ({
+    ...line, start: i * bar, end: (i + 1) * bar,
+  })));
+  assert.throws(() => align([{ word: ' ah,', start: 1, end: 1 }]), /只识别到哼唱/);
+  assert.throws(() => align(words.slice(0, 5)), /第 2 行的识别结果与教学歌词不一致/);
+  for (const fields of [{ start: -1 }, { end: NaN }, { end: .3 }, { start: .2, end: .6 }]) {
+    assert.throws(() => align(words.map((w, i) => i === 2 ? { ...w, ...fields } : w)), /第 1 行的识别时间无效/);
+  }
+  const overlap = align(words.map((w, i) => i === 5 ? { ...w, start: bar - .01 } : w));
+  assert.equal(overlap[0].end, overlap[1].start);
+  assert.throws(() => align(words.map((w, i) => i === 5 ? { ...w, start: bar - .25 } : w)), /第 2 行的实唱时间/);
+});
+
+test('several words in one timestamp and a short breath can belong to the same measured bar', () => {
+  const p = songProfile('7-9'), bar = 240 / p.bpm;
+  const lines = Array.from({length:20}, () => ({text:'I feel happy today'}));
+  const words = lines.flatMap((_, i) => [
+    {word:'I feel', start:i*bar, end:(i+.35)*bar},
+    {word:'happy today', start:(i+.35)*bar, end:(i+(i===2 ? .78 : 1))*bar},
+  ]);
+  const rows = alignTeachingLyrics(p,lines,{lyrics:[],actualDuration:20*bar+1,recognizedWords:[{words}]});
+  assert.equal(rows[2].end, rows[3].start);
+  assert.equal(rows.length, 20);
+});
+
+test('a complete recognizable take can be auditioned with its ASR differences, without certifying it', () => {
+  const p = songProfile('7–9 岁');
+  const lyrics = Array.from({length:20}, (_,i) => ({text:['I feel great today','I feel safe to play','I feel loved all day','I feel strong hooray','I feel hope today'][i%5]}));
+  const rows = lyrics.map((l,i) => ({...l,start:i*2.2,end:(i+1)*2.2}));
+  for (const i of [7,17]) rows[i].text='I feel loved day';
+  for (const i of [8,18]) rows[i].text='Loved all day';
+  const audio = {lyrics:rows,actualDuration:45};
+  assert.throws(()=>alignTeachingLyrics(p,lyrics,audio));
+  const review = reviewTeachingTake(p,lyrics,audio);
+  assert.deepEqual(review.differences.map(d=>d.line),[8,9,18,19]);
+  assert.equal(review.differences[1].expected, 'I feel strong hooray');
+  assert.equal(review.differences[1].heard, 'Loved all day');
+  for (const invalid of [rows.slice(1), rows.map(l=>({...l,text:'Ah'})),
+    rows.map((l,i)=>i<5?{...l,text:'wrong section'}:l), rows.map((l,i)=>i===8?{...l,start:0}:l)]) {
+    assert.equal(reviewTeachingTake(p, lyrics, {...audio,lyrics:invalid}),null);
+  }
+});
+
 test('new song uses its generated name, undo restores the previous activity name',()=>{
   const previous=model.createDraft(), candidate=model.createDraft('sunny');
   previous.activityName='Before';

@@ -19,6 +19,25 @@ test('a case library preview with a live backend opens the designed stage for th
   assert.equal(opened, draft);
 });
 
+test('teaching a personal activity opens the game with its published snapshot', () => {
+  const snapshot = { ...cases[0].draft, title:'Published song' };
+  const item = { ...snapshot, title:'Edited song', _publication:{version:2, draft:snapshot} };
+  const handler = app.slice(app.indexOf("case 'entry-teach':"), app.indexOf("case 'entry-delete':"));
+  const render = app.slice(app.indexOf('function render(){'), app.indexOf('\nfunction syncPlayback(){'));
+  let opened;
+  const scope = {
+    el:{dataset:{source:'mine',entry:'my-song'}}, entryData:() => item, entryMeta:() => ({ready:true}),
+    dialog:{close() {}}, classroom:true, classReturn:{preview:false,view:'library'}, musicBackend:{},
+    launch(draft, label) {
+      assert.equal(label, '授课版 V2');
+      vm.runInNewContext(render + '\nrender();', {...scope, d:draft});
+    },
+    openStarlightPreview(draft) { opened = draft; }
+  };
+  vm.runInNewContext("switch ('entry-teach') {" + handler + '}', scope);
+  assert.equal(opened, snapshot);
+});
+
 test('the designed stage uses each saved song and its own questions, masks, timing and singers', () => {
   const scope = vm.createContext({});
   scope.window = scope;

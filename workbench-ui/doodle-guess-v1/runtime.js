@@ -166,6 +166,7 @@
     } catch (error) { fail(error.message); }
     Object.defineProperty(window, '__doodleRuntimeBridge', {value: Object.freeze({
       guess,
+      setTabletInking(active) { send('tablet-inking', {active}); },
       boot() {
         if (state.failed || state.stopped || state.ready) return;
         try {
@@ -246,6 +247,21 @@
       try { config = normalizeConfig(options.config); } catch (error) { configError = error; }
       const cleanups = [];
       const guesses = new Map();
+      const cursorStyles = [];
+      // The driver can place the OS pointer over the classroom toolbar or the outer page.
+      function hidePageCursor(hide) {
+        if (hide === (cursorStyles.length > 0)) return;
+        if (!hide) {
+          for (const style of cursorStyles.splice(0)) style.remove();
+          return;
+        }
+        for (let page = doc; page; page = page.defaultView?.frameElement?.ownerDocument) {
+          const style = page.createElement('style');
+          style.textContent = ':root, :root *, :root *::before, :root *::after, :root *::backdrop { cursor: none !important }';
+          page.head.appendChild(style);
+          cursorStyles.push(style);
+        }
+      }
       function cancelGuesses() {
         for (const pending of guesses.values()) pending.controller.abort();
         guesses.clear();
@@ -274,6 +290,7 @@
         try { frame?.contentWindow?.postMessage({type: MESSAGE_TYPE, channel, command, ...extra}, '*'); } catch (_) {}
       }
       function cleanup() {
+        hidePageCursor(false);
         controller.abort();
         cancelGuesses();
         if (timer !== null) env.clearTimeout(timer);
@@ -317,7 +334,10 @@
       function checkVisibility() {
         const hidden = doc.hidden || host.hidden || !!host.closest?.('[hidden], [aria-hidden="true"]') ||
           (typeof host.getClientRects === 'function' && host.getClientRects().length === 0);
-        if (!visible || hidden) cancelGuesses();
+        if (!visible || hidden) {
+          hidePageCursor(false);
+          cancelGuesses();
+        }
         post('visibility', {visible: visible && !hidden});
       }
       defer(async () => {
@@ -345,7 +365,9 @@
             const data = event.data;
             if (destroyed || !frame || event.source !== frame.contentWindow || !data ||
                 data.type !== MESSAGE_TYPE || data.channel !== channel) return;
-            if (data.status === 'guess') {
+            if (data.status === 'tablet-inking') {
+              hidePageCursor(data.active === true && ready && visible && !doc.hidden && !!host.getClientRects().length);
+            } else if (data.status === 'guess') {
               void processGuess(data);
             } else if (data.status === 'cancel-guess') {
               const pending = guesses.get(data.slot);
@@ -372,6 +394,7 @@
             }
           });
           listen(doc, 'visibilitychange', checkVisibility);
+          listen(env, 'pagehide', () => hidePageCursor(false));
           if (env.MutationObserver) {
             observer = new env.MutationObserver(checkVisibility);
             for (let node = host; node; node = node.parentElement) {

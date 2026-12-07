@@ -128,6 +128,7 @@ export async function POST(request: NextRequest) {
     // 4. 准备 N8N 调用参数
     const n8nPayload = {
       workflow_type: isYogaBackdrop ? 'scene' : workflow_type,
+      ...(isYogaBackdrop ? { scheduling_group: 'yoga' } : {}),
       prompt: effectivePrompt,
       negative_prompt: effectiveNegativePrompt,
       width,

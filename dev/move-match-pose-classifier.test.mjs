@@ -28,6 +28,16 @@ function oneLeg() {
 }
 const is = (a, gesture, status, options = {}) => assert.equal(evaluate(a, { gesture, ...options }).status, status);
 
+test('leg lift distinguishes a bent lifted foot from hip tilt and missing knees', () => {
+  const a = body();
+  for (const i of [23,25,27]) a[i].y -= .07;
+  assert.equal(evaluate(a, { gesture: 'legLift' }).neutral, true);
+  a[28] = point(.65,.74);
+  assert.equal(evaluate(a, { gesture: 'legLift' }).side, 'right');
+  a[25].visibility = 0;
+  is(a, 'legLift', 'missing');
+});
+
 test('left/right use anatomical landmark IDs, including a mirrored camera image', () => {
   for (const side of ['left','right']) {
     const a=raised(side);
@@ -71,10 +81,23 @@ test('a single visible raise works with the other arm cropped, even if the wrist
   is(both,'both','matched'); is(both,'left','adjust'); is(both,'right','adjust');
 });
 
-test('squat requires two bent knees and visible lower body; standing and a single bent leg fail', () => {
+test('squat requires bilateral hip and knee evidence; standing and a single bent leg fail', () => {
   is(crouched(),'squat','matched');is(body(),'squat','adjust');is(oneLeg(),'squat','adjust');
-  for (const i of [23,24,25,26,27,28]) { const a=crouched();a[i].visibility=.1;is(a,'squat','missing'); }
-  const upperOnly=crouched();upperOnly[27].y=1.2;upperOnly[28].y=1.2;is(upperOnly,'squat','missing');
+  for (const i of [23,24,25,26]) { const a=crouched();a[i].visibility=.1;is(a,'squat','missing'); }
+  const cropped=crouched();cropped[27].y=1.2;cropped[28].y=1.2;is(cropped,'squat','matched');
+  cropped[25].y=1.2;cropped[26].y=1.2;is(cropped,'squat','missing');
+});
+
+test('front-facing squat has shortened thighs even when both knees project as straight lines', () => {
+  const a=body();
+  a[23].y=a[24].y=.62;
+  a[25].y=a[26].y=.73;
+  is(a,'squat','matched');
+  a[25].visibility=.32;is(a,'squat','matched');
+  a[27]=a[28]=null;is(a,'squat','matched');
+  a[26].y=.82;is(a,'squat','adjust'); // staggered knees in a lunge
+  a[26].y=.73;a[26].visibility=.12;is(a,'squat','missing');
+  const leaning=body();leaning[11].y=leaning[12].y=.45;is(leaning,'squat','adjust');
 });
 
 test('seated squat is hands on the lap, with no ankle requirement or standing-squat substitution', () => {

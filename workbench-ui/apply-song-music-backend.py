@@ -518,13 +518,22 @@ def music_case_preview(text):
     start = text.index("// Project the saved activity" if "function starlightCasePreview(" in text else "// Preview receives only selected activities")
     end = text.index("\nlet renderedView=", start)
     text = text[:start] + adapter + text[end:]
-    old_guard = "if(classroom&&classReturn?.preview"
-    new_guard = old_guard + "&&(!musicBackend||classReturn.view==='library')){openStarlightPreview"
-    if new_guard not in text:
-        text = text.replace(old_guard + "&&!musicBackend){openStarlightPreview", old_guard + "){openStarlightPreview")
-        text = replace(text, old_guard + "){openStarlightPreview", new_guard)
+    guard = "if(classroom&&classReturn&&(!classReturn.preview||!musicBackend||classReturn.view==='library')){openStarlightPreview"
+    if guard not in text:
+        text, count = re.subn(r"if\(classroom&&classReturn\?\.preview[^\n{]*\)\{openStarlightPreview", guard, text, count=1)
+        if count != 1:
+            raise ValueError("Missing music classroom renderer")
     old_switch = "if(openStarlightPreview.active){openStarlightPreview.active.requestExit();return false;}"
-    return text.replace(old_switch, "if(openStarlightPreview.active){if(classReturn?.view==='library')openStarlightPreview.active.close();else{openStarlightPreview.active.requestExit();return false;}}")
+    library_switch = "if(openStarlightPreview.active){if(classReturn?.view==='library')openStarlightPreview.active.close();else{openStarlightPreview.active.requestExit();return false;}}"
+    teaching_switch = "if(openStarlightPreview.active){if(classReturn.preview&&classReturn.view!=='library'){openStarlightPreview.active.requestExit();return false;}openStarlightPreview.active.close();if(classroom)return false;}"
+    text = text.replace(old_switch, teaching_switch).replace(library_switch, teaching_switch)
+    if "openStarlightPreview.active?.dispose();" not in text:
+        text = replace(text, "const source=classReturn;classReturn=null;", "openStarlightPreview.active?.dispose();const source=classReturn;classReturn=null;")
+        text = replace(text, "enterClass(pending.data,false,pending.label)", "enterClass(pending.data,false,pending.label,{resume,gameState:resume?pending.session?.gameState:null})")
+        text = replace(text, "classSession=preview?null:{id:", "classSession=preview?null:{resuming:options.resume,gameState:options.gameState,id:")
+        text = replace(text, "recSeconds=0;resetAnswer();render();window.scrollTo", "recSeconds=0;resetAnswer();if(!options.resume)render();window.scrollTo")
+        text = replace(text, "sessions[classSession.id]={...progress,updatedAt:", "sessions[classSession.id]={...progress,gameState:classSession.gameState,updatedAt:")
+    return text
 
 
 def seekable_music_audio(text):
@@ -669,8 +678,11 @@ def poppy_model(text):
     start = '  const poppyActions =' if '  const poppyActions =' in text else '  const instrumentCatalog='
     data = (MUSIC_UI / 'poppy-actions.json').read_text().strip()
     text = section(text, start, '  const instrumentCatalog=', '  const poppyActions = ' + data + ';\n' + (MUSIC_UI / 'poppy-model.js').read_text())
-    text = text.replace("if(type==='action' && d.placements?.[line]?.beatActions){",
-                        "if(type==='action' && (d.placements?.[line]?.beatActions || moverSelection(d.placements?.[line],'actions').length<=4)){")
+    for condition in ("if(type==='action' && d.placements?.[line]?.beatActions){",
+                      "if(type==='action' && (d.placements?.[line]?.beatActions || moverSelection(d.placements?.[line],'actions').length<=4)){"):
+        text = text.replace(condition, "if(type==='action'){")
+    text = text.replace("    const values=value===null?[]:Array.isArray(value)?value:current[key].includes",
+                        "    if(type==='action')current.actions=beatSlots(d,line).filter(Boolean);\n    const values=value===null?[]:Array.isArray(value)?value:current[key].includes") if "current.actions=beatSlots(d,line)" not in text else text
     if 'const model={moverActions,' in text:
         return text
     text = replace(text, 'const model={', 'const model={moverActions,')
@@ -700,11 +712,20 @@ def poppy_catalog(text):
 
 
 def poppy_editor(text):
-    text = text.replace("整首按 ABAB 填入四拍，相邻两行使用不同动作", "每句四拍使用四个不同动作，相邻两句的动作也不同")
+    for after in ("if(!inlineRemove)", "moverClassRow=row"):
+        text = text.replace("M.assign(d,row,type,value);" + after,
+                            "if(!assignMoverFromUi(row,type,value))return;" + after)
+    text = text.replace("moverBeatStrip()+window.WBMoverClassroom.render({draft:d,",
+                        "(moverClassView==='arrange'?moverBeatStrip(moverClassRow):'')+window.WBMoverClassroom.render({draft:d,renderActionSlots:moverBeatStrip,")
+    text = text.replace("${beatSlotEditor(i)}${!d.placements?.[i]?.beatActions && placement.actions.length>4?slot('action'):''}", "${beatSlotEditor(i)}")
+    for old in ("整首按 ABAB 填入四拍，相邻两行使用不同动作", "每句四拍使用四个不同动作，相邻两句的动作也不同"):
+        text = text.replace(old, "整首歌曲使用同一对动作，每句按 1、2、1、2 排列")
+    text = text.replace("isDuplicate:(row,type,value)=>M.moverPlacements(d)[row]?.[type==='action'?'actions':'instruments'].includes(value),onDrop:(row,type,value)=>applyPreparedPlacement({dataset:{row:String(row),type,value}},false,false,true)",
+                        "isDuplicate:(row,type,value)=>type==='instrument' && M.moverPlacements(d)[row]?.instruments.includes(value),onDrop:dropMoverPlacement")
     text = text.replace("choices=library[key],managing=", "choices=type==='action' && character==='poppy' ? [...library[key]].sort((a,b)=>Number(!!actions.find(item=>item.id===b)?.description)-Number(!!actions.find(item=>item.id===a)?.description)) : library[key],managing=")
     text = text.replace('<h2 id="mover-score-heading">歌词</h2>', '<h2 id="mover-score-heading">歌词与动作</h2>')
     text = text.replace("B('一键添加动作','fill-beat-slots','small primary',d.lines.length?'':'disabled')",
-                        "B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title=\"每句四拍使用四个不同动作，相邻两句的动作也不同\"')")
+                        "B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title=\"整首歌曲使用同一对动作，每句按 1、2、1、2 排列\"')")
     if "const availableActions=()=>M.moverActions(d);" in text:
         return text
     text = replace(text, 'const actions=M.actionCatalog,', 'const availableActions=()=>M.moverActions(d);\nconst actions=M.actionCatalog,')
@@ -715,8 +736,31 @@ def poppy_editor(text):
     text = replace(text, "modal(isAction?characterName(character)+' · '+actionName(value):value,", """const details=isAction && character==='poppy' && actions.find(a=>a.id===value)?.description;
   modal(isAction?characterName(character)+' · '+actionName(value):value,""")
     text = replace(text, "${isAction?roleImage(character,value):instrumentImage(value)}</div>", """${isAction?roleImage(character,value):instrumentImage(value)}</div>${details?'<p class="mover-pose-description"><strong>'+E(value)+'</strong> · '+E(details)+'</p>':''}""")
-    text = replace(text, "${d.placements?.[i]?.beatActions || d.beatCount || d.moverSlots ? beatSlotEditor(i) : slot('action')}", "${beatSlotEditor(i)}${!d.placements?.[i]?.beatActions && placement.actions.length>4?slot('action'):''}")
+    text = replace(text, "${d.placements?.[i]?.beatActions || d.beatCount || d.moverSlots ? beatSlotEditor(i) : slot('action')}", "${beatSlotEditor(i)}")
     return text
+
+
+def music_recording_review(text):
+    if 'function showUnrecordedLyrics(' in text:
+        return text
+    text = replace(text, 'async function generateSong(repeat=false) {', '''function showUnrecordedLyrics() {
+  const preview=d.generatedPreview, draft=preview.lyricDraft;
+  modal('歌词已生成，录音未完成',`<h2>${E(draft.title)}</h2><p role="alert">${E(preview.recordingError)}</p><ol>${draft.song.lyrics.map(line=>`<li>${E(line.text)}</li>`).join('')}</ol>`,
+    B('返回创作条件','ai')+B('保留歌词，重新演唱','ai-retry-recording','primary'),'creation-dialog');
+}
+async function generateSong(repeat=false,retryRecording=false) {''')
+    text = replace(text, 'M,d,conditions,{signal:controller.signal,onProgress:',
+                   'M,d,conditions,{lyricDraft:retryRecording?d.generatedPreview.lyricDraft:undefined,signal:controller.signal,onProgress:')
+    text = replace(text, "if(run===creationRun&&dialog.open)modal('歌曲生成未完成'", """if(run!==creationRun||!dialog.open)return;
+      if(e.lyricDraft){d.generatedPreview={conditions:clone(conditions),lyricDraft:e.lyricDraft,recordingError:e.message};mark();render();showUnrecordedLyrics();}
+      else modal('歌曲生成未完成'""")
+    text = replace(text, 'if(!d.generatedPreview)return;\n  const c=pendingCreation=',
+                   'if(!d.generatedPreview)return;\n  if(d.generatedPreview.lyricDraft){showUnrecordedLyrics();return;}\n  const c=pendingCreation=')
+    text = replace(text, "case 'ai-regenerate':generateSong(true);break;", "case 'ai-regenerate':generateSong(true);break;\ncase 'ai-retry-recording':generateSong(true,true);break;")
+    text = replace(text, "<h3>完整歌词</h3>", """<h3>${candidate.recordingReview?'录音转写歌词':'完整歌词'}</h3>""")
+    text = replace(text, '<div class="result-lyrics">', '''${candidate.recordingReview?`<div class="notice"><strong>这版录音需要试听核对</strong><p>下方按录音转写分句，每句四拍尚未确认。</p>${candidate.recordingReview.differences.length?`<ul>${candidate.recordingReview.differences.map(row=>`<li>第 ${row.line} 句 · 原稿「${E(row.expected)}」 · 转写「${E(row.heard)}」</li>`).join('')}</ul>`:''}</div>`:''}<div class="result-lyrics">''')
+    return replace(text, "B(chosenSong?'使用并替换当前歌曲':'使用这首歌','use-generated','primary')",
+                   "B(candidate.recordingReview?(chosenSong?'核对后替换当前歌曲':'核对后使用这版录音'):(chosenSong?'使用并替换当前歌曲':'使用这首歌'),'use-generated','primary')")
 
 
 def music_names(text):
@@ -751,7 +795,8 @@ def fixed_beats(text):
     text = section(text, start, 'function highlightedLyric(', form)
     source = (MUSIC_UI / 'beat-slots.js').read_text()
     if 'let beatArrangementUndo;' in text:
-        return section(text, 'let beatArrangementUndo;', 'function moverClassroomBody(', source)
+        text = section(text, 'let beatArrangementUndo;', 'function moverClassroomBody(', source)
+        return text.replace("case 'mover-prep-remove':applyPreparedPlacement(el,false,true);break;", "case 'mover-prep-remove':applyPreparedPlacement(el,false,true);break;\ncase 'mover-beat-remove':clearMoverBeat(Number(el.dataset.row),Number(el.dataset.beat));break;")
     existing = 'function beatSlots(character)' in text
     if existing:
         text = section(text, 'function beatSlots(character)', 'function moverClassroomBody(', source)
@@ -801,6 +846,7 @@ def patch(module, document):
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
         return script(document, 'song/app.js', lambda body: case_removal(module, song_activity_language(body)))
     if module == 'music':
+        document = script(document, 'mover-prep-drag.js', lambda _: '\n' + (MUSIC_UI / 'mover-prep-drag.js').read_text())
         document = script(document,'model.js',lambda body: poppy_model(beat_model(body)))
         document = script(document,'catalog.js',poppy_catalog)
         document = script(document,'library.js',music_names)
@@ -808,6 +854,11 @@ def patch(module, document):
             'const values=valuesFor(index,kind),title=titleFor(kind);',
             "const beats=kind==='action' && placements[index]?.beatActions;\n        const values=beats||valuesFor(index,kind),title=titleFor(kind);").replace(
             '${assetFor(kind,value)}</span><span class="mover-score-name">${E(labelFor(kind,value))}', """${value?assetFor(kind,value):''}</span><span class="mover-score-name">${E(value?labelFor(kind,value):'待填')}"""))
+        document = script(document, 'mover-classroom.js', lambda text: text.replace(
+            "const media=(index,kind)=>{\n        const beats=",
+            "const media=(index,kind)=>{\n        if(kind==='action' && options.renderActionSlots)return options.renderActionSlots(index);\n        const beats=").replace(
+            "${performanceGroup('action')}${performanceGroup('instrument')}",
+            "${options.renderActionSlots?options.renderActionSlots(row):performanceGroup('action')}${performanceGroup('instrument')}"))
         document = script(document,'version-core.js',lambda text: text.replace(
             'const library=Object.fromEntries(Object.entries(catalog)', 'const library=globalThis.WB?.moverLibrary ? globalThis.WB.moverLibrary(result) : Object.fromEntries(Object.entries(catalog)').replace(
             'delete result.moverLibrary;\n', 'delete result.moverLibrary;delete result.moverCatalogVersion;delete result.poppyLibrarySelection;\n').replace(
@@ -822,5 +873,6 @@ def patch(module, document):
         if 'WBExampleSearchText' not in document:
             document = script(document, 'library.js', lambda body: replace(body, "(!query.trim()||[meta.title,",
                 "(!query.trim()||[meta.source==='library'?root.WBExampleSearchText?.('entry',meta.id,meta.title,meta.goal,meta.kindName):'',meta.title,"))
-        return script(document, 'app.js', lambda body: poppy_editor(fixed_beats(music_work_removal(case_removal(module, music_case_preview(body))))))
+        document = script(document, 'app.js', lambda body: poppy_editor(fixed_beats(music_work_removal(case_removal(module, music_case_preview(body))))))
+        return script(document, 'app.js', music_recording_review)
     raise ValueError(f"Unsupported song/music module: {module}")

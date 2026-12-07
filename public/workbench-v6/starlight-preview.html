@@ -5524,7 +5524,40 @@ body.reduce-motion .hunter-victory .award-collection-item {animation:none!import
 body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subtitle) {white-space:normal;overflow-wrap:anywhere}
 @media(min-width:961px){body[data-case-preview] .journey-prologue h1 {width:max-content;max-width:65vw}}
 </style>
-<style>.stage-beat-rings{position:absolute;z-index:3;bottom:2%;left:0;right:0;display:flex;justify-content:center;gap:1rem}.stage-beat-rings span{display:grid;place-items:center;background:#fff5e9;color:#432a50;border:3px solid #d0bce1;border-radius:50%;min-width:64px;padding:5px;transition:transform .12s}.stage-beat-rings svg,.stage-beat-rings img{width:56px;height:50px;object-fit:contain}.stage-beat-rings .on{background:#ffda69;border-color:#a45136;transform:scale(1.23)}@media(prefers-reduced-motion:reduce){.stage-beat-rings .on{transform:none}}</style><style>#teacher-fullscreen,[data-star-action="fullscreen"]{display:none!important}</style></head>
+<style>
+.cmp-arranger [data-kind="action"] .cmp-group-items {
+  flex:1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;
+}
+.cmp-action-slot {display:grid; grid-template-rows:auto 1fr; gap:4px; min-width:0; width:min(var(--cmp-tile-width),100%)}
+.cmp-slot-number {font-size:12px; font-weight:750; color:#745975; text-align:center}
+.cmp-arranger .cmp-action-slot :is(.cmp-group-add,.cmp-item-tile) {width:100%; min-width:0; min-height:88px; height:100%}
+.cmp-arranger .cmp-action-slot .cmp-item-art {height:58px; flex-basis:58px}
+.cmp-arranger [data-kind="action"] {width:min(100%,460px)}
+.cmp-performance .ms-actions {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch;
+  width:min(100%,840px); gap:clamp(5px,1.2vw,16px); padding:18px 10px 0;
+}
+.cmp-performance .ms-action {
+  max-width:none; border:2px solid #bca7bf; border-radius:16px; padding:6px;
+  background:#f8f0f8; color:#49364f; transition:transform .2s ease,background .2s,border-color .2s;
+}
+.ms-slot-number {
+  display:grid; place-items:center; width:24px; height:24px; border-radius:50%;
+  background:#e9ddea; color:#695373; font-size:.85rem; font-weight:800;
+}
+.ms-action[aria-current="step"] .ms-slot-number {background:#744115;color:white}
+.cmp-performance .ms-action-art {height:clamp(52px,10vw,136px); align-items:center}
+.cmp-performance .ms-action-art :is(img,svg,.ms-art) {height:100%; max-width:100%; object-fit:contain}
+.cmp-performance .ms-action:not([data-action]) .ms-action-art svg {width:28%;color:#977b9a}
+.ms-action b {font-size:clamp(12px,1.4vw,18px);overflow-wrap:anywhere}
+.cmp-performance .ms-action[aria-current="step"] {
+  background:#fff0b4; border-color:#e59a2e; color:#493016; box-shadow:0 0 0 3px #ffc65a; transform:translateY(-5px);
+}
+.cmp-performance[data-quiet="true"] .ms-action {transition:none;transform:none}
+@media(prefers-reduced-motion:reduce) {
+  .cmp-performance .ms-action,.cmp-performance .ms-action[aria-current="step"] {transition:none;transform:none}
+}
+</style><style>#teacher-fullscreen,[data-star-action="fullscreen"]{display:none!important}</style></head>
 <body>
   <a href="#main-content" class="skip-link">跳到活动内容</a>
   <main id="main-content" tabindex="-1"></main>
@@ -5545,10 +5578,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   document.body.style.setProperty('--selected-stage-count',Math.max(1,S.journey.count));
   // No persistent storage key in preview mode.
   const initial={stageStatus:{lyrics:false,composer:false,echo:false,star:false},lyrics:{answers:{},solved:{},hints:{},current:0},composer:{character:'Poppy',lines:{}},echo:{masks:{},firstLetter:true,mode:'prepare',current:0},star:{current:0,mirror:true,source:'teacher'},settings:{sound:true,motion:true,speed:1,volume:.8},lastRoute:'map'};
-  // Embedded preview starts clean and never reads persisted classroom progress.
-  let stored=null;
   S.state=JSON.parse(JSON.stringify(initial));
-  if(stored&&typeof stored==='object')for(const key of Object.keys(initial)){if(stored[key]&&typeof initial[key]==='object')S.state[key]={...initial[key],...stored[key]};else if(typeof stored[key]===typeof initial[key])S.state[key]=stored[key];}
   S.data={
     lines:[
       {id:'l1',text:'Good morning friends, the sun is bright.'},
@@ -5570,6 +5600,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     S.data.instruments=activity.instruments;
     S.restoreArrangement=()=>Object.assign(S.state,JSON.parse(JSON.stringify(activity.state)));
     S.restoreArrangement();
+    if(activity.resumeState)Object.assign(S.state,JSON.parse(JSON.stringify(activity.resumeState)));
   }
   S.data.title=activity?.title??'A Sunny Day';
   S.escapeHTML=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -5577,7 +5608,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     const words=S.data.title.trim().split(/\s+/),last=words.pop();
     return [S.escapeHTML(words.join(' ')),'<span>'+S.escapeHTML(last)+'</span>'].filter(Boolean).join(' ');
   };
-  S.save=()=>{const el=document.getElementById('save-status');if(el)el.textContent='本次预览 · 临时进度';};
+  S.progressLabel=()=>activity?.saveGame?'课堂进度':'本次预览 · 临时进度';
+  S.save=()=>activity?.saveGame?.(S.state);
   let toastTimer;
   S.toast=(message)=>{const el=document.getElementById('toast');el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3400);};
   let modalCleanup=null;
@@ -7652,8 +7684,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   var performance = false;
   var speechHandle = null;
   var token = 0;
-  var cueTimer = null;
-  var cueIndex = 0;
+  var cueIndex = -1;
   var dragPayload = null;
   var speed = 1;
   var volume = 0.85;
@@ -7708,14 +7739,12 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   }
   function stop(keepPaused) {
     token += 1;
-    window.clearInterval(cueTimer);
-    cueTimer = null;
     if (speechHandle && typeof speechHandle.cancel === 'function') speechHandle.cancel();
     else if (S.stopAudio) S.stopAudio();
     speechHandle = null;
     playing = false;
     paused = !!keepPaused;
-    cueIndex = 0;
+    cueIndex = -1;
   }
   function stopPlayback() {
     stop();
@@ -7739,59 +7768,68 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     pacing = 'auto';
     stageQuietPreference = null;
   }
-  function seed() {
-    var st = state();
-    if (st.initialized) return;
-    st.initialized = true;
-    var available = S.data.actions || [];
-    var patterns = [/挥手|wave/i, /画圆|circle/i, /举起|伸|arms|reach/i, /挥手|wave/i, /拍手|clap/i, /呼吸|breath|微笑|smile/i];
-    lines().forEach(function (line, index) {
-      if (Array.isArray(st.lines[line.id]) && st.lines[line.id].length) return;
-      var pattern = patterns[index] || /wave/i;
-      var a = available.find(function (item) { return pattern.test(item.label + ' ' + item.en + ' ' + item.id); });
-      if (a) st.lines[line.id] = [{ uid: uid(), type: 'action', id: a.id }];
+  const slotCount = 4;
+  function actionSlots(lineId) {
+    const slots = Array(slotCount).fill(null);
+    for (const item of items(lineId)) {
+      if (item.type === 'action' && Number.isInteger(item.slot) && item.slot >= 0 && item.slot < slotCount) slots[item.slot] = item;
+    }
+    return slots;
+  }
+  function initializeSlots() {
+    const composer = state();
+    if (composer.fixedSlots) return;
+    lines().forEach((line, index) => {
+      const original = items(line.id);
+      const saved = S.caseActivity?.beatScore?.rows?.[index]?.slots;
+      const ids = saved || original.filter(item => item.type === 'action').map(item => item.id);
+      const actions = ids.slice(0, slotCount).flatMap((id, slot) =>
+        id ? [{uid:uid(), type:'action', id, slot}] : []);
+      composer.lines[line.id] = actions.concat(original.filter(item => item.type !== 'action'));
     });
-    persist();
+    composer.fixedSlots = true;
   }
-  function duplicateAction(lineId, type, id) {
-    if (type !== 'action' || !items(lineId).some(item => item.type === 'action' && item.id === id)) return false;
-    announce('这一句已使用该动作，请选择其他动作。');
-    return true;
-  }
-  function add(type, id, lineId) {
+  function add(type, id, lineId, slot) {
     if (!catalog(type).some(function (item) { return item.id === id; }) || !selectLineForEdit(lineId)) return;
-    if (duplicateAction(lineId, type, id)) return;
-    items(lineId).push({ uid: uid(), type: type, id: id });
+    const item = {uid:uid(), type, id};
+    if (type === 'action') {
+      const slots = actionSlots(lineId);
+      const dest = slot ?? slots.indexOf(null);
+      if (dest < 0 || dest >= slotCount) {
+        announce('四拍已填满，请将动作拖到要替换的动作位。');
+        return;
+      }
+      if (slots[dest]) items(lineId).splice(items(lineId).indexOf(slots[dest]), 1);
+      item.slot = dest;
+    }
+    items(lineId).push(item);
     saveAndPaint();
     announce('已将“' + material(type, id).label + '”放入第 ' + (lines().findIndex(function (line) { return line.id === lineId; }) + 1) + ' 句。');
   }
   function autoArrangeActions() {
     var lyricLines = lines();
     var pool = Array.from(new Set(catalog('action').map(action => action.id)));
-    if (!lyricLines.length || pool.length < (lyricLines.length === 1 ? 4 : 8)) return;
+    if (!lyricLines.length || pool.length < 2) return;
     stop();
     var composer = state();
-    previousArrangement = {lines: composer.lines, useArrangedBeats: composer.useArrangedBeats};
+    previousArrangement = composer.lines;
     var arrangement = {...composer.lines};
-    var previous = [];
+    const first = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const second = pool[Math.floor(Math.random() * pool.length)];
+    const slots = [first, second, first, second];
     for (var line of lyricLines) {
-      var choices = pool.filter(id => !previous.includes(id));
-      var slots = Array.from({length:4}, () => choices.splice(Math.floor(Math.random() * choices.length), 1)[0]);
-      var actions = slots.map(id => ({uid:uid(), type:'action', id}));
+      var actions = slots.map((id, slot) => ({uid:uid(), type:'action', id, slot}));
       var instruments = (composer.lines[line.id] || []).filter(item => item.type !== 'action');
       arrangement[line.id] = actions.concat(instruments);
-      previous = slots;
     }
     composer.lines = arrangement;
-    composer.useArrangedBeats = true;
     saveAndPaint(true);
-    announce('已为 ' + lyricLines.length + ' 句歌词各编排 4 拍动作。');
+    announce('已为 ' + lyricLines.length + ' 句歌词按 A、B、A、B 编排动作。');
   }
   function undoArrangement() {
     if (!previousArrangement) return;
     stop();
-    state().lines = previousArrangement.lines;
-    state().useArrangedBeats = previousArrangement.useArrangedBeats;
+    state().lines = previousArrangement;
     saveAndPaint();
     host.querySelector('[data-cmp="auto-arrange"]').focus({preventScroll:true});
     announce('已撤销本次动作编排。');
@@ -7800,17 +7838,30 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var list = items(lineId), index = list.findIndex(function (item) { return item.uid === itemUid; });
     if (index === -1) return;
     if (!selectLineForEdit(lineId)) return;
-    var type = list[index].type;
+    var {type, slot} = list[index];
     list.splice(index, 1);
     saveAndPaint();
-    focusAdd(lineId, type);
+    focusAdd(lineId, type, slot);
     announce('已移除素材。');
   }
-  function moveItem(sourceId, targetId, itemUid, index) {
+  function moveItem(sourceId, targetId, itemUid, index, slot) {
     var source = items(sourceId), from = source.findIndex(function (item) { return item.uid === itemUid; });
     if (from < 0) return;
     if (!selectLineForEdit(targetId)) return;
-    if (sourceId !== targetId && duplicateAction(targetId, source[from].type, source[from].id)) return;
+    if (source[from].type === 'action') {
+      const slots = actionSlots(targetId);
+      const dest = slot ?? slots.indexOf(null);
+      if (dest < 0 || dest >= slotCount || (sourceId !== targetId && slots[dest])) {
+        announce('请拖到目标句的空动作位。');
+        return;
+      }
+      const action = source[from];
+      if (slots[dest]) slots[dest].slot = action.slot;
+      action.slot = dest;
+      if (sourceId !== targetId) items(targetId).push(source.splice(from, 1)[0]);
+      saveAndPaint();
+      return;
+    }
     var item = source.splice(from, 1)[0], target = items(targetId);
     var requestedIndex = index;
     if (sourceId === targetId && requestedIndex != null && requestedIndex > from) requestedIndex -= 1;
@@ -7822,6 +7873,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   function reorder(lineId, itemUid, amount) {
     var list = items(lineId), from = list.findIndex(function (item) { return item.uid === itemUid; });
     if (from < 0) return;
+    if (list[from].type === 'action') {
+      moveItem(lineId, lineId, itemUid, null, list[from].slot + amount);
+      return;
+    }
     var peers = list.filter(function (item) { return item.type === list[from].type; });
     var peerIndex = peers.findIndex(function (item) { return item.uid === itemUid; });
     var neighbour = peers[peerIndex + amount];
@@ -7854,10 +7909,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     });
     if (replacement) replacement.focus({ preventScroll: true });
   }
-  function focusAdd(lineId, type, reveal) {
+  function focusAdd(lineId, type, slot, reveal) {
     if (!host || performance) return;
     var button = Array.from(host.querySelectorAll('[data-cmp="add-to-line"]')).find(function (node) {
-      return node.dataset.lineId === lineId && node.dataset.type === type;
+      return node.dataset.lineId === lineId && node.dataset.type === type && (slot == null || Number(node.dataset.index) === slot);
     });
     if (button) {
       button.focus({ preventScroll: true });
@@ -7884,18 +7939,22 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var addLabel = ready ? '放入“' + material(type, selected.id).label + '”' : '添加' + label;
     return '<section class="cmp-material-group" data-kind="' + type + '" data-drop-type="' + type + '" data-drop-line="' + e(line.id) +
       '" aria-label="第' + (index + 1) + '句' + label + '"><span class="cmp-group-label">' + label + '</span><div class="cmp-group-items">' +
-      group.map(function (item, itemIndex) { return itemMarkup(item, itemIndex, group, line.id, list.indexOf(item)); }).join('') +
+      (type === 'action' ? actionSlots(line.id).map((item, slot, slots) => {
+        const content = item ? itemMarkup(item, slot, slots, line.id, list.indexOf(item)) :
+          '<button type="button" class="cmp-group-add" data-cmp="add-to-line" data-line-id="' + e(line.id) + '" data-type="action" data-index="' + slot +
+          '" aria-label="第' + (index+1) + '句动作位' + (slot+1) + '，添加动作">' + icon('plus', 20) + '</button>';
+        return '<div class="cmp-action-slot" data-index="' + slot + '"><span class="cmp-slot-number">' + (slot+1) + '</span>' + content + '</div>';
+      }).join('') : group.map(function (item, itemIndex) { return itemMarkup(item, itemIndex, group, line.id, list.indexOf(item)); }).join('') +
       '<button type="button" class="cmp-group-add' + (ready ? ' is-ready' : '') + '" data-cmp="add-to-line" data-line-id="' + e(line.id) + '" data-type="' + type +
-      '" aria-label="为第' + (index + 1) + '句' + e(addLabel) + '" title="' + e(addLabel) + '">' + icon('plus', 23) + '</button></div></section>';
+      '" aria-label="为第' + (index + 1) + '句' + e(addLabel) + '" title="' + e(addLabel) + '">' + icon('plus', 23) + '</button>') + '</div></section>';
   }
   function editorMarkup() {
     var arranged = lines().filter(function (line) { return items(line.id).length; }).length;
-    var required = lines().length === 1 ? 4 : 8;
     var available = new Set(catalog('action').map(action => action.id)).size;
-    var unavailable = !lines().length ? '请先添加歌词' : available < required ? '至少需要 ' + required + ' 个不同动作' : '';
+    var unavailable = !lines().length ? '请先添加歌词' : available < 2 ? '至少需要两个动作' : '';
     return '<header class="cmp-score-heading"><div class="cmp-score-heading-copy"><h2>歌词</h2><span class="cmp-score-count">' +
       lines().length + ' 句歌词 · 已编排 ' + arranged + ' 句</span></div><div class="cmp-score-tools">' +
-      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '每句四拍使用四个不同动作，相邻两句的动作也不同') + '"' +
+      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '整首歌曲使用同一对动作，每句按 A、B、A、B 排列') + '"' +
       (unavailable ? ' disabled' : '') + '>一键添加动作</button>' +
       (previousArrangement ? '<button type="button" class="button secondary" data-cmp="undo-arrangement">撤销编排</button>' : '') + '</div></header>' +
       '<div class="cmp-score-lines" role="list">' + (lines().length ? lines().map(function (line, index) {
@@ -7927,21 +7986,21 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
           (isSelected ? '<span class="cmp-material-check" aria-hidden="true">' + icon('check', 11) + '</span>' : '') + '</button>';
       }).join('') + '</div>';
   }
-  function addToLine(lineId, type) {
+  function addToLine(lineId, type, slot) {
     var index = lines().findIndex(function (line) { return line.id === lineId; });
     if (index < 0 || (type !== 'action' && type !== 'instrument')) return;
     selectLineForEdit(lineId);
     pendingPlacement = null;
     if (selected && selected.type === type) {
-      add(selected.type, selected.id, lineId);
+      add(selected.type, selected.id, lineId, slot);
       return;
     }
     selected = null;
     libraryType = type;
-    pendingPlacement = { lineId: lineId, type: type };
+    pendingPlacement = {lineId, type, slot};
     paintEditor();
     paintLibrary();
-    announce('请在素材库选择' + (type === 'action' ? '动作' : '乐器') + '，再点击第 ' + (index + 1) + ' 句的“＋”放入。');
+    announce('请在素材库选择' + (type === 'action' ? '动作' : '乐器') + '。');
     var library = host && host.querySelector('[data-cmp-library]');
     var first = library && library.querySelector('.cmp-material');
     if (first) {
@@ -8006,7 +8065,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<div class="module-header-actions"><button type="button" class="button primary cmp-open-show module-primary-action" data-cmp="performance">' + icon('play', 18) + ' 进入演示</button></div></header>' +
       '<div class="cmp-score-workspace"><section class="cmp-score-card panel" data-cmp-editor aria-label="整曲歌词编排">' + editorMarkup() + '</section>' +
       '<aside class="cmp-library" data-cmp-library aria-label="动作与乐器素材库">' + libraryMarkup() + '</aside></div>' +
-      '<div class="cmp-bottom"><p data-cmp-live role="status" aria-live="polite">编排仅在本次预览中保留。</p><button type="button" class="button ghost" data-cmp="complete">' + icon('check', 17) + ' 教师确认完成本关</button></div></div>';
+      '<div class="cmp-bottom"><p data-cmp-live role="status" aria-live="polite">' + (S.caseActivity?.saveGame?'编排随课堂进度保存。':'编排仅在本次预览中保留。') + '</p><button type="button" class="button ghost" data-cmp="complete">' + icon('check', 17) + ' 教师确认完成本关</button></div></div>';
   }
   function stageIsQuiet() {
     if (S.state.settings && S.state.settings.motion === false) return true;
@@ -8035,32 +8094,22 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     return '<span class="ms-lyric-part">' + e(value) + '</span>';
   }
   function stageCast(list) {
-    var actions = list.filter(function (item) { return item.type === 'action'; });
-    var instruments = list.filter(function (item) { return item.type === 'instrument'; });
-    return (actions.length ? '<ul class="ms-actions" data-count="' + actions.length + '" aria-label="本句全部动作">' +
-      actions.map(function (item) {
-        return '<li class="ms-action" data-action="' + e(item.id) + '" data-stage-uid="' + e(item.uid || '') + '">' +
-          '<div class="ms-action-art" role="img" aria-label="' + e(material('action', item.id).label) + '">' + stageArtwork(item, 182) + '</div></li>';
-      }).join('') + '</ul>' : '') +
+    const instruments = list.filter(item => item.type === 'instrument');
+    const cards = actionSlots(current().id).map((item, slot) => {
+      const label = item ? material('action', item.id).label : '自由动作';
+      return '<li class="ms-action" data-song-beat="' + slot + '"' +
+        (item ? ' data-action="' + e(item.id) + '"' : '') + '>' +
+        '<span class="ms-slot-number">' + (slot + 1) + '</span>' +
+        '<div class="ms-action-art" aria-hidden="true">' +
+        (item ? stageArtwork(item, 182) : icon('music', 38)) + '</div><b>' + e(label) + '</b></li>';
+    });
+    return '<ol class="ms-actions" aria-label="本句四个动作位">' + cards.join('') + '</ol>' +
       '<section class="ms-band" aria-label="本句全部乐器"><div class="ms-band-heading">本句乐器</div>' +
       '<ul class="ms-instruments" data-count="' + instruments.length + '">' +
       (instruments.length ? instruments.map(function (item) {
         return '<li class="ms-instrument" data-instrument="' + e(item.id) + '" data-stage-uid="' + e(item.uid || '') + '">' +
           '<div class="ms-instrument-art" role="img" aria-label="' + e(material('instrument', item.id).label) + '">' + stageArtwork(item, 72) + '</div></li>';
       }).join('') : '<li class="ms-empty-instruments">这一句不使用乐器</li>') + '</ul></section>';
-  }
-  function currentBeatSlots(){
-    if (state().useArrangedBeats) {
-      const actions = items(current().id).filter(item => item.type === 'action');
-      return Array.from({length:4}, (_, beat) => actions[beat]?.id || '');
-    }
-    const score=S.caseActivity?.beatScore;
-    return score?.rows?.[activeLine]?.slots || score?.slots;
-  }
-  function beatRingMarkup(){
-    const slots=currentBeatSlots();
-    if(!slots?.some(Boolean))return '';
-    return '<div class="stage-beat-rings" aria-label="四拍动作">'+slots.map((id,i)=>'<span data-song-beat="'+i+'">'+(id?artwork('action',id,72):'')+'<b>'+e((S.data.actions||[]).find(a=>a.id===id)?.label||id||'—')+'</b></span>').join('')+'</div>';
   }
   function performanceMarkup() {
     var line = current();
@@ -8074,7 +8123,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<span class="cmp-show-counter">第 ' + (activeLine + 1) + ' / ' + lines().length + ' 句</span></div>' +
       '<div class="ms-theater"><div class="ms-lyrics">' +
       '<h2 class="ms-lyric" lang="en">' + stageLyric(line.text) + '</h2></div>' +
-      '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + beatRingMarkup() + '</div>' +
+      '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + '</div>' +
       '<div class="ms-next-line"><span class="ms-next-line-label">' + (next ? '下一句' : '最后一句') + '</span>' +
       '<span' + (next ? ' lang="en"' : '') + '>' + (next ? e(next.text) : '一起完成这段表演！') + '</span></div></div>' +
       '<div class="cmp-show-controls"><div class="cmp-show-transport"><button type="button" class="button secondary" data-cmp="previous"' + (!activeLine ? ' disabled' : '') + ' aria-label="上一句">' + icon('chevron-left', 18) + '<span>上一句</span></button>' +
@@ -8085,7 +8134,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<label>速度<select data-cmp-change="speed">' + [0.5, 0.75, 1, 1.25, 1.5].map(function (value) { return '<option value="' + value + '"' + (value === speed ? ' selected' : '') + '>' + value + '×</option>'; }).join('') + '</select></label>' +
       '<label class="cmp-volume">' + icon('volume-2', 17) + '<input type="range" min="0" max="1" step=".05" value="' + volume + '" data-cmp-change="volume" aria-label="朗读音量"></label>' +
       '<label class="ms-quiet-control"><input type="checkbox" data-cmp-change="quiet"' + (quiet ? ' checked' : '') + (globalQuiet ? ' disabled' : '') + '><span>静态画面</span></label></div></div>' +
-      '<div class="cmp-performance-footer"><span data-cmp-live role="status" aria-live="polite">当前为歌词朗读预览；整曲原唱或伴奏由教师工具播放。</span>' +
+      '<div class="cmp-performance-footer"><span data-cmp-live role="status" aria-live="polite">' + (lineAudio(activeLine) ? '跟随音乐和高亮动作位表演。' : '当前为领读示范，跟随高亮动作位表演。') + '</span>' +
       '<button type="button" class="button ghost" data-cmp="complete">' + icon('check', 17) + ' 完成本关</button></div></div>';
   }
   function updatePerformancePlayback() {
@@ -8130,72 +8179,117 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     restoreFocus(host, key);
     scheduleLibraryHeight();
   }
-  function startCueCycle() {
-    window.clearInterval(cueTimer);
-    cueTimer = null;
-    // Both the score and performance stage display every chosen gesture together.
+  function timedRow(index) {
+    const score = S.caseActivity?.beatScore;
+    const row = score?.rows?.[index];
+    if (row) return row;
+    if (score?.count > 0 && score.bpm > 0) {
+      const bar = 4 * 60 / score.bpm;
+      return {start:index * bar, end:(index + 1) * bar};
+    }
+    return null;
+  }
+  function lineAudio(index) {
+    const row = timedRow(index);
+    const track = S.audioTracks?.vocal || S.audioTracks?.backing;
+    if (track?.url && row && Number.isFinite(row.start) && row.end > row.start) {
+      return {src:track.url, start:row.start, end:row.end, fullSong:true};
+    }
+    const clip = S.caseActivity?.clips?.[index];
+    return clip?.src ? {src:clip.src, start:clip.start ?? 0, end:clip.end} : null;
+  }
+  function focusSlot(index) {
+    if (cueIndex === index) return;
+    cueIndex = index;
+    host.querySelectorAll('[data-song-beat]').forEach(node => {
+      if (Number(node.dataset.songBeat) === index) node.setAttribute('aria-current', 'step');
+      else node.removeAttribute('aria-current');
+    });
   }
   function playLine(continueAfter) {
     stop();
-    var run = ++token;
+    const run = token;
     playing = true;
-    paused = false;
-    cueIndex = 0;
     paintAll();
-    startCueCycle();
-    const score=S.caseActivity?.beatScore, source=S.caseActivity?.tracks?.vocal?.url;
-    const row=score?.rows?.[activeLine];
-    if (source && (row && currentBeatSlots()?.some(Boolean) || score?.count>0 && score.bpm>0)) {
-      const audio=new Audio(source), perBeat=60/score.bpm;
-      const start=row?.start ?? activeLine*4*perBeat, end=row?.end ?? start+4*perBeat;
-      let raf;
-      function updateBeat(){
-        if(run!==token || audio.paused)return;
-        host.querySelectorAll('[data-song-beat]').forEach(node=>node.classList.toggle('on',Number(node.dataset.songBeat)===Math.floor(4*(audio.currentTime-start)/(end-start))));
-        if(audio.currentTime>=end-.015){ended();return;}
-        raf=requestAnimationFrame(updateBeat);
-      }
-      function ended(){
-        if(run!==token || !playing)return;
-        stop();if(continueAfter && pacing==='auto' && activeLine+1<lines().length){activeLine++;playLine(true);}
-        else{paintAll();announce('本段演唱完成。');}
-      }
-      audio.playbackRate=speed;audio.volume=volume;audio.currentTime=start;
-      const resume=()=>audio.play().then(updateBeat).catch(()=>{if(run===token){stop();paintAll();announce('原唱暂时无法播放。');}});
-      audio.onended=ended;
-      speechHandle={cancel(){cancelAnimationFrame(raf);audio.onended=null;audio.pause();audio.removeAttribute('src');audio.load();},
-        pause(){cancelAnimationFrame(raf);audio.pause();},resume};
-      resume();return;
+    let segment = lineAudio(activeLine);
+    const audio = segment ? new Audio(segment.src) : null;
+    let voice = null, frame = 0, elapsed = 0, started = window.performance.now();
+    const row = timedRow(activeLine);
+    // Without a timed recording, pace the teacher-led demo by the length of the line.
+    const duration = row && row.end > row.start ? row.end - row.start : Math.max(4, current().text.split(/\s+/).length / 2);
+    const clockTime = () => elapsed + speed * (window.performance.now() - started) / 1000;
+    const continues = () => continueAfter && pacing === 'auto' && activeLine + 1 < lines().length;
+    function finish() {
+      if (run !== token || !playing) return;
+      if (continues()) { activeLine++; playLine(true); }
+      else { stop(); paintAll(); announce('本段表演已结束。'); }
     }
-    if (!S.speak) { stop(); if (performance) updatePerformancePlayback(); else paintAll(); announce('本设备没有可用的朗读功能，请由教师领唱。'); return; }
-    var handle = S.speak(current().text, {
-      rate: speed,
-      volume: volume,
-      onend: function () {
-        if (run !== token || !host) return;
-        playing = false;
-        paused = false;
-        speechHandle = null;
-        window.clearInterval(cueTimer);
-        cueTimer = null;
-        if (continueAfter && pacing === 'auto' && activeLine + 1 < lines().length) {
-          activeLine += 1;
-          playLine(true);
-        } else {
-          if (performance) updatePerformancePlayback();
-          else paintAll();
-          announce(activeLine === lines().length - 1 && performance ? '这段表演已结束。可以再次表演，或由教师确认完成本关。' : '本句结束。可以再来一次，或进入下一句。');
+    function tick() {
+      if (run !== token || !playing) return;
+      const time = audio ? audio.currentTime : clockTime();
+      // Consecutive lyrics on one track share one audio element, including rests.
+      while (audio && segment.fullSong && time >= segment.end && continues()) {
+        const next = lineAudio(activeLine + 1);
+        if (!next?.fullSong || next.src !== segment.src) break;
+        segment = next;
+        activeLine++;
+        cueIndex = -1;
+        paintAll();
+      }
+      const start = segment?.start ?? 0;
+      const end = audio ? (segment.end ?? audio.duration) : duration;
+      if (time >= end) { finish(); return; }
+      const slot = time >= start && Number.isFinite(end) && end > start ? Math.floor(slotCount * (time-start)/(end-start)) : -1;
+      focusSlot(slot);
+      frame = window.requestAnimationFrame(tick);
+    }
+    function fail() {
+      if (run !== token) return;
+      stop(); paintAll(); announce('歌曲音频暂时无法播放，请重试。');
+    }
+    function resume() {
+      if (audio) {
+        audio.play().then(() => {
+          if (run === token && playing) { window.cancelAnimationFrame(frame); tick(); }
+        }).catch(error => { if (error.name !== 'AbortError') fail(); });
+      } else {
+        started = window.performance.now();
+        voice?.resume();
+        tick();
+      }
+    }
+    speechHandle = {
+      cancel() {
+        window.cancelAnimationFrame(frame);
+        voice?.cancel();
+        if (audio) {
+          audio.onended = audio.onerror = null;
+          audio.pause(); audio.removeAttribute('src'); audio.load();
         }
       },
-      onerror: function () {
-        if (run !== token || !host) return;
-        stop();
-        if (performance) updatePerformancePlayback();
-        else paintAll();
-        announce('当前设备未能播放朗读，可由教师示范后继续。');
-      }
-    });
-    if (run === token) speechHandle = handle;
+      pause() {
+        window.cancelAnimationFrame(frame);
+        if (audio) audio.pause();
+        else { elapsed = clockTime(); voice?.pause(); }
+      },
+      resume,
+      setRate(value) {
+        if (audio) audio.playbackRate = value;
+        else if (playing) { elapsed = clockTime(); started = window.performance.now(); }
+      },
+      setVolume(value) { if (audio) audio.volume = value; }
+    };
+    if (audio) {
+      audio.onended = finish; audio.onerror = fail;
+      audio.playbackRate = speed; audio.volume = volume; audio.currentTime = segment.start;
+      resume();
+    } else if (performance) {
+      voice = S.speak?.(current().text, {rate:speed, volume});
+      tick();
+    } else {
+      voice = S.speak?.(current().text, {rate:speed, volume, onend:finish, onerror:fail});
+      if (!voice) fail();
+    }
   }
   function togglePlay() {
     if (playing) {
@@ -8203,7 +8297,6 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
         speechHandle.pause();
         playing = false;
         paused = true;
-        window.clearInterval(cueTimer);
       } else stop(true);
       if (performance) updatePerformancePlayback();
       else paintAll();
@@ -8215,7 +8308,6 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       speechHandle.resume();
       if (performance) updatePerformancePlayback();
       else paintAll();
-      startCueCycle();
       return;
     }
     playLine(performance);
@@ -8247,7 +8339,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     if (['select', 'tab', 'add-to-line'].indexOf(action) < 0) pendingPlacement = null;
     if (action === 'auto-arrange') { autoArrangeActions(); return; }
     if (action === 'undo-arrangement') { undoArrangement(); return; }
-    if (action === 'add-to-line') { addToLine(lineId, target.dataset.type); return; }
+    if (action === 'add-to-line') { addToLine(lineId, target.dataset.type, target.dataset.index === undefined ? null : Number(target.dataset.index)); return; }
     if (action === 'tab') {
       libraryType = target.dataset.type;
       if (pendingPlacement && pendingPlacement.type !== libraryType) pendingPlacement = null;
@@ -8261,8 +8353,16 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       paintEditor();
       paintLibrary();
       if (destination && destination.type === selected.type) {
-        focusAdd(destination.lineId, destination.type, true);
-        announce('已选中“' + material(selected.type, selected.id).label + '”，点击当前歌词下的“＋”放入。');
+        if (destination.type === 'action') {
+          selected = null;
+          add('action', target.dataset.id, destination.lineId, destination.slot);
+          paintLibrary();
+          const slot = host.querySelector('.cmp-score-line[data-line-id="' + CSS.escape(destination.lineId) + '"] .cmp-action-slot[data-index="' + destination.slot + '"]');
+          slot?.querySelector('button')?.focus({preventScroll:true});
+        } else {
+          focusAdd(destination.lineId, destination.type, null, true);
+          announce('已选中乐器，点击当前歌词下的“＋”放入。');
+        }
       }
       return;
     }
@@ -8289,24 +8389,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     if (!control) return;
     if (control.dataset.cmpChange === 'pacing') pacing = control.value;
     if (control.dataset.cmpChange === 'speed') {
-      speed = Number(control.value) || 1;
-      if (playing) playLine(performance);
-      else {
-        var speedRestart = paused;
-        if (speedRestart) stop();
-        updatePerformancePlayback();
-        if (speedRestart) announce('速度已更新，点击“开始表演”将从本句开头重读。');
-      }
+      const rate = Number(control.value) || 1;
+      speechHandle?.setRate(rate);
+      speed = rate;
+      updatePerformancePlayback();
     }
     if (control.dataset.cmpChange === 'volume') {
       volume = Math.max(0, Math.min(1, Number(control.value)));
-      if (playing) playLine(performance);
-      else {
-        var volumeRestart = paused;
-        if (volumeRestart) stop();
-        updatePerformancePlayback();
-        if (volumeRestart) announce('音量已更新，点击“开始表演”将从本句开头重读。');
-      }
+      speechHandle?.setVolume(volume);
     }
     if (control.dataset.cmpChange === 'quiet') {
       stageQuietPreference = !!control.checked;
@@ -8330,7 +8420,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     if (dragPayload && target.dataset.dropType && target.dataset.dropType !== dragPayload.type) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = dragPayload && dragPayload.uid ? 'move' : 'copy';
-    target.classList.add('is-drop-target');
+    (event.target.closest('.cmp-action-slot') || target).classList.add('is-drop-target');
   }
   function drop(event) {
     var target = event.target.closest('[data-drop-line]');
@@ -8347,9 +8437,11 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var lineId = target.dataset.dropLine;
     if (!lines().some(function (line) { return line.id === lineId; })) return;
     var before = event.target.closest('[data-drop-item]');
-    if (payload.uid && payload.lineId) moveItem(payload.lineId, lineId, payload.uid, before ? Number(before.dataset.dropItem) : null);
+    const slot = event.target.closest('.cmp-action-slot')?.dataset.index;
+    const destination = slot === undefined ? null : Number(slot);
+    if (payload.uid && payload.lineId) moveItem(payload.lineId, lineId, payload.uid, before ? Number(before.dataset.dropItem) : null, destination);
     else {
-      add(payload.type, payload.id, lineId);
+      add(payload.type, payload.id, lineId, destination);
     }
     dragEnd();
   }
@@ -8388,7 +8480,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     performance = false;
     selected = null;
     activeLine = Math.max(0, Math.min(activeLine, lines().length - 1));
-    seed();
+    initializeSlots();
     paintAll();
     host.addEventListener('click', click);
     host.addEventListener('change', change);
@@ -10857,7 +10949,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   function saveCasting(e) {
     S.save();
     if (!e || editor !== e) return;
-    e.root.querySelector('[data-sr-saved]').innerHTML = icon('clock', 15) + '本次预览 · 临时进度';
+    e.root.querySelector('[data-sr-saved]').innerHTML = icon('clock', 15) + S.progressLabel();
   }
   function roleCards(p) {
     if (!p.roles.length) return '<p class="sr-no-roles">先添加演唱小组，再为歌词选择头像。</p>';
@@ -11567,7 +11659,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   const S=window.Starlight;
   function showGuide(){S.openModal('这堂课，怎么一起玩？',`<p class="dialog-intro">本课包含 ${S.journey.count} 个关卡，按顺序一起完成。</p><div class="dialog-list">${S.journey.stages.map(stage=>`<div class="dialog-item">${S.icon(stage.icon,24)}<div><strong>${S.journey.number(stage.id)} · ${stage.name}</strong><p>${stage.guide}</p></div></div>`).join('')}</div>`);}
   function showNotes(){S.openModal('本轮原型说明',`<p class="dialog-intro">这一版根据提供的截图，重构星光音乐棚的视觉和可操作流程。</p><div class="dialog-list"><div class="dialog-item">${S.icon('check',23)}<div><strong>本课 ${S.journey.count} 个音乐课堂活动</strong><p>歌词猎人的三类九题、动作与乐器编排和表演、魔法笔遮词及逐句演唱，以及摄像头合唱舞台。提供教师自由进入与本次预览临时进度。</p></div></div><div class="dialog-item">${S.icon('music',23)}<div><strong>使用截图中能确认的六句歌词</strong><p>原图有八句歌词，但目前只有六句可完整辨认。本版使用这六句演示流程；未擅自补写原歌缺失的句子。其余题目选项和同类素材为原型示例。</p></div></div><div class="dialog-item">${S.icon('headphones',23)}<div><strong>音频与角色</strong><p>截图没有附原歌曲和动作动画文件。语音为浏览器示范朗读；原唱、伴奏可本地导入。动作插画沿用 Poppy 的云朵形象。</p></div></div><div class="dialog-item">${S.icon('star',23)}<div><strong>晴日合唱舞台</strong><p>舞台之星先为歌词分配演唱角色，再使用摄像头展示集体合唱。当前演唱小组与歌词同步显示，晴天、飞鸟与绿叶装饰呼应歌曲。歌词由老师手动翻句；可以现场领唱或播放导入的原唱、伴奏。画面不录制或上传。</p></div></div></div>`);}
-  function resetProgress(){S.openModal('重新开始这堂课？',`<p class="reset-copy">会清除本次预览中的答题进度、动作编排、遮词设置和演唱角色分配，恢复本次活动的初始设置。</p><div class="dialog-actions"><button class="button secondary" id="cancel-reset">保留进度</button><button class="button danger" id="confirm-reset">清除并重新开始</button></div>`,body=>{body.querySelector('#cancel-reset').addEventListener('click',S.closeModal);body.querySelector('#confirm-reset').addEventListener('click',()=>{S.stopAudio();S.state.stageStatus={lyrics:false,composer:false,echo:false,star:false};S.state.lyrics={answers:{},solved:{},hints:{},current:0};S.state.composer={character:'Poppy',lines:{}};S.state.echo={masks:{},firstLetter:true,mode:'prepare',current:0};S.state.star={current:0,mirror:true,source:'teacher'};S.restoreArrangement?.();window.dispatchEvent(new CustomEvent('starlight:reset'));S.save();S.navigate('map');S.toast('已重新开始。');});});}
+  function resetProgress(){S.openModal('重新开始这堂课？',`<p class="reset-copy">会清除本次${S.caseActivity?.saveGame?'课堂':'预览'}中的答题进度、动作编排、遮词设置和演唱角色分配，恢复本次活动的初始设置。</p><div class="dialog-actions"><button class="button secondary" id="cancel-reset">保留进度</button><button class="button danger" id="confirm-reset">清除并重新开始</button></div>`,body=>{body.querySelector('#cancel-reset').addEventListener('click',S.closeModal);body.querySelector('#confirm-reset').addEventListener('click',()=>{S.stopAudio();S.state.stageStatus={lyrics:false,composer:false,echo:false,star:false};S.state.lyrics={answers:{},solved:{},hints:{},current:0};S.state.composer={character:'Poppy',lines:{}};S.state.echo={masks:{},firstLetter:true,mode:'prepare',current:0};S.state.star={current:0,mirror:true,source:'teacher'};S.restoreArrangement?.();window.dispatchEvent(new CustomEvent('starlight:reset'));S.save();S.navigate('map');S.toast('已重新开始。');});});}
   function showTeacher(){S.openModal('教师工具',`<p class="dialog-intro">按课堂节奏选择关卡，准备音频，或调整演示方式。</p><div class="teacher-actions"><button class="button secondary" id="teacher-audio">${S.icon('headphones')}原唱与伴奏</button><button class="button secondary" id="teacher-guide">${S.icon('help')}查看玩法说明</button>${S.journey.stages.map(stage=>`<button class="button secondary" data-teacher-route="${stage.id}">${S.icon(stage.icon)}进入${stage.name}</button>`).join('')}<button type="button" class="button secondary" id="teacher-award" title="查看本课关卡的庆祝效果，不改变课堂进度">${S.icon('star')}查看通关徽章</button>${S.caseActivity?'':`<button class="button secondary" id="teacher-notes">${S.icon('eye')}原型内容说明</button>`}<button class="button secondary" id="teacher-fullscreen">${S.icon('expand')}${document.fullscreenElement?'退出全屏':'全屏展示'}</button></div><label class="teacher-setting"><span>减少装饰动效</span><input id="reduce-motion" type="checkbox" ${!S.state.settings.motion?'checked':''}></label><label class="teacher-setting"><span>操作提示音</span><input id="teacher-sound" type="checkbox" ${S.state.settings.sound?'checked':''}></label><div class="dialog-actions"><button class="button ghost" id="reset-progress">${S.icon('rotate',16)}重新开始本次课堂</button><button class="button primary" id="teacher-done">返回课堂${S.icon('arrow-right')}</button></div>`,body=>{body.querySelector('#teacher-audio').addEventListener('click',S.openAudioSetup);body.querySelector('#teacher-guide').addEventListener('click',showGuide);body.querySelector('#teacher-award').addEventListener('click',S.awards.openGallery);body.querySelector('#teacher-notes')?.addEventListener('click',showNotes);body.querySelectorAll('[data-teacher-route]').forEach(button=>button.addEventListener('click',()=>S.navigate(button.dataset.teacherRoute)));body.querySelector('#reduce-motion').addEventListener('change',event=>{S.state.settings.motion=!event.target.checked;document.body.classList.toggle('reduce-motion',!S.state.settings.motion);S.save();});body.querySelector('#teacher-sound').addEventListener('change',event=>{S.state.settings.sound=event.target.checked;S.save();});body.querySelector('#teacher-fullscreen').addEventListener('click',toggleFullscreen);body.querySelector('#reset-progress').addEventListener('click',resetProgress);body.querySelector('#teacher-done').addEventListener('click',S.closeModal);});}
   async function toggleFullscreen(){
     S.closeModal();
@@ -11583,7 +11675,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   document.getElementById('return-map').addEventListener('click',()=>S.navigate('map'));
   document.getElementById('open-teacher').addEventListener('click',showTeacher);
   document.getElementById('dialog-close').innerHTML=S.icon('x',19);document.getElementById('dialog-close').addEventListener('click',S.closeModal);document.getElementById('app-dialog').addEventListener('click',event=>{if(event.target===event.currentTarget){const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)S.closeModal();}});
-  document.body.classList.toggle('reduce-motion',!S.state.settings.motion);S.navigate('map');
+  document.body.classList.toggle('reduce-motion',!S.state.settings.motion);S.navigate(new URLSearchParams(location.search).get('route')||'map');
 })();
 </script>
 

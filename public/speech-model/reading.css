@@ -162,7 +162,7 @@
 .reading-character span {font-size:14px;}
 .reading-character button {padding:7px 10px;font-size:13px;}
 
-.reading-scores {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px;}
+.reading-scores {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px;}
 .reading-scores > div {
   padding:9px 14px 12px;border:1.5px solid color-mix(in srgb,var(--rim) 62%,var(--surface));
   border-radius:var(--card-round);background:var(--surface);box-shadow:inset 0 2px 0 #fffc;
@@ -202,3 +202,9 @@ button[data-reading-phase=listening] {outline:3px solid #b93248;outline-offset:2
   .role-reading[data-phase=submitting] .reading-header::after {animation:none;}
 }
 [data-game=volume] :is(#recBtn,#doneBtn)[hidden] {display:none;}
+
+#readingAudio {width:100%;height:36px;margin:4px 0}
+#readingDetails {margin:.6em 0;font-size:14px}
+#readingDetails summary {cursor:pointer;font-weight:700}
+#readingDetails p {margin:.35em 0}
+@media(max-width:440px){.reading-scores{gap:4px}.reading-scores>div{padding:6px}.reading-scores small{display:block}}

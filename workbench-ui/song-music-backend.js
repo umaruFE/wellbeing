@@ -487,20 +487,22 @@
     return song;
   }
 
-  async function createMusicCandidate(model, draft, conditions, { signal, onProgress } = {}) {
+  async function createMusicCandidate(model, draft, conditions, { signal, onProgress, lyricDraft } = {}) {
     const api = root.WBWorkbenchApi;
     const settings = {age: conditions.age, languageGoals: model.goalItems(conditions)};
     const parameters = {age: settings.age, goals: settings.languageGoals.join('\n'),
       musicRules: 'age-bars-v1', workbenchMusicCandidate: true};
-    onProgress?.('正在根据年龄和语言目标创作歌名与歌词…');
+    onProgress?.(lyricDraft ? '正在准备按原词重新演唱…' : '正在根据年龄和语言目标创作歌名与歌词…');
     const { data: work } = await api.request('/api/creative-works', { method: 'POST', timeout: 30000,
       body: { moduleId: musicModule, moduleName: '星光录音棚', title: '歌曲生成候选', parameters } });
     const id = validRemoteId(work?.id);
     if (!id) throw Error('后台未返回歌曲生成编号。');
     const path = `/api/creative-works/${id}`;
+    let song = lyricDraft;
     try {
       signal?.throwIfAborted();
-      const {data: song} = await api.request(path + '/song', {method:'POST', signal, body:{keepAlive:true}, timeout:905000});
+      if (song) await api.request(path, { method:'PUT', signal, body:{title:song.title, song:song.song} });
+      else ({data: song} = await api.request(path + '/song', {method:'POST', signal, body:{keepAlive:true}, timeout:905000}));
       if (!song?.title || !song?.song?.lyrics?.length) throw Error('未收到完整的歌名和歌词。');
       for (let attempt = 0; attempt < 3; attempt++) {
         onProgress?.(attempt ? '录音未通过四拍或时长校验，正在重新演唱…' : '正在生成原唱、伴奏并核对每行四拍…');
@@ -510,26 +512,32 @@
           if (Date.now() > deadline) throw Error('整曲音频生成超时，请稍后重试。');
           await new Promise(resolve => setTimeout(resolve, 3000));
           signal?.throwIfAborted();
-          const {data: audio} = await api.request(path + '/music', {signal, timeout:45000});
+          const {data: audio} = await api.request(path + '/music?review=1', {signal, timeout:45000});
           if (audio?.status === 'rejected' && attempt < 2) break;
           if (audio?.status === 'error' || audio?.status === 'rejected') throw Error(audio.error);
-          if (audio?.status !== 'completed') continue;
-          if (!audio.teachingLyrics?.length || !audio.bpm) throw Error('缺少已校验的四拍歌词。');
-          const candidate = musicDraft(model, draft, draft.activityId || id, song.title, audio.teachingLyrics, audio);
+          const review = audio?.status === 'needs_review' && audio.review;
+          if (!review && audio?.status !== 'completed') continue;
+          const lines = review ? audio.lyrics : audio.teachingLyrics;
+          if (!lines?.length || !audio.bpm) throw Error('缺少可供试听的逐句歌词。');
+          const candidate = musicDraft(model, draft, draft.activityId || id, song.title, lines, audio);
           if (!candidate?.media?.vocal || !candidate.media.backing) throw Error('整曲音轨尚未准备好。');
           candidate.creationConditions = settings;
           candidate.creationDraft = clone(settings);
-          candidate.musicRules = parameters.musicRules;
+          if (review) candidate.recordingReview = review;
+          else candidate.musicRules = parameters.musicRules;
           candidate.teachingTargets = list(song.song.targetPatterns);
           candidate.placements.forEach(placement => { placement.beatActions = ['','','','']; });
           candidate.beatCount = candidate.lines.length * 4;
           candidate.bpm = audio.bpm;
           candidate.activityName = song.title;
           candidate.backendAudio = {vocal:candidate.media.vocal.src, backing:candidate.media.backing.src,
-            actualDuration:candidate.media.duration, alignmentStatus:'aligned'};
+            actualDuration:candidate.media.duration, alignmentStatus:review ? 'needs_review' : 'aligned'};
           return candidate;
         }
       }
+    } catch (error) {
+      if (song?.song?.lyrics?.length && !signal?.aborted) error.lyricDraft = song;
+      throw error;
     } finally {
       await api.request(path, {method:'DELETE', timeout:12000}).catch(() => {});
     }

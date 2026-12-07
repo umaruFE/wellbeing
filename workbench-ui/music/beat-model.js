@@ -13,7 +13,7 @@
   }
   function arrangementActionIds(draft) {
     const pool = moverLibrary(draft).actions.slice();
-    const required = Math.min(8, draft.lines.length * 4);
+    const required = draft.lines.length ? 2 : 0;
     for (const {id} of moverActions(draft)) {
       if (pool.length >= required) break;
       if (!pool.includes(id)) pool.push(id);
@@ -22,11 +22,8 @@
   }
   function arrangeSongActions(draft, random=Math.random) {
     const pool = arrangementActionIds(draft);
-    let previous = [];
-    draft.lines.forEach((_, row) => {
-      const choices = pool.filter(id => !previous.includes(id));
-      const slots = Array.from({length:4}, () => choices.splice(Math.floor(random() * choices.length), 1)[0]);
-      writeBeatSlots(draft, row, slots);
-      previous = slots;
-    });
+    if (pool.length < 2) return;
+    const first = pool.splice(Math.floor(random() * pool.length), 1)[0];
+    const second = pool[Math.floor(random() * pool.length)];
+    draft.lines.forEach((_, row) => writeBeatSlots(draft, row, [first, second, first, second]));
   }

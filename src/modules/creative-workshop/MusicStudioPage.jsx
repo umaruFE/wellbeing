@@ -557,10 +557,15 @@ const normalizeMelodySlots = (value, lineCount) => {
 };
 function MelodyDefaultsEditor({ lyrics, actions, instruments, slots, onChange }) {
   const { t } = useTranslation();
+  const [selectedLine, setSelectedLine] = React.useState(0);
   const poolItem = t('musicStudio.poolItem', { returnObjects: true });
   const label = (name) => poolItem?.[name] || name;
   const rows = normalizeMelodySlots(slots, lyrics.length);
-  const addSlot = (i, type, name) => onChange(rows.map((row, ri) => (ri === i ? [...row, { type, name }] : row)));
+  const activeLine = lyrics.length ? Math.min(selectedLine, lyrics.length - 1) : -1;
+  const addSlot = (type, name) => {
+    if (activeLine < 0) return;
+    onChange(rows.map((row, ri) => (ri === activeLine ? [...row, { type, name }] : row)));
+  };
   const removeSlot = (i, idx) => onChange(rows.map((row, ri) => (ri === i ? row.filter((_, ci) => ci !== idx) : row)));
   const filledCount = rows.reduce((total, row) => total + row.length, 0);
   return (
@@ -572,32 +577,55 @@ function MelodyDefaultsEditor({ lyrics, actions, instruments, slots, onChange })
         </div>
         {filledCount > 0 && <button type="button" className="pbv2-ghost" onClick={() => onChange(lyrics.map(() => []))}>{t('musicStudio.defaultsClear')}</button>}
       </div>
-      <div className="cw-melody-defaults-rows">
-        {lyrics.map((row, i) => (
-          <div key={`${i}-${row.time || ''}`} className="cw-melody-default-line">
-            <span className="cw-lyric-time">{i + 1}</span>
-            <div className="cw-melody-default-content">
-              <strong>{row.text}</strong>
-              <div className="cw-melody-default-slots">
+      <div className="cw-melody-defaults-layout">
+        <div className="cw-melody-defaults-rows" role="group" aria-label={t('musicStudio.defaultsTitle')}>
+          {lyrics.map((row, i) => (
+            <div key={`${i}-${row.time || ''}`} className={`cw-melody-default-line${activeLine === i ? ' is-active' : ''}`}>
+              <button type="button" className="cw-melody-default-line-select" aria-pressed={activeLine === i} onClick={() => setSelectedLine(i)}>
+                <span className="cw-lyric-time">{i + 1}</span>
+                <strong>{row.text}</strong>
+                <small>{rows[i].length}</small>
+              </button>
+              <div className="cw-melody-default-slots" aria-label={t('musicStudio.defaultsCurrentAssignments')}>
                 {rows[i].map((slot, idx) => (
                   <span key={`${slot.type}-${slot.name}-${idx}`} className={`cw-melody-default-chip is-${slot.type}`}>
                     {slot.type === 'action' && <img src={`${ACTION_IMAGE_BASE}${encodeURIComponent(slot.name)}.png`} alt="" loading="lazy" />}
                     {slot.type === 'inst' ? '🥁' : ''}{label(slot.name)}
-                    <button type="button" aria-label={t('musicStudio.defaultsRemove')} onClick={() => removeSlot(i, idx)}>×</button>
+                    <button type="button" aria-label={`${t('musicStudio.defaultsRemove')} ${label(slot.name)}`} onClick={() => removeSlot(i, idx)}>×</button>
                   </span>
                 ))}
-                <select className="cw-melody-default-add" value="" disabled={!actions.length} onChange={(event) => { if (event.target.value) addSlot(i, 'action', event.target.value); }}>
-                  <option value="">{t('musicStudio.defaultsAddAction')}</option>
-                  {actions.map((name) => <option key={name} value={name}>{label(name)}</option>)}
-                </select>
-                <select className="cw-melody-default-add" value="" disabled={!instruments.length} onChange={(event) => { if (event.target.value) addSlot(i, 'inst', event.target.value); }}>
-                  <option value="">{t('musicStudio.defaultsAddInstrument')}</option>
-                  {instruments.map((name) => <option key={name} value={name}>{label(name)}</option>)}
-                </select>
+                {!rows[i].length && <span className="cw-melody-default-empty">{t('musicStudio.defaultsNoAssignments')}</span>}
               </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <aside className="cw-melody-default-palette" aria-label={t('musicStudio.defaultsPalette')}>
+          <p className="cw-melody-default-active-line" role="status" aria-live="polite">
+            {activeLine >= 0 ? t('musicStudio.defaultsSelectedLine', { line: activeLine + 1 }) : t('musicStudio.defaultsSelectLine')}
+          </p>
+          <section className="cw-melody-default-palette-group" aria-labelledby="cw-melody-actions-heading">
+            <h3 id="cw-melody-actions-heading">{t('musicStudio.actionsTitle')}</h3>
+            <div className="cw-melody-default-options" role="group" aria-label={t('musicStudio.actionsTitle')}>
+              {actions.map((name) => (
+                <button key={name} type="button" disabled={activeLine < 0} onClick={() => addSlot('action', name)} aria-label={`${t('musicStudio.defaultsAddAction')} ${label(name)}`}>
+                  <img src={`${ACTION_IMAGE_BASE}${encodeURIComponent(name)}.png`} alt="" loading="lazy" />{label(name)}
+                </button>
+              ))}
+              {!actions.length && <p className="cw-melody-palette-empty">{t('musicStudio.defaultsNoActions')}</p>}
+            </div>
+          </section>
+          <section className="cw-melody-default-palette-group" aria-labelledby="cw-melody-instruments-heading">
+            <h3 id="cw-melody-instruments-heading">{t('musicStudio.instrumentsTitle')}</h3>
+            <div className="cw-melody-default-options" role="group" aria-label={t('musicStudio.instrumentsTitle')}>
+              {instruments.map((name) => (
+                <button key={name} type="button" disabled={activeLine < 0} onClick={() => addSlot('inst', name)} aria-label={`${t('musicStudio.defaultsAddInstrument')} ${label(name)}`}>
+                  <span aria-hidden="true">🥁</span>{label(name)}
+                </button>
+              ))}
+              {!instruments.length && <p className="cw-melody-palette-empty">{t('musicStudio.defaultsNoInstruments')}</p>}
+            </div>
+          </section>
+        </aside>
       </div>
     </section>
   );

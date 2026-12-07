@@ -72,39 +72,98 @@ export function teachingAudioRequest(p: Profile, lyrics: { text: string }[]) {
     '[' + name + ']\n' + lyrics.slice(i * p.lines, (i + 1) * p.lines).map(l => l.text).join('\n'));
   return {
     bpm: p.bpm, duration: p.duration, lyrics: sections.join('\n\n'),
-    caption: `${p.style}, catchy English classroom song, ${p.bpm} BPM in 4/4. Four-on-the-floor kick, handclaps on 2 and 4, bright synth and punchy electronic drums. Clear staccato vocals, one note per syllable. Every lyric line is exactly one bar of four beats. Do not split a line across two phrases. Do not merge two lines into one phrase. Brief pause at each line ending. Sing all four sections verbatim in order including both choruses. No instrumental intro longer than three seconds. Start singing almost immediately, no interludes, end within two seconds after the final line. Repeat the hook often, keep the voice clear with a bright chorus effect. No R&B, rap, swing, shuffle, syncopation, melisma, rock guitar, disco, ballad, cartoon sounds, legato, ad libs, drum fills, build-ups or long fade out.`,
+    caption: `${p.style}, English classroom song, ${p.bpm} BPM in 4/4. One clear lead singer sings all ${lyrics.length} written lines in order, including both written choruses. Crisp English diction, one note per syllable. One lyric line per four-beat bar with a brief breath at the end. Steady kick, handclaps on beats two and four, light synth behind the voice. Start singing within three seconds, go straight from section to section, finish within two seconds of the last word. No ad libs or extra repetitions.`,
   };
 }
 
 type TimedLine = { text: string; start: number; end: number; url?: string };
 type TimedWord = { word: string; start: number; end: number };
+const sameWords = (a: string, b: string) => tokens(a).join(' ') === tokens(b).join(' ');
+export const teachingBoundaryTolerance = .08;
+
+// A review is a playable take with the transcriber's own lines. It does not
+// certify that the original lyrics were sung or that each line is four beats.
+export function reviewTeachingTake(p: Profile, lyrics: {text: string}[], audio: {
+  actualDuration: number; lyrics: TimedLine[];
+}) {
+  const rows = audio.lyrics;
+  if (lyrics.length !== p.lines * 4 || rows.length !== lyrics.length ||
+      !Number.isFinite(audio.actualDuration) || audio.actualDuration <= 0 || audio.actualDuration > p.limit) return null;
+  const differences: {line: number; expected: string; heard: string}[] = [];
+  let sectionMatches = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row.text !== 'string' || !tokens(row.text).length ||
+        !Number.isFinite(row.start) || !Number.isFinite(row.end) || row.start < (i ? rows[i-1].end : 0) ||
+        row.end <= row.start || row.end > audio.actualDuration) return null;
+    if (sameWords(lyrics[i].text, row.text)) sectionMatches++;
+    else differences.push({ line: i + 1, expected: lyrics[i].text, heard: row.text });
+    // Keep every section recognizable, including the second chorus.
+    if ((i + 1) % p.lines === 0) {
+      if (sectionMatches < Math.ceil(p.lines / 2)) return null;
+      sectionMatches = 0;
+    }
+  }
+  if (differences.length > Math.floor(rows.length / 4)) return null;
+  return { differences };
+}
+
 export function alignTeachingLyrics(p: Profile, lyrics: {text: string}[], audio: {
   actualDuration: number; lyrics: TimedLine[]; recognizedWords?: {words?: TimedWord[]}[];
 }) {
   const duration = audio.actualDuration;
   if (!Number.isFinite(duration) || duration <= 0 || duration > p.limit) throw Error(`整曲须在 ${p.limit} 秒内结束。`);
   if (lyrics.length !== p.lines * 4) throw Error('整曲歌词行数不符合分龄要求。');
-  const same = (a: string, b: string) => tokens(a).join(' ') === tokens(b).join(' ');
   let rows: TimedLine[];
-  if (audio.lyrics.length === lyrics.length && lyrics.every((l, i) => same(l.text, audio.lyrics[i].text))) {
+  if (audio.lyrics.length === lyrics.length && lyrics.every((l, i) => sameWords(l.text, audio.lyrics[i].text))) {
     rows = lyrics.map((l, i) => ({ ...audio.lyrics[i], text: l.text }));
   } else {
     // Consume the recognized words in recording order, including the second chorus.
-    const words = (audio.recognizedWords || []).flatMap(s => s.words || []);
-    if (words.some((w, i) => !Number.isFinite(w.start) || !Number.isFinite(w.end) || w.start < (i ? words[i-1].end : 0) || w.end <= w.start || w.end > duration)) throw Error('识别词的时间顺序无效。');
+    // Whisper may return standalone punctuation with a zero-length timestamp.
+    const words = (audio.recognizedWords || []).flatMap(s => s.words || []).filter(w => tokens(w.word).length);
+    if (!words.length) throw Error('音频已生成，但未识别到可对齐的英文歌词。');
+    if (words.every(w => /^(ah|uh|oh|hmm)$/.test(tokens(w.word).join(' '))) &&
+        !sameWords(lyrics.map(l => l.text).join(' '), words.map(w => w.word).join(' '))) {
+      throw Error('音频已生成，但只识别到哼唱音节，无法对齐教学歌词。');
+    }
     let cursor = 0;
-    rows = lyrics.map(line => {
-      const slice = words.slice(cursor, cursor + tokens(line.text).length);
-      cursor += slice.length;
-      if (!slice.length || !same(line.text, slice.map(w => w.word).join(' '))) throw Error('录音与歌词不一致，无法逐行对齐。');
-      return { text: line.text, start: slice[0].start, end: slice[slice.length - 1].end };
+    const wordRows = lyrics.map((line, i) => {
+      const start = cursor, length = tokens(line.text).length;
+      // One timestamped ASR item may contain several words ("all day").
+      for (let count = 0; cursor < words.length && count < length; cursor++) count += tokens(words[cursor].word).length;
+      const slice = words.slice(start, cursor);
+      if (!slice.length || !sameWords(line.text, slice.map(w => w.word).join(' '))) throw Error(`音频已生成，但第 ${i + 1} 行的识别结果与教学歌词不一致，无法逐行对齐。`);
+      return slice;
     });
     if (cursor !== words.length) throw Error('录音包含额外唱词。');
+    rows = wordRows.map((slice, i) => {
+      // Only line boundaries are used for playback. Interior word spans can
+      // touch, overlap or collapse to a point while staying in recording order.
+      if (slice.some((w, j) => !Number.isFinite(w.start) || !Number.isFinite(w.end) ||
+          w.start < 0 || w.end < w.start || w.end > duration ||
+          (j > 0 && (w.start < slice[j-1].start || w.end < slice[j-1].end)))) {
+        throw Error(`第 ${i + 1} 行的识别时间无效，无法确定播放范围。`);
+      }
+      return { text: lyrics[i].text, start: slice[0].start, end: slice[slice.length - 1].end };
+    });
   }
   const bar = 240 / p.bpm;
   let lastEnd = 0;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
+    const nextStart = rows[i + 1]?.start;
+    if (Number.isFinite(nextStart) && row.end <= duration && row.start < nextStart) {
+      const gap = nextStart - row.end;
+      const span = row.end - row.start;
+      // Adjacent ASR spans may overlap slightly. A short sung phrase can
+      // also finish its four-beat bar with a breath before the next onset.
+      if ((gap < 0 && gap >= -teachingBoundaryTolerance) ||
+          (gap > 0 && gap <= bar * .3 && span >= bar * .60 && span < bar * .85 &&
+           nextStart - row.start >= bar * .85 && nextStart - row.start <= bar * 1.15)) {
+        row.end = nextStart;
+        delete row.url; // Play this adjusted range from the full recording.
+      }
+    }
     const ratio = (row.end - row.start) / bar;
     if (!Number.isFinite(ratio) || row.start < lastEnd || row.end > duration || ratio < .85 || ratio > 1.15) throw Error(`第 ${i + 1} 行的实唱时间不符合四拍要求。`);
     lastEnd = row.end;

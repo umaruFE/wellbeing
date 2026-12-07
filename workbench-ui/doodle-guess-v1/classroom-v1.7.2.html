@@ -3199,7 +3199,23 @@ body.practice-reviewing .buddy-pop-star{animation:none!important}
 }
 
 .doodle-tablet-cursor{position:fixed;z-index:9998;width:17px;height:17px;border:2px solid #40786a;border-radius:50%;box-shadow:0 0 0 1px white;pointer-events:none;transform:translate(-50%,-50%)}
-.doodle-tablet-cursor[hidden]{display:none}
+/* An in-range pen still suppresses the native canvas cursor during its stroke. */
+.doodle-tablet-cursor[hidden],.doodle-tablet-cursor[data-inking]{display:none}
+#duelTabletNotice{margin:6px auto;padding:6px 12px;width:fit-content;max-width:95%;background:#fff4d0;color:#614824;border-radius:7px;font:600 13px/1.4 system-ui}
+#duelTabletNotice[hidden]{display:none}
+.doodle-calibrate{margin-inline-start:4px;white-space:nowrap}
+#penCalibration{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:20px;border:0;background:#fffdf4;color:#253f32;text-align:center;touch-action:none}
+#penCalibration[open]{display:grid;place-items:center}
+#penCalibration .calibration-body{width:min(420px,100%);display:grid;justify-items:center;gap:14px}
+#penCalibration .calibration-map{position:relative;width:min(270px,60vw);aspect-ratio:16/9;border:2px solid #536a55;border-radius:10px;background:linear-gradient(to right,transparent 49.7%,#bfcab9 50%,transparent 50.3%),linear-gradient(to bottom,transparent 49.7%,#bfcab9 50%,transparent 50.3%),#edf2e7}
+#penCalibration .calibration-map i{position:absolute;width:16px;height:16px;border-radius:50%;background:#ad6138;border:2px solid white;box-shadow:0 0 0 2px #ad6138;transform:translate(-50%,-50%)}
+#penCalibrationBack{position:absolute;top:12px;right:16px}
+#penCalibrationApply[hidden],#penCalibration .calibration-map i[hidden]{display:none!important}
+html[data-mapped-pen] body :not(button,button *,input,select,a,dialog,dialog *){cursor:none!important}
+html[data-tablet-inking],html[data-tablet-inking] *,html[data-tablet-inking] *::before,html[data-tablet-inking] *::after{cursor:none!important}
+html[data-drawing-tablet-connected]:not([data-tablet-inking]):not(:has(.doodle-tablet-cursor:not([hidden]))) :is(#pad,#duelCanvas0,#duelCanvas1):not(:active) {
+  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%2340786a' stroke-width='1.5'/%3E%3C/svg%3E") 10 10, auto!important;
+}
 html:is([data-pen-input], [data-drawing-tablet-connected]) :is(#pad, #duelCanvas0, #duelCanvas1) {
   cursor: none !important;
 }
@@ -3943,6 +3959,15 @@ body:not(.duel-mode) #foundBadge{display:none}
 </style>
 </head>
 <body>
+<dialog id="penCalibration" aria-labelledby="penCalibrationTitle">
+  <div class="calibration-body">
+    <h2 id="penCalibrationTitle" tabindex="-1">校准画板</h2>
+    <p id="penCalibrationStep" aria-live="polite"></p>
+    <div class="calibration-map" aria-hidden="true"><i></i></div>
+    <p id="penCalibrationHelp">把笔尖移到实体板上橙点所示的位置，悬停后按一下空格，或用笔轻点。</p>
+    <div class="calibration-actions"><button type="button" id="penCalibrationBack" class="tool-btn">取消</button><button type="button" id="penCalibrationApply" class="tool-btn" hidden disabled>应用校准</button></div>
+  </div>
+</dialog>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m15.5 4.5 4 4M4 20l4.7-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/><path d="m5 15.5 3.5 3.5M13.5 6.5l4 4M3 22h18"/></symbol>
@@ -4181,6 +4206,7 @@ body:not(.duel-mode) #foundBadge{display:none}
     </div>
   </header>
   <div id="duelBanner" class="sr-only" role="status" aria-live="polite"><strong id="duelBannerTitle"></strong><span id="duelBannerText"></span></div>
+  <div id="duelTabletNotice" hidden><span role="status"></span> <button type="button" class="tool-btn">用鼠标轮流画</button></div>
   <p class="duel-orientation-note">Use a wide screen in landscape for two people to draw together.</p>
   <div class="duel-stations">
     <div class="duel-scene-ground" aria-hidden="true"><div class="duel-floor"></div><div class="duel-rug"></div></div>
@@ -5253,6 +5279,19 @@ function pos(e) {
   const r = pad.getBoundingClientRect();
   return { x:(e.clientX - r.left) * pad.width / r.width, y:(e.clientY - r.top) * pad.height / r.height };
 }
+const tabletStrokeCanvases = new Set();
+function updateTabletStroke(canvas, event) {
+  const root = document.documentElement;
+  if (event?.pointerType === 'pen' || (event?.pointerType === 'mouse' && root.hasAttribute('data-drawing-tablet-connected'))) {
+    tabletStrokeCanvases.add(canvas);
+  } else {
+    tabletStrokeCanvases.delete(canvas);
+  }
+  const inking = tabletStrokeCanvases.size > 0;
+  if (inking === root.hasAttribute('data-tablet-inking')) return;
+  root.toggleAttribute('data-tablet-inking', inking);
+  window.__doodleRuntimeBridge?.setTabletInking?.(inking);
+}
 function bindDrawingCursor() {
   const root = document.documentElement;
   function selectInput(event) {
@@ -5278,7 +5317,7 @@ const classroomTablets = (() => {
     cursor.setAttribute('aria-hidden', 'true');
     cursor.hidden = true;
     document.body.append(cursor);
-    return {id: 700001 + index, cursor, connected: false, canvas: null, down: false, blocked: false};
+    return {id: 700001 + index, cursor, lastContact: -Infinity, connected: false, canvas: null, down: false, blocked: false};
   });
   const swap = document.createElement('button');
   swap.type = 'button';
@@ -5287,27 +5326,203 @@ const classroomTablets = (() => {
   swap.hidden = true;
   document.querySelector('.duel-topbar-actions').append(swap);
   let reversed = false, lastMatch;
+  const dialog = document.getElementById('penCalibration');
+  const step = document.getElementById('penCalibrationStep');
+  const marker = dialog.querySelector('.calibration-map i');
+  const apply = document.getElementById('penCalibrationApply');
+  const anchors = [[.5,.5,'正中心'], [.75,.5,'中心和右边缘的中点'], [.5,.75,'中心和下边缘的中点']];
+  const browserProfiles = new Map();
+  const sharedPK = new Set();
+  const tabletNotice = document.getElementById('duelTabletNotice');
+  const sharedMouseButton = tabletNotice.querySelector('button');
+  const noticeText = tabletNotice.querySelector('span');
+  let sharedMouse = false;
+  sharedMouseButton.onclick = () => {
+    sharedMouse = !sharedMouse;
+    reset();
+    updateDuelSignal();
+  };
+  const pairedDuel = () => !!duel && pens.every(p => p.connected);
+  function hasDuelBinding(key) {
+    return !sharedPK.has(key) && browserProfiles.get(key)?.duelBinding;
+  }
+  function assignedInputs() {
+    return [0,1].every(side => {
+      const pen = pens[reversed ? 1-side : side];
+      return (pen.rawSeen && pen.boundInDuel) || [...browserProfiles].some(([key,profile]) =>
+        profile.side === side && hasDuelBinding(key) && (!pens.some(p => p.rawSeen) || (key.startsWith('pen/') && key !== 'pen/0')));
+    });
+  }
+  function updateDuelSignal() {
+    const waiting = pens.flatMap((p,i) => !p.rawSeen ? [i+1] : []);
+    const show = pairedDuel() && waiting.length > 0 && !assignedInputs();
+    tabletNotice.hidden = !show;
+    if (!show) { sharedMouse = false; return; }
+    noticeText.textContent = sharedMouse ? '当前用同一个系统光标轮流画。' :
+      '双板 PK 正在等待 '+waiting.join('、')+' 号板的独立笔信号。请依次移动两支笔，查看顶部对应板号的状态。';
+    sharedMouseButton.textContent = sharedMouse ? '返回双板 PK' : '用鼠标轮流画';
+  }
+  let calibration = null, hoverPoint = null, spaceStroke = null;
+  function fit(points, minimum) {
+    const [origin, right, lower] = points;
+    const ax = right.x - origin.x, ay = right.y - origin.y;
+    const bx = lower.x - origin.x, by = lower.y - origin.y;
+    const a = Math.hypot(ax, ay), b = Math.hypot(bx, by), det = ax * by - ay * bx;
+    if (a < minimum || b < minimum || Math.abs(det) < .35 * a * b) return null;
+    return (x, y) => ({x: .5 + .25 * ((x-origin.x)*by - (y-origin.y)*bx) / det,
+      y: .5 + .25 * (ax*(y-origin.y) - ay*(x-origin.x)) / det});
+  }
+  function promptPoint(message = '') {
+    const i = calibration.points.length, anchor = anchors[i];
+    marker.hidden = !anchor;
+    if (anchor) {
+      marker.style.left = anchor[0]*100 + '%';
+      marker.style.top = anchor[1]*100 + '%';
+    }
+    step.textContent = message + (anchor ? '第 '+(i+1)+' / 3 点 · '+anchor[2] : '三点已记录，可以应用校准。');
+    apply.hidden = apply.disabled = !calibration.map;
+    document.getElementById('penCalibrationHelp').textContent = calibration.map ?
+      '轻触仍不出线时，应用后可以悬停并按住空格画线，松开停笔。' :
+      '把笔尖移到实体板上橙点所示的位置，悬停后按一下空格，或用笔轻点。';
+  }
+  function capturePoint(key, x, y) {
+    const c = calibration;
+    if (!c || c.map || (c.key !== null && c.key !== key)) return;
+    if (duel && typeof key === 'string' && browserProfiles.get(key)?.duelBinding && browserProfiles.get(key).side !== c.side) {
+      sharedPK.add(key);
+      updateDuelSignal();
+      step.textContent = pens.every(p => p.connected)
+        ? '网页收到了同一个系统光标。请抬高第一支笔，只在第二块板上移动，看顶部哪个板号显示「已移动」。USB 线接在板身上，笔照常使用。'
+        : '网页收到了同一个系统光标。请把两块手写板的板身分别用 USB 数据线接到电脑，再用「连接手写板」逐块选择 Q6W。笔照常使用。';
+      return;
+    }
+    c.key = key;
+    const minimum = typeof key === 'number' ? .025 : 12;
+    if (c.points.length === 1 && Math.hypot(x-c.points[0].x, y-c.points[0].y) < minimum) {
+      promptPoint('请把笔向右移，再记录第二点。');
+      return;
+    }
+    c.points.push({x,y});
+    if (c.points.length === 3) {
+      c.map = fit(c.points, minimum);
+      if (!c.map) {
+        c.points.pop();
+        promptPoint('前两点已保留。请从中心向下移动后，重新记录第三点。');
+        return;
+      }
+    }
+    promptPoint();
+  }
+  function beginCalibration(side) {
+    if (calibration) return;
+    const resume = duel ? pauseDuel() : pausePractice();
+    reset();
+    calibration = {side, resume, match:duel, key:null, points:[], map:null, timer:null, hover:new Map()};
+    dialog.querySelector('h2').textContent = duel ? (side ? '校准右画板' : '校准左画板') : '校准画板';
+    promptPoint();
+    dialog.showModal();
+    document.getElementById('penCalibrationTitle').focus({preventScroll:true});
+  }
+  function closeCalibration(save) {
+    const c = calibration;
+    if (!c || (save && !c.map)) return;
+    clearTimeout(c.timer);
+    if (save && typeof c.key === 'number') {
+      pens[c.key].map = c.map;
+      if (duel) {
+        reversed = c.key !== c.side;
+        pens[c.key].boundInDuel = true;
+        for (const [key, profile] of browserProfiles) {
+          if (profile.side === c.side) browserProfiles.delete(key);
+        }
+      }
+    } else if (save) {
+      for (const [key, profile] of browserProfiles) {
+        if (profile.side === c.side) browserProfiles.delete(key);
+      }
+      browserProfiles.set(c.key, {side:c.side, map:c.map, duelBinding:!!duel});
+    }
+    calibration = null;
+    updateDuelSignal();
+    dialog.close();
+    reset();
+    if (save) {
+      const canvas = duel ? duelInputs[c.side]?.canvas : pad;
+      if (canvas) { canvas.tabIndex = -1; canvas.focus({preventScroll:true}); }
+    }
+    if (c.resume && c.match === duel && !document.hidden) {
+      if (duel) resumeDuel(); else resumePractice();
+    }
+  }
+  document.getElementById('penCalibrationBack').onclick = () => closeCalibration(false);
+  apply.onclick = () => closeCalibration(true);
+  dialog.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || !calibration || calibration.map || event.target.closest('button')) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    // One pen can also generate an OS cursor. Prefer its device coordinates if both just moved.
+    const c = calibration;
+    const recent = [...c.hover.values()].sort((a,b) => b.time-a.time);
+    const latest = recent[0];
+    const sample = c.key !== null ? c.hover.get(c.key) :
+      recent.find(p => typeof p.key === 'number' && latest.time-p.time < 150) || latest;
+    if (sample) {
+      clearTimeout(c.timer);
+      capturePoint(sample.key, sample.x, sample.y);
+    } else {
+      promptPoint('请让笔尖靠近板面并移动一下，再按空格。');
+    }
+  });
+  dialog.addEventListener('cancel', e => {e.preventDefault(); closeCalibration(false);});
+  for (const [i, tray] of [...document.querySelectorAll('.studio-room .tool-row, #duelRoom .duel-tool-tray')].entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tool-btn doodle-calibrate';
+    button.textContent = '校准画板';
+    button.onclick = () => beginCalibration(i === 2 ? 1 : 0);
+    tray.append(button);
+  }
   function dispatch(pen, type) {
     pen.canvas.dispatchEvent(new PointerEvent(type, {pointerId: pen.id, pointerType: 'pen', bubbles: true,
       cancelable: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1,
       pressure: type === 'pointerup' ? 0 : 0.5, clientX: pen.x, clientY: pen.y}));
   }
   function release(pen) {
-    if (pen.canvas) dispatch(pen, 'pointerup');
+    if (pen.canvas) {
+      dispatch(pen, 'pointerup');
+      pen.cursor.removeAttribute('data-inking');
+    }
     pen.canvas = null;
     swap.disabled = pens.some(p => p.canvas);
   }
   function reset() {
+    document.documentElement.removeAttribute('data-mapped-pen');
+    hoverPoint = spaceStroke = null;
+    nativeContacts.clear();
+    for (const id of pendingPointers.keys()) discardPending(id);
     for (const pen of pens) {
       release(pen);
       pen.cursor.hidden = true;
       pen.blocked = pen.down;
     }
   }
-  swap.onclick = () => { if (!swap.disabled) { reset(); reversed = !reversed; } };
+  swap.onclick = () => {
+    if (swap.disabled) return;
+    reset();
+    reversed = !reversed;
+    for (const profile of browserProfiles.values()) profile.side = 1-profile.side;
+    updateDuelSignal();
+  };
   function setConnected(connected) {
     if (!Array.isArray(connected) || connected.length !== 2) return;
     pens.forEach((pen, index) => {
+      if (pen.connected && !connected[index]) {
+        forgetHover(index);
+        pen.map = null;
+        pen.lastRaw = -Infinity;
+        pen.rawSeen = pen.boundInDuel = false;
+        if (calibration?.key === index) closeCalibration(false);
+      }
       pen.connected = connected[index] === true;
       if (!pen.connected) {
         release(pen);
@@ -5317,52 +5532,227 @@ const classroomTablets = (() => {
     });
     document.documentElement.toggleAttribute('data-drawing-tablet-connected', pens.some(p => p.connected));
     swap.hidden = !pens.every(p => p.connected);
+    updateDuelSignal();
   }
   function receive({index, x, y, down, near}) {
     const pen = pens[index];
     if (!pen?.connected || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    if (lastMatch !== duel) { reset(); lastMatch = duel; }
-    const side = reversed ? 1 - index : index;
+    pen.lastRaw = performance.now();
+    if (near && !pen.rawSeen) {
+      pen.rawSeen = true;
+      if (pairedDuel() && pens.every(p => p.rawSeen)) {
+        for (const nativeIndex of nativeContacts.values()) release(pens[nativeIndex]);
+        nativeContacts.clear();
+        for (const id of pendingPointers.keys()) discardPending(id);
+      }
+      updateDuelSignal();
+    }
+    if (calibration) {
+      if (near) calibration.hover.set(index, {key:index, x, y, time:pen.lastRaw});
+      else calibration.hover.delete(index);
+      if (down && !pen.down && (calibration.key === null || calibration.key === index)) {
+        clearTimeout(calibration.timer);
+        capturePoint(index, x, y);
+      }
+      pen.down = down;
+      return;
+    }
+    const position = pen.map ? pen.map(x,y) : {x,y};
+    drawSample(index, reversed ? 1-index : index, position, down, near, !!pen.map);
+  }
+  function forgetHover(index) {
+    if (hoverPoint?.index === index) hoverPoint = null;
+    if (spaceStroke === index) {
+      spaceStroke = null;
+      if (!pens[index].down) release(pens[index]);
+    }
+  }
+  function drawSample(index, side, {x,y}, down, near, calibrated) {
+    const pen = pens[index];
+    if (lastMatch !== duel) { if (lastMatch !== undefined) reset(); lastMatch = duel; }
     const board = duel && duelInputs[side];
     const canvas = duel ? board?.canvas : pad;
     pen.down = down;
     if (!down) pen.blocked = false;
+    if (!near) forgetHover(index);
+    const drawing = down || spaceStroke === index;
     const locked = duel ? !['ready', 'playing'].includes(duel.phase) || duel.sides[side]?.done :
       practicePaused || finished || gateClosed || duelSetupOpen;
     if (document.hidden || locked || !canvas || document.querySelector('.overlay.show,dialog:modal')) {
+      forgetHover(index);
       release(pen);
       pen.blocked = down;
       pen.cursor.hidden = true;
       return;
     }
     const other = pens[1 - index];
-    if (down && !duel && other.canvas) pen.blocked = true;
+    if (drawing && !duel && other.canvas) pen.blocked = true;
     if (pen.blocked || (!duel && other.canvas)) { pen.cursor.hidden = true; return; }
     const rect = canvas.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) { release(pen); pen.cursor.hidden = true; return; }
-    pen.x = rect.left + 1 + x * (rect.width - 2);
-    pen.y = rect.top + 1 + y * (rect.height - 2);
+    if (calibrated && near) hoverPoint = {index,side,x,y};
+    pen.x = rect.left + 1 + Math.max(0, Math.min(1,x)) * (rect.width - 2);
+    pen.y = rect.top + 1 + Math.max(0, Math.min(1,y)) * (rect.height - 2);
     if (!duel && near) other.cursor.hidden = true;
     pen.cursor.hidden = !near;
     pen.cursor.style.left = pen.x + 'px';
     pen.cursor.style.top = pen.y + 'px';
     pen.cursor.style.borderColor = !duel ? '#40786a' : side ? '#ac730d' : '#146ba7';
-    if (!down) { release(pen); return; }
+    if (!drawing) { release(pen); return; }
     if (pen.canvas) { dispatch(pen, 'pointermove'); return; }
     pen.canvas = canvas;
     dispatch(pen, 'pointerdown');
     if ((duel ? board.owner : practiceContact)?.id !== pen.id) { pen.canvas = null; pen.blocked = true; }
+    else {
+      pen.cursor.setAttribute('data-inking', '');
+      pen.lastContact = performance.now();
+      const pending = [...pendingPointers.values()].find(entry => entry.canvas === canvas) || pendingPointers.values().next().value;
+      if (pending) discardPending(pending.pointerId);
+    }
     swap.disabled = pens.some(p => p.canvas);
   }
-  window.addEventListener('pointerdown', event => {
-    if (!event.isTrusted || !pens.some(p => p.connected) || !['pad','duelCanvas0','duelCanvas1'].includes(event.target.id)) return;
-    if (event.pointerType === 'pen' || (event.pointerType === 'mouse' && pens.some(p => !p.cursor.hidden))) {
+  // Some Mac drivers expose only hover coordinates until a firm click.
+  window.addEventListener('keydown', event => {
+    if (event.code !== 'Space') return;
+    if (spaceStroke !== null) { event.preventDefault(); return; }
+    if (!hoverPoint || calibration ||
+        event.repeat || event.metaKey || event.ctrlKey || event.altKey ||
+        event.target.closest?.('button,input,select,textarea,a,[contenteditable=true],dialog')) return;
+    const {index,side,x,y} = hoverPoint;
+    if (pens[index].down || pens[index].canvas || lastMatch !== duel) return;
+    spaceStroke = index;
+    drawSample(index, side, {x,y}, false, true, true);
+    if (pens[index].canvas) event.preventDefault();
+    else spaceStroke = null;
+  });
+  window.addEventListener('keyup', event => {
+    if (event.code !== 'Space' || spaceStroke === null) return;
+    const pen = pens[spaceStroke];
+    spaceStroke = null;
+    if (!pen.down) release(pen);
+    event.preventDefault();
+  });
+  // A driver may deliver the same contact through both WebHID and Pointer Events,
+  // or deliver only a browser pointer. Give the direct report one frame to arrive.
+  const pendingPointers = new Map();
+  function discardPending(pointerId) {
+    const pending = pendingPointers.get(pointerId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingPointers.delete(pointerId);
+  }
+  function replayPending(pending) {
+    if (pendingPointers.get(pending.pointerId) !== pending) return;
+    discardPending(pending.pointerId);
+    if (document.hidden || !pending.canvas.isConnected) return;
+    for (const sample of pending.events) pending.canvas.dispatchEvent(sample);
+  }
+  const nativeContacts = new Map();
+  function calibratedPointer(event) {
+    if (!['pen','mouse'].includes(event.pointerType)) return false;
+    const key = event.pointerType + '/' + (event.persistentDeviceId || 0);
+    const pressed = event.type === 'pointerdown', moved = event.type === 'pointermove';
+    if (calibration) {
+      const c = calibration;
+      if (moved || pressed) c.hover.set(key, {key, x:event.screenX, y:event.screenY, time:performance.now()});
+      if (event.type === 'pointercancel') c.hover.delete(key);
+      if (event.target.closest?.('button')) return false;
+      if (pressed && event.button === 0 && (c.key === null || c.key === key)) {
+        const {screenX,screenY} = event;
+        if (c.key === key) capturePoint(key, screenX, screenY);
+        else {
+          clearTimeout(c.timer);
+          c.timer = setTimeout(() => capturePoint(key, screenX, screenY), 100);
+        }
+      }
+      return true;
+    }
+    const onDuelCanvas = event.target.id === 'duelCanvas0' || event.target.id === 'duelCanvas1';
+    // Solo calibration identifies a coordinate system, not a second device. In paired PK,
+    // accept the browser stream only after independently binding both physical inputs.
+    if (pairedDuel() && (pens.every(p => p.rawSeen) || !assignedInputs() || !hasDuelBinding(key))) {
+      return onDuelCanvas && !sharedMouse;
+    }
+    if (duel && sharedPK.has(key)) return onDuelCanvas;
+    const profile = browserProfiles.get(key);
+    if ((duel && !profile?.duelBinding) || !profile || document.hidden || document.querySelector('.overlay.show,dialog:modal')) return false;
+    const held = nativeContacts.has(event.pointerId);
+    const index = duel && reversed ? 1-profile.side : profile.side;
+    const pen = pens[index];
+    if (pen.connected && performance.now() - pen.lastRaw < 100 && !held) return !event.target.closest?.('button,a,input,select,textarea,summary');
+    if (!held && (event.target.closest?.('button,a,input,select,textarea,[role=button],summary') || (!pressed && !moved))) {
+      if (!held) forgetHover(index);
+      if (!held && !pen.canvas) {
+        pen.cursor.hidden = true;
+        document.documentElement.removeAttribute('data-mapped-pen');
+      }
+      return false;
+    }
+    if (pressed && event.button !== 0) return false;
+    if (!held && [...nativeContacts.values()].includes(index)) return true;
+    if (moved && event.buttons && !held) return false;
+    const point = profile.map(event.screenX, event.screenY);
+    const softContact = moved && event.pointerType === 'pen' && event.buttons === 0 &&
+      event.pressure > 0;
+    const down = pressed || softContact || (held && moved && !!(event.buttons & 1));
+    drawSample(index, profile.side, point, down, event.type !== 'pointercancel', true);
+    document.documentElement.toggleAttribute('data-mapped-pen', !pen.cursor.hidden);
+    if (down && !held) nativeContacts.set(event.pointerId,index);
+    if (!down && held) nativeContacts.delete(event.pointerId);
+    return true;
+  }
+  function observeBrowserPointer(event) {
+    if (!event.isTrusted) return;
+    if (calibratedPointer(event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    let pending = pendingPointers.get(event.pointerId);
+    if (event.type === 'pointerdown') {
+      if (!pens.some(p => p.connected) || !['pad','duelCanvas0','duelCanvas1'].includes(event.target.id) ||
+          !['pen','mouse'].includes(event.pointerType) || event.button !== 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if ((duel && pens.every(p => p.connected && p.map)) ||
+          pens.some(p => p.canvas || performance.now() - p.lastContact < 40)) return;
+      if (pending) replayPending(pending);
+      pending = {pointerId: event.pointerId, canvas: event.target, events: []};
+      pendingPointers.set(event.pointerId, pending);
+      pending.timer = setTimeout(() => replayPending(pending), 40);
+    } else {
+      if (!pending) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     }
-  }, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-  return {receive, reset, setConnected};
+    pending.events.push(new PointerEvent(event.type, {pointerId: event.pointerId, pointerType: event.pointerType,
+      isPrimary: event.isPrimary, clientX: event.clientX, clientY: event.clientY, buttons: event.buttons,
+      button: event.button, pressure: event.pressure, bubbles: true, cancelable: true}));
+  }
+  for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) {
+    window.addEventListener(type, observeBrowserPointer, {capture: true, passive: false});
+  }
+  window.addEventListener('blur', reset);
+  document.addEventListener('pointerout', event => {
+    if (!event.relatedTarget && calibration) {
+      calibration.hover.delete(event.pointerType + '/' + (event.persistentDeviceId || 0));
+    }
+    if (!event.relatedTarget && browserProfiles.size && !calibration) {
+      const profile = browserProfiles.get(event.pointerType + '/' + (event.persistentDeviceId || 0));
+      if (profile) forgetHover(duel && reversed ? 1-profile.side : profile.side);
+      for (const index of nativeContacts.values()) release(pens[index]);
+      nativeContacts.clear();
+      for (const pen of pens) if (!pen.canvas) pen.cursor.hidden = true;
+      document.documentElement.removeAttribute('data-mapped-pen');
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (calibration) closeCalibration(false);
+      reset();
+    }
+  });
+  return {receive, reset, setConnected, updateDuelSignal};
 })();
 
 bindDrawingCursor();
@@ -8056,6 +8446,7 @@ class DuelCanvasInput {
     this.resize();
     this.prevent(event);
     this.owner = {id:event.pointerId,blocked:false,tool:this.tool};
+    updateTabletStroke(this.canvas, event);
     duelPointerOwners.set(event.pointerId, this);
     if (this.tool === 'eraser') this.eraseGesture = {before:this.strokes,changed:false,last:point};
     else this.current = [{x:point.x,y:point.y}];
@@ -8112,6 +8503,7 @@ class DuelCanvasInput {
     const changed = this.commit();
     // Clear ownership first: releasePointerCapture may synchronously emit loss.
     this.owner = null;
+    updateTabletStroke(this.canvas);
     if (duelPointerOwners.get(owner.id) === this) duelPointerOwners.delete(owner.id);
     if (release) {
       try {
@@ -8311,6 +8703,7 @@ function paintClassroomMode() {
   document.body.classList.toggle('duel-mode', active);
   document.body.classList.remove('pk-mode');
   duelNode('duelRoom').hidden = !active;
+  classroomTablets.updateDuelSignal();
   duelText('activeLessonName', active ? duel.lesson : curLesson().name);
   const displayedWordCount = active ? duel.order.length : words.length;
   duelText('lessonCount', displayedWordCount + (displayedWordCount === 1 ? ' word' : ' words'));
@@ -8967,6 +9360,7 @@ function setPracticeTool(tool) {
 function resetPracticeInput() {
   const contact = practiceContact;
   practiceContact = null;
+  updateTabletStroke(pad);
   if (contact) {
     try { if (pad.hasPointerCapture(contact.id)) pad.releasePointerCapture(contact.id); } catch (_) {}
   }
@@ -9008,6 +9402,7 @@ function practicePointerDown(event) {
   if (event.cancelable) event.preventDefault();
   practiceContact = {id:event.pointerId,tool:practiceTool,previous:point,blocked:false,
     changed:false,before:practiceTool === 'eraser' ? clonePracticeInk() : null};
+  updateTabletStroke(pad, event);
   beginRound();
   lastStrokeAt = Date.now();
   try { pad.setPointerCapture(event.pointerId); } catch (_) {}
@@ -9059,6 +9454,7 @@ function finishPracticeContact() {
   }
   cur = null;
   practiceContact = null;
+  updateTabletStroke(pad);
   strokeCount = strokes.length;
   if (contact) {
     try { if (pad.hasPointerCapture(contact.id)) pad.releasePointerCapture(contact.id); } catch (_) {}

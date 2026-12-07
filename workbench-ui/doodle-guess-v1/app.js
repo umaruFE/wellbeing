@@ -351,7 +351,7 @@
     const returnFocus=document.activeElement, scrollY=window.scrollY, overflow=document.body.style.overflow;
     const root=document.createElement('section');root.className='doodle-session';root.setAttribute('aria-label',kind==='classroom'?'涂鸦课堂':'涂鸦预览');
     const label=kind==='case'?'预览 · 案例':kind==='classroom'?'授课 · 已确认版本':'预览 · 当前草稿';
-    root.innerHTML=`<header class="doodle-session-header unified-experience-header"><div><h1>${E(config.title)}</h1><p>${label} · 玩法可在课堂切换</p></div><div class="row">${B('连接手写板','session-tablet','secondary','disabled')}${kind==='case'?B('制作同款','session-copy','secondary',`data-id="${E(config.id)}"`):''}${B(icon('arrow-left')+(kind==='case'?'返回案例库':ui.page==='editor'?'返回备课':'返回活动库'),'session-exit','primary')}</div></header><div class="doodle-session-stage"><div class="doodle-game-host" style="position:absolute;inset:0"></div><div class="session-feedback" role="status"><div class="loading-line"></div><p>正在打开画板…</p></div></div>`;
+    root.innerHTML=`<header class="doodle-session-header unified-experience-header"><div><h1>${E(config.title)}</h1><p>${label} · 玩法可在课堂切换</p></div><div class="row"><div class="doodle-tablet-control"><div class="doodle-tablet-readout"><span id="doodle-tablet-state" data-tablet-status role="status">正在准备手写板连接…</span><span data-tablet-signal hidden></span></div>${B('连接手写板','session-tablet','secondary','disabled aria-describedby="doodle-tablet-state"')}</div>${kind==='case'?B('制作同款','session-copy','secondary',`data-id="${E(config.id)}"`):''}${B(icon('arrow-left')+(kind==='case'?'返回案例库':ui.page==='editor'?'返回备课':'返回活动库'),'session-exit','primary')}</div></header><div class="doodle-session-stage"><div class="doodle-game-host" style="position:absolute;inset:0"></div><div class="session-feedback" role="status"><div class="loading-line"></div><p>正在打开画板…</p></div></div>`;
     app.inert=true;document.body.style.overflow='hidden';document.body.appendChild(root);decorate();
     session={root,config:M.clone(config),kind,returnFocus,scrollY,overflow,handle:null};
     mountSession(); root.querySelector('[data-action="session-exit"]').focus();
@@ -363,7 +363,11 @@
     feedback.innerHTML='<div class="loading-line"></div><p>正在打开画板…</p>';
     current.handle=window.DoodleRuntime.open({host:current.root.querySelector('.doodle-game-host'),config:current.config,kind:current.kind,
       tabletButton:current.root.querySelector('[data-action="session-tablet"]'), notify:toast,
-      onReady(){if(session===current)feedback.hidden=true;},
+      onReady(){
+        if(session!==current)return;
+        feedback.hidden=true;
+        if(!window.DoodlePenTablets)current.root.querySelector('[data-tablet-status]').textContent='手写板组件未加载，请重新打开涂鸦游戏。';
+      },
       onError(error){if(session!==current)return;feedback.hidden=false;feedback.innerHTML=`<h2>画板未能打开</h2><p>${E(error?.message||String(error))}</p>${B('重新加载画板','session-retry','primary')}`;decorate();}});
   }
   function exitSession() {

@@ -1,4 +1,4 @@
-import { songProfile, teachingAudioRequest, alignTeachingLyrics } from '@/lib/experience/teaching-song';
+import { songProfile, teachingAudioRequest, alignTeachingLyrics, reviewTeachingTake, teachingBoundaryTolerance } from '@/lib/experience/teaching-song';
 import { ensureMusicBacking, retryMusicBacking } from '@/lib/musicBacking';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
@@ -86,7 +86,12 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     if (task.status !== 'completed' && task.lyricsHash !== fingerprint(work.result.lyrics || [])) return NextResponse.json({ error: '歌词已变更，旧歌曲任务已失效，请重新生成' }, { status: 409 });
     const profile = work.parameters?.musicRules === 'age-bars-v1' ? songProfile(work.parameters.age) : null;
     const stored = work.result?.audio;
-    if (task.status === 'rejected') return NextResponse.json({ data: { status: 'rejected', error: task.reason } });
+    const allowReview = profile && work.parameters?.workbenchMusicCandidate === true && new URL(request.url).searchParams.get('review') === '1';
+    if ((task.status === 'rejected' || task.status === 'needs_review') && !allowReview) return NextResponse.json({ data: { status: 'rejected', error: task.reason } });
+    if (allowReview && task.status === 'needs_review' && task.completedManifest?.backing && task.review) {
+      const cached = playableMusicManifest(task.completedManifest, musicPublicOrigin(request));
+      return NextResponse.json({ data: { ...cached, status: 'needs_review', alignmentStatus: 'needs_review', review: task.review, bpm: profile.bpm } });
+    }
     if (task.status === 'completed' && stored?.transcription?.storage === 'ftp' && stored.transcription.backing) {
       const cached = playableMusicManifest(stored.transcription, musicPublicOrigin(request));
       return NextResponse.json({ data: { ...cached, ...(profile && { teachingLyrics: alignTeachingLyrics(profile, work.result.lyrics, cached), bpm: profile.bpm }), status: 'completed', url: cached.url, executionId: task.executionId, promptId: task.promptId, lyricsHash: task.lyricsHash, requestedIntroSeconds: task.requestedIntroSeconds } });
@@ -108,17 +113,22 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     if (!manifest?.lyrics?.length) throw new Error('任务缺少v2实际歌词与切句结果，请使用新版流程重新生成');
     let lastEnd = 0;
     for (const line of manifest.lyrics) {
-      if (typeof line.text !== 'string' || !line.text.trim() || !Number.isFinite(line.start) || !Number.isFinite(line.end) || line.start < lastEnd || line.end <= line.start || line.end > manifest.actualDuration) throw new Error('转写返回了无效逐句时间，请检查识别结果');
+      if (typeof line.text !== 'string' || !line.text.trim() || !Number.isFinite(line.start) || !Number.isFinite(line.end) || line.start < 0 || line.start < lastEnd - (profile ? teachingBoundaryTolerance : 0) || line.end <= line.start || line.end > manifest.actualDuration) throw new Error('转写返回了无效逐句时间，请检查识别结果');
       lastEnd = line.end;
     }
     let teachingLines: ReturnType<typeof alignTeachingLyrics> | undefined;
+    let review: ReturnType<typeof reviewTeachingTake> = null;
+    let rejectionReason = '';
     if (profile) {
       try {
         teachingLines = alignTeachingLyrics(profile, work.result.lyrics, manifest);
       } catch (error) {
-        const reason = (error as Error).message;
-        await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND user_id=$3 AND result#>>'{audio,generationTask,executionId}'=$4", [JSON.stringify({ ...task, status: 'rejected', reason }), work.id, work.user_id, task.executionId]));
-        return NextResponse.json({ data: { status: 'rejected', error: reason } });
+        rejectionReason = (error as Error).message;
+        review = allowReview ? reviewTeachingTake(profile, work.result.lyrics, manifest) : null;
+        if (!review) {
+          if (task.status !== 'rejected') await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND user_id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb AND result#>>'{audio,generationTask,status}'=$6", [JSON.stringify({ ...task, status: 'rejected', reason: rejectionReason }), work.id, work.user_id, task.executionId, JSON.stringify(work.result.lyrics), task.status]));
+          return NextResponse.json({ data: { status: 'rejected', error: rejectionReason } });
+        }
       }
     }
     const url = manifest.url;
@@ -129,13 +139,20 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       const backingJob = await ensureMusicBacking(source);
       if (backingJob.status === 'error') return NextResponse.json({ data: { status: 'error', phase: 'backing', executionId: task.executionId, error: backingJob.error + '；点击重新生成可重试伴奏' } });
       if (backingJob.status !== 'ready') {
-        if (!task.completedManifest) await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND result#>>'{audio,generationTask,executionId}'=$3 AND result->'lyrics'=$4::jsonb AND user_id=$5", [JSON.stringify({ ...task, backingSourceFilename: source, completedManifest: output }), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id]));
+        if (!task.completedManifest) await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND result#>>'{audio,generationTask,executionId}'=$3 AND result->'lyrics'=$4::jsonb AND user_id=$5 AND result#>>'{audio,generationTask,status}'=$6", [JSON.stringify({ ...task, backingSourceFilename: source, completedManifest: output }), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id, task.status]));
         return NextResponse.json({ data: { status: 'pending', phase: 'backing', executionId: task.executionId } });
       }
       if (Math.abs(backingJob.backing.actualDuration - manifest.actualDuration) > 0.01) throw new Error('伴奏与整曲时长不一致');
       manifest = playableMusicManifest({ ...manifest, backing: backingJob.backing }, musicPublicOrigin(request));
     }
     const { completedManifest, ...completedTask } = task;
+    if (review) {
+      // The teacher can audition or discard this recording. Keep the source
+      // draft intact and keep strict clients from treating the take as aligned.
+      const saved = await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND user_id=$3 AND result#>>'{audio,generationTask,executionId}'=$4 AND result->'lyrics'=$5::jsonb RETURNING id", [JSON.stringify({ ...completedTask, status: 'needs_review', review, reason: rejectionReason, completedManifest: { ...output, backing: manifest.backing } }), work.id, work.user_id, task.executionId, JSON.stringify(work.result.lyrics)]));
+      if (!saved.rows.length) return NextResponse.json({ error: '作品或歌词已变更，请重新打开作品' }, { status: 409 });
+      return NextResponse.json({ data: { ...manifest, status: 'needs_review', alignmentStatus: 'needs_review', review, bpm: profile!.bpm } });
+    }
     const nextAudio = {
       ...(work.result.audio || {}), vocal: url, backing: manifest.backingUrl, backingStatus: 'completed', segments: manifest.lyrics.map((line: any) => line.url),
       segmentFailures: [], transcription: manifest, actualDuration: manifest.actualDuration,

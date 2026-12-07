@@ -2,7 +2,6 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const game = document.body.dataset.game || ($('#answer-rows') ? 'energy' : '');
-  const casePractice = new URLSearchParams(location.search).get('practice') === 'case';
   const complete = $(game === 'flip' ? '#okBtn' : '#doneBtn');
   if (!complete || window.SpeakingCheck) return;
 
@@ -44,14 +43,17 @@
       <button type="button" id="readingReplay">重听角色音效</button>
     </aside>
     <dl class="reading-scores" hidden>
-      <div><dt>发音匹配</dt><dd><b id="pronunciationScore"></b><small> / 100</small></dd></div>
-      <div><dt>清晰度</dt><dd><b id="clarityScore"></b><small> / 100</small></dd></div>
+      <div><dt>发音准确</dt><dd><b id="pronunciationScore"></b><small> / 100</small></dd></div>
+      <div><dt>朗读流畅</dt><dd><b id="fluencyScore"></b><small> / 100</small></dd></div>
+      <div><dt>内容完整</dt><dd><b id="completenessScore"></b><small> / 100</small></dd></div>
     </dl>
     <p id="readingSentence" lang="en"></p>
       <div id="readingResults" hidden>
       <p id="readingVerdict" hidden></p>
       <p class="reading-transcript">听到的朗读：<span id="readingTranscript" lang="en"></span></p>
     </div>
+    <audio id="readingAudio" controls aria-label="回听本轮录音" hidden></audio>
+    <details id="readingDetails" hidden><summary>查看评分明细</summary><div></div></details>
     <p id="readingStatus" role="status"></p>
     <div class="reading-actions">
       <button type="button" id="readingAction" autofocus>开始朗读</button>
@@ -62,7 +64,7 @@
   const dialog = $('#speakingReading'), action = $('#readingAction'), again = $('#readingAgain');
   dialog.dataset.activity = game;
   let recordingButton, buttonLabel;
-  const warm = () => getModel().catch(() => {});
+  const warm = () => { if (!localStorage.getItem('token')) getModel().catch(() => {}); };
   const trigger = () => finalReading() ? $('#againBtn') : game === 'volume' ? $('#recBtn') : complete;
   function restoreButton() {
     if (!recordingButton) return;
@@ -110,6 +112,7 @@
       captured:'评分暂未完成',unscored:'本轮未能评分',scored:'本轮朗读评分'}[phase];
     $('#readingSentence').hidden = phase === 'unscored';
     $('#readingStatus').textContent = message;
+    $('#readingDetails').hidden = phase !== 'scored';
     $('#readingReplay').disabled = phase !== 'scored';
     $('#readingResults').hidden = phase !== 'scored';
     dialog.querySelector('.reading-scores').hidden = phase !== 'scored';
@@ -142,15 +145,25 @@
     showRecording('countdown','准备朗读 · ' + seconds);
   }
   function showResult(result) {
-    for (const [id, score] of [['pronunciationScore', result.pronunciation], ['clarityScore', result.clarity]]) {
+    for (const [id, score] of [['pronunciationScore', result.pronunciation], ['fluencyScore', result.fluency], ['completenessScore', result.completeness]]) {
       const field = document.getElementById(id);
       field.textContent = score;
       field.closest('dd').style.setProperty('--score-fill', Math.max(0, Math.min(100, score)) + '%');
     }
     $('#readingTranscript').textContent = result.transcript;
+    const details = $('#readingDetails div');
+    details.replaceChildren();
+    for (const [key,name] of [['pronunciation','发音准确'],['fluency','朗读流畅'],['completeness','内容完整']]) {
+      const line = document.createElement('p');
+      const issues = result.details[key];
+      line.textContent = name + '：' + (issues.length ? issues.join('；') : '未发现明确问题。');
+      details.append(line);
+    }
+    $('#readingDetails').open = false;
     const verdict = game === 'volume' ? text('#volume-verdict') : '';
     $('#readingVerdict').textContent = verdict;
     $('#readingVerdict').hidden = !verdict;
+    if (result.local) $('#readingContext').textContent = names[game] + ' · 本地估分（按识词和停顿，未评测音素、重音）';
     show('scored',result.feedback,game === 'flip' && !finalReading() ? '继续' : '下一轮',()=>leave(true));
     action.focus();
   }
@@ -203,7 +216,12 @@
     const take = current;
     current = null;
     if (take) {
-      stopMic(take); take.controller.abort(); take.rec?.remove(); take.rec = null; take.chunks.length = 0;
+      stopMic(take); take.controller.abort(); take.chunks.length = 0;
+      if (take.audioUrl) {
+        const player = $('#readingAudio');
+        player.pause(); player.removeAttribute('src'); player.load(); player.hidden = true;
+        URL.revokeObjectURL(take.audioUrl);
+      }
     }
   }
   function cancel() {
@@ -221,27 +239,6 @@
     current.phase = 'captured'; stopMic(current);
     window.VolumeReading?.stop(true);
   }
-  function prepareRecognizer(take) {
-    return getModel().then(model => {
-      take.controller.signal.throwIfAborted();
-      if (!take.rec) {
-        const rec = new model.KaldiRecognizer(take.rate);
-        take.rec = rec; rec.setWords(true);
-        rec.on('result', m => {
-          take.words.push(...(m.result?.result || []));
-          take.partialCount = 0;
-          if (game === 'tempo' && take.words.length >= take.expectedCount && m.result?.result?.length) take.beatEndpoint = true;
-        });
-        rec.on('partialresult', m => {
-          take.partialCount = (m.result?.partial?.match(/[a-z]+(?:[-'][a-z]+)*/gi) || []).length;
-        });
-        rec.on('error', () => { take.recError = true; });
-        for (const pcm of take.chunks) rec.acceptWaveformFloat(pcm,take.rate);
-        take.chunks.length = 0;
-      }
-      return model;
-    });
-  }
   // Use the captured audio clock. A pause before the child starts is not an endpoint.
   function checkPause(take, rms, seconds) {
     const elapsed = take.count / take.rate;
@@ -254,10 +251,10 @@
       take.noise = .92 * take.noise + .08 * rms;
     }
     // Early in a sentence, leave extra time for a child to remember the next word.
-    const pause = take.words.length + take.partialCount >= take.expectedCount ? 1.6 : 3.8;
-    if (take.voiced >= minVoice && (elapsed - take.lastVoice >= pause || take.beatEndpoint)) {
+    const pause = 3.8;
+    if (take.voiced >= minVoice && elapsed - take.lastVoice >= pause) {
       void submit();
-    } else if (elapsed >= 15 && take.voiced < minVoice && !take.words.length && !take.partialCount) {
+    } else if (elapsed >= 15 && take.voiced < minVoice) {
       showUnscored('没有听到清楚的朗读。请检查麦克风输入，再读一次。');
     }
   }
@@ -266,9 +263,9 @@
     discard();
     window.RoleSound?.stop();
     window.speechSynthesis?.cancel();
-    const take = {phase:'opening', text:reading(), controller:new AbortController(), chunks:[], words:[],
-      count:0, energy:0, clipped:0, ownStream:!sharedStream, ownContext:!sharedContext};
-    Object.assign(take, {noise:game === 'volume' ? .0003 : .002, voiced:0, lastVoice:0, partialCount:0,
+    const take = {phase:'opening', text:reading(), controller:new AbortController(), chunks:[], peak:0,
+      count:0, energy:0, ownStream:!sharedStream, ownContext:!sharedContext};
+    Object.assign(take, {noise:game === 'volume' ? .0003 : .002, voiced:0, lastVoice:0,
       expectedCount:Math.max(1,(take.text.match(/[a-z]+(?:[-'][a-z]+)*/gi) || []).length)});
     current = take;
     showRecording('opening','正在开启麦克风…');
@@ -309,16 +306,14 @@
         const pcm = event.inputBuffer.getChannelData(0);
         take.count += pcm.length;
         let energy = 0;
-        for (const v of pcm) { energy += v*v; if (Math.abs(v) > .99) take.clipped++; }
+        for (const v of pcm) { energy += v*v; take.peak = Math.max(take.peak,Math.abs(v)); }
         take.energy += energy;
-        if (take.rec) take.rec.acceptWaveformFloat(pcm,take.rate);
-        else take.chunks.push(pcm.slice());
+        take.chunks.push(pcm.slice());
         checkPause(take,Math.sqrt(energy/pcm.length),pcm.length/take.rate);
       };
       take.source = take.context.createMediaStreamSource(take.stream);
       take.source.connect(take.node); take.node.connect(take.context.destination);
       take.phase = 'listening';
-      prepareRecognizer(take).catch(() => {}); // A failed model download can be retried on COMPLETE.
       take.timer = setTimeout(submit,90000);
       window.WordsReading?.follow();
       showRecording('listening','正在录音 · 读完了');
@@ -327,84 +322,139 @@
       microphoneError(error.name === 'NotAllowedError' ? '请允许使用麦克风，然后再点「开始朗读」。' : '麦克风未能开启，请检查设备后再试。');
     }
   }
-  async function finishWords(take, model) {
-    const fence = new model.KaldiRecognizer(take.rate);
-    try {
-      // The worker processes messages in order. The second flush follows all speech results.
-      const flushed = new Promise((resolve,reject) => {
-        fence.on('result',resolve); fence.on('error',reject);
-        take.controller.signal.addEventListener('abort',reject,{once:true});
-      });
-      take.rec.retrieveFinalResult();
-      fence.acceptWaveformFloat(new Float32Array(512),take.rate); fence.retrieveFinalResult();
-      await flushed;
-      if (take.recError) throw Error('语音识别未完成，请重读。');
-      return take.words.map(({word,conf}) => ({word,conf})).filter(w => /^[a-z]+(?:[-'][a-z]+)*$/.test(w.word) && Number.isFinite(w.conf));
-    } finally { fence.remove(); }
+  // Keep a full recording independently of recognizer loading, partial results and retries.
+  // Downsample once and raise quiet speech for recognition without changing the volume challenge.
+  function recordingWave(take) {
+    const pcm = new Float32Array(take.count);
+    let offset = 0;
+    for (const chunk of take.chunks) { pcm.set(chunk, offset); offset += chunk.length; }
+    const ratio = take.rate / 16000, count = Math.floor(pcm.length / ratio);
+    const gain = Math.max(1, Math.min(24, .12 / Math.sqrt(take.energy / take.count), .94 / take.peak));
+    const bytes = new Uint8Array(44 + count * 2), view = new DataView(bytes.buffer);
+    const tag = (at,value) => bytes.set(new TextEncoder().encode(value),at);
+    tag(0,'RIFF'); view.setUint32(4,bytes.length - 8,true); tag(8,'WAVEfmt ');
+    view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+    view.setUint32(24,16000,true); view.setUint32(28,32000,true); view.setUint16(32,2,true);
+    view.setUint16(34,16,true); tag(36,'data'); view.setUint32(40,count * 2,true);
+    const samples = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const from = Math.floor(i * ratio), to = Math.min(pcm.length,Math.max(from + 1,Math.floor((i + 1) * ratio)));
+      let sum = 0;
+      for (let j = from; j < to; j++) sum += pcm[j];
+      const original = Math.max(-1, Math.min(1,sum / (to - from)));
+      view.setInt16(44 + i * 2,Math.round(original * 32767),true);
+      samples[i] = Math.max(-1,Math.min(1,gain * original));
+    }
+    take.samples = samples;
+    take.chunks.length = 0;
+    take.audioUrl = URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+    const player = $('#readingAudio');
+    player.src = take.audioUrl; player.hidden = false;
+    for (let i = 0; i < samples.length; i++) view.setInt16(44 + i * 2,Math.round(samples[i] * 32767),true);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i,i+16384));
+    return btoa(binary);
   }
-  // For an open word slot, compare the fixed words and use the pupil's phrase for the slot.
-  function scoringText(target, words) {
-    const parts = target.split('___');
-    if (parts.length !== 2) return target;
-    const count = part => (part.match(/[a-z]+(?:['-][a-z]+)*/gi) || []).length;
-    return parts[0] + words.slice(count(parts[0]),Math.max(count(parts[0]),words.length-count(parts[1]))).map(w=>w.word).join(' ') + parts[1];
-  }
-  async function recognizedWords(take) {
-    if (!take.rec) show('submitting','正在加载识别模型…');
-    take.modelUnavailable = false;
-    const model = await prepareRecognizer(take).catch(error => {
-      take.modelUnavailable = !take.rec && take.chunks.length > 0;
-      throw error;
-    });
+
+  async function localReading(take) {
+    const model = await getModel();
     take.controller.signal.throwIfAborted();
-    show('submitting','正在评分…');
+    const rec = new model.KaldiRecognizer(16000);
+    const fence = new model.KaldiRecognizer(16000);
+    const words = [];
     let timer;
     try {
-      return await Promise.race([finishWords(take,model), new Promise((_,reject) => {
-        timer = setTimeout(() => reject(Error('本地识别等待超时，请再读一次。')),120000);
-      })]);
-    } finally { clearTimeout(timer); }
-  }
-  // Use the same confidence-weighted word alignment as the classroom scoring workflow.
-  function scoreCaseReading({reference, words, clipped}) {
-    const target = reference.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [];
-    if (!target.length || !words.length) throw Error('本轮缺少可评分的英文。');
-    const row = Array(words.length + 1).fill(0);
-    for (const expected of target) {
-      let previous = 0;
-      for (let j = 1; j <= words.length; j++) {
-        const old = row[j];
-        const heard = words[j-1];
-        row[j] = expected === heard.word ? previous + heard.conf : Math.max(row[j-1],old);
-        previous = old;
+      rec.setWords(true);
+      rec.on('result', message => words.push(...(message.result?.result || [])));
+      const done = new Promise((resolve,reject) => {
+        timer = setTimeout(()=>reject(Error('本地转写超时，请重新评分。')),45000);
+        fence.on('result',resolve); rec.on('error',reject); fence.on('error',reject);
+        take.controller.signal.addEventListener('abort',reject,{once:true});
+      });
+      for (let offset = 0; offset < take.samples.length; offset += 8192) {
+        rec.acceptWaveformFloat(take.samples.subarray(offset,offset+8192),16000);
       }
+      rec.retrieveFinalResult();
+      fence.acceptWaveformFloat(new Float32Array(512),16000); fence.retrieveFinalResult();
+      await done;
+    } finally {clearTimeout(timer);rec.remove();fence.remove();}
+    if (!words.length) return null;
+    return scoreLocalWords(take.text,words);
+  }
+
+  function scoreLocalWords(reference, words) {
+    const tokenize = s => s.toLowerCase().match(/[a-z]+(?:['-][a-z]+)*/g) || [];
+    const parts = reference.split('___');
+    if (parts.length === 2) {
+      const start = tokenize(parts[0]).length, suffix = tokenize(parts[1]).length;
+      const fill = words.slice(start,Math.max(start,words.length-suffix)).map(w=>w.word).join(' ');
+      reference = parts.join(fill || ' missing ');
     }
-    const pronunciation = Math.round(100 * row.at(-1) / Math.max(words.length,target.length));
-    const meanConfidence = words.reduce((sum, heard) => sum + heard.conf, 0) / words.length;
-    const clarity = Math.round(100 * meanConfidence * (1 - Math.min(.5, clipped * 3)));
-    const feedback = pronunciation < 80 ? '对照识别出的单词，再跟着目标句读一遍。'
-      : clarity < 80 ? '这次读出了大部分目标词。再试一次，把每个词读清楚。'
-      : '这次朗读清楚，和目标句很接近！';
-    return {pronunciation, clarity, transcript:words.map(heard => heard.word).join(' '), feedback};
+    const target = tokenize(reference), heard = words.map(w=>w.word);
+    const dp = Array.from({length:target.length+1},()=>new Uint16Array(words.length+1));
+    for (let i=1;i<=target.length;i++) for (let j=1;j<=words.length;j++) {
+      dp[i][j] = target[i-1]===heard[j-1] ? 1+dp[i-1][j-1] : Math.max(dp[i-1][j],dp[i][j-1]);
+    }
+    let i=target.length, j=heard.length;
+    const missing=[], matched=[];
+    while (i || j) {
+      if (i && j && target[i-1]===heard[j-1]) { matched.unshift(words[--j]); i--; }
+      else if (j && (!i || dp[i][j-1] >= dp[i-1][j])) j--;
+      else missing.unshift(target[--i]);
+    }
+    const transcript = heard.join(' ');
+    // A near-empty hypothesis for a long target is too weak to grade pronunciation.
+    if (!matched.length || (target.length >= 4 && words.length < target.length / 3)) return {uncertain:true,transcript};
+    const gaps = words.slice(1).map((w,k)=>w.start-words[k].end);
+    const pauses = gaps.filter(gap=>gap>1.1).length;
+    const repeats = words.filter((w,k)=>k && w.word===heard[k-1]).length;
+    const seconds = Math.max(.1,words.at(-1).end-words[0].start);
+    const speed = words.length*60/seconds;
+    const weak = matched.filter(w=>w.conf<.75).map(w=>w.word);
+    const pronunciation = Math.round(matched.reduce((n,w)=>n+w.conf,0)*100/matched.length);
+    const completeness = Math.round(matched.length*100/Math.max(1,target.length));
+    const fluency = Math.max(0,100 - pauses*9 - repeats*6 - (words.length>=4 && (speed<55 || speed>230) ? 10 : 0));
+    const details = {
+      pronunciation: weak.length ? ['建议回听这些词：'+weak.join('、')] : [],
+      fluency: [...(pauses?['检测到 '+pauses+' 处较长停顿。']:[]),...(repeats?['检测到 '+repeats+' 处连续重复。']:[]),
+        ...(words.length>=4 && (speed<55 || speed>230)?['估计语速约每分钟 '+Math.round(speed)+' 词。']:[])],
+      completeness: missing.length ? ['未匹配到：'+missing.join(' ')] : []
+    };
+    const tip = completeness <= Math.min(fluency,pronunciation) && missing.length ? '下次把未匹配的词放回句中连读。'
+      : fluency <= pronunciation && fluency <= completeness ? '下次按意群连读，句末再停。' : '下次先慢读重点词，再放回整句。';
+    const praise = completeness===100?'目标词都读到了！':fluency>=90?'这次朗读节奏连贯！':'已听清“'+matched[0].word.slice(0,12)+'”。';
+    return {pronunciation,fluency,completeness,details,transcript,feedback:praise+tip,local:true};
+  }
+  async function refineLocalFeedback(take, result, token) {
+    try {
+      const response = await fetch('/api/ai/verify-speaking', {
+        method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({version:2,mode:'feedback',reference:take.text,evidence:result}),
+        signal:AbortSignal.any([take.controller.signal,AbortSignal.timeout(30000)])
+      });
+      const body = await response.json();
+      if (current === take && dialog.open && take.phase === 'scored' && response.ok && body.data?.feedback) {
+        $('#readingStatus').textContent = body.data.feedback;
+      }
+    } catch { /* Keep the feedback grounded in this recording if the network is unavailable. */ }
   }
   async function requestReadingScore(take, token) {
-    const res = await fetch('/api/ai/verify-speaking',{
-      method:'POST', headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
-      body:JSON.stringify(take.payload), signal:AbortSignal.any([take.controller.signal,AbortSignal.timeout(90000)])
-    });
+    let res;
+    try {
+      res = await fetch('/api/ai/verify-speaking',{
+        method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify(take.payload), signal:AbortSignal.any([take.controller.signal,AbortSignal.timeout(90000)])
+      });
+    } catch (error) {
+      take.controller.signal.throwIfAborted();
+      if (error.name === 'TypeError' || error.name === 'TimeoutError') return null;
+      throw error;
+    }
+    if ([502,503,504].includes(res.status)) return null;
+    if (res.status === 422) return {uncertain:true};
     const out = await res.json();
     if (!res.ok || !out.data) throw Error(out.error || '评分服务暂不可用。');
     return out.data;
-  }
-  async function addCaseFeedback(take) {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-      const result = await requestReadingScore(take,token);
-      if (current === take && dialog.open && take.phase === 'scored' && result.feedback) {
-        $('#readingStatus').textContent = result.feedback;
-      }
-    } catch { /* The displayed scores and feedback are already based on this recording. */ }
   }
   async function submit() {
     const take = current;
@@ -416,23 +466,27 @@
       if (!take.payload) {
         if (!take.count || take.count < take.rate*.25) throw Error('录音时间太短。看到「正在录音」后，请读完整句再结束。');
         if (!take.energy) throw Error('录音中没有声音。请检查麦克风输入，再读一次。');
-        const words = await recognizedWords(take);
-        if (!words.length) {
-          const quiet = Math.sqrt(take.energy/take.count) < (game === 'volume' ? .00018 : .001);
-          throw Error(quiet ? '录音音量太低，未能识别英文。请靠近麦克风再读一次。' : '收到了声音，但未能识别出英文。请对着麦克风再读一次。');
-        }
-        take.payload = {reference:scoringText(take.text,words),words,clipped:take.clipped/take.count};
+        const task = [names[game],context(),game === 'role' ? text('#readingVoice') : '',
+          game === 'volume' ? text('#volume-verdict') : ''].filter(Boolean).join(' · ').slice(0,500);
+        take.payload = {version:2,reference:take.text,task,audio:recordingWave(take)};
       }
       take.controller.signal.throwIfAborted();
-      const result = casePractice ? scoreCaseReading(take.payload) : await requestReadingScore(take,localStorage.getItem('token'));
+      const token = localStorage.getItem('token');
+      let result = token ? await requestReadingScore(take,token) : null;
+      if (!result) result = await localReading(take);
       if (current !== take || (!recordingButton && !dialog.open)) return false;
+      if (!result || result.uncertain) {
+        show('unscored','未能可靠识别整段朗读，请回听本轮录音后再读一次。','再读一次',open);
+        action.focus();
+        return false;
+      }
       take.phase = 'scored';
       showResult(result);
-      if (casePractice) void addCaseFeedback(take);
+      if (result.local && token) void refineLocalFeedback(take,result,token);
       return true;
     } catch (error) {
       if (current !== take) return false;
-      if (take.payload || take.modelUnavailable) {
+      if (take.payload) {
         take.phase = 'captured';
         const reason = error.name === 'Error' && error.message ? error.message : '暂时无法取得评分结果。';
         show('captured',reason + ' 本轮朗读已保留，可重新评分。','重新评分',submit);

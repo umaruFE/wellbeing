@@ -1,6 +1,6 @@
 const ages = new Set(['4–6岁', '7–9岁', '10–12岁']);
 const questionCounts = new Set([10, 20, 30, 50]);
-const actions = ['left', 'right', 'both', 'squat'] as const;
+const actions = ['left', 'right', 'both', 'clap'] as const;
 
 type ClassificationInput = {
   age: string;

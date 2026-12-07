@@ -95,6 +95,16 @@ function classroom(payload) {
 for (const packaged of [false, true]) {
   const label = packaged ? 'packaged' : 'maintained';
 
+  test(`${label}: old and new fourth-category lessons both launch with chest-level palms`, async () => {
+    const f = fixture(packaged);
+    await f.click('example', {id:'articles-four'});
+    const payload = f.payload();
+    for (const action of ['squat','clap']) {
+      payload.lesson.categories[3].action = action;
+      assert.deepEqual(Array.from(classroom(payload).categories, c => c.action), ['left','right','both','clap']);
+    }
+  });
+
   test(`${label}: each built-in case uses its own themed cover`, () => {
     const f = fixture(packaged);
     const cards = f.nodes['#app'].innerHTML.match(/<article\b[\s\S]*?<\/article>/g);

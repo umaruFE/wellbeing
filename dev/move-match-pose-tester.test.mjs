@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const cameraSource = readFileSync(new URL('../workbench-ui/move-match-v1/classroom/camera-controller.js', import.meta.url), 'utf8');
 const testerSource = readFileSync(new URL('../workbench-ui/move-match-v1/classroom/pose-tester.js', import.meta.url), 'utf8');
+const classifierSource = readFileSync(new URL('../workbench-ui/move-match-v1/classroom/pose-classifier.js', import.meta.url), 'utf8');
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 function deferred() {
   let resolve, reject;
@@ -232,4 +233,89 @@ test('classroom submits the observed category once, allows correction and requir
   assert.equal(answers.length, 4);
   assert.equal(f.models.length, 1);
   f.controller.dispose();
+});
+
+test('balancing hands near the head during a squat differ from a deliberate overhead signal', async () => {
+  for (const overhead of [false, true]) {
+    const answers = [];
+    const f = fixture({
+      getQuestion: () => ({ actions: ['left','right','both','squat'], key:'card', accept:true, seated:false }),
+      onAnswer: action => answers.push(action),
+    });
+    f.root.MMClassroomPoseClassifier.evaluate = (_, {gesture}) => ({
+      matched: gesture === 'both' || gesture === 'squat', overhead: gesture === 'both' && overhead,
+    });
+    await f.open({});
+    for (let now = 0; now < 1000; now += 100) f.frame(now);
+    assert.deepEqual(answers, [overhead ? 'both' : 'squat']);
+    f.controller.dispose();
+  }
+});
+
+async function twoStepCamera({ seated = false, ...options } = {}) {
+  const f = fixture(options);
+  vm.runInNewContext(classifierSource, { window: f.root });
+  await f.open({ gesture: 'clap', seated });
+  let now = 0;
+  const knee = seated ? .65 : .77;
+  function frames(count, { palms = true, lifted, people = 1, hiddenKnee = false } = {}) {
+    const points = Array.from({ length: 33 }, () => ({ x: .5, y: .5, visibility: 0 }));
+    for (const [i, x, y] of [[11,.41,.30],[12,.59,.30],[13,.35,.45],[14,.65,.45],
+      [15, palms ? .49 : .35, palms ? .41 : .57], [16, palms ? .51 : .65, palms ? .41 : .57],
+      [23,.43,.57],[24,.57,.57],[25,.42,knee - (lifted === 'left' ? .13 : 0)], [26,.58,knee - (lifted === 'right' ? .13 : 0)]])
+      points[i] = { x, y, visibility: 1 };
+    if (hiddenKnee) points[25].visibility = 0;
+    f.models[0].detectForVideo = () => ({ landmarks: Array(people).fill(points) });
+    for (let i = 0; i < count; i++, now += 100) f.frame(now);
+  }
+  return { frames, skip: ms => { now += ms; }, state: () => f.controller.getState(), close: () => f.controller.dispose() };
+}
+
+test('practice requires half a second of chest palms then either leg, standing or seated', async () => {
+  for (const seated of [true, false]) for (const lifted of ['left', 'right']) {
+    const c = await twoStepCamera({ seated });
+    c.frames(5);
+    assert.match(c.state().message, /第一步/);
+    c.frames(1, { palms: false }); // Breaking the hold at 500 ms restarts it.
+    c.frames(4);
+    assert.match(c.state().message, /第一步/);
+    c.frames(4);
+    assert.match(c.state().message, /第二步/);
+    c.frames(2, { lifted, palms: false });
+    assert.equal(c.state().status, 'success');
+    c.close();
+  }
+});
+
+test('classroom rejects an early lift, hidden knees, or a single noisy sample and counts a completed sequence once', async () => {
+  const answers = [];
+  const c = await twoStepCamera({ getQuestion: () => ({ actions: ['left','right','both','clap'], key:'card', accept:true }),
+    onAnswer: (...answer) => answers.push(answer) });
+  c.frames(12, { lifted: 'left' });
+  assert.match(c.state().message, /先放下/);
+  c.frames(1); c.frames(1, { lifted: 'left' }); c.frames(5, { hiddenKnee: true });
+  assert.match(c.state().message, /膝盖/);
+  c.frames(4, { lifted: 'left' });
+  c.frames(2); c.frames(1, { lifted: 'left' }); c.frames(1, { lifted: 'right' });
+  assert.deepEqual(answers, []);
+  c.frames(10, { lifted: 'right' });
+  assert.deepEqual(answers, [['clap','card']]);
+  c.close();
+});
+
+test('an unfinished palm hold cannot carry across participants, a video gap, preview, or a new question', async () => {
+  for (const interruption of ['people','gap','preview','question']) {
+    const answers = [], q = { actions:['clap'], key:'a', accept:interruption!=='preview', preview:interruption==='preview' };
+    const c = await twoStepCamera({ getQuestion: () => q, onAnswer: action => answers.push(action) });
+    c.frames(8);
+    if (interruption === 'people') c.frames(1, { people:2 });
+    if (interruption === 'gap') c.skip(1000);
+    if (interruption === 'question') q.key = 'b';
+    q.preview = false; q.accept = true;
+    c.frames(6, { palms:false, lifted:'left' });
+    assert.deepEqual(answers, []);
+    c.frames(6); c.frames(3, { lifted:'right' });
+    assert.deepEqual(answers, ['clap']);
+    c.close();
+  }
 });
