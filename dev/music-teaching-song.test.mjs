@@ -111,10 +111,90 @@ test('a complete recognizable take can be auditioned with its ASR differences, w
   assert.deepEqual(review.differences.map(d=>d.line),[8,9,18,19]);
   assert.equal(review.differences[1].expected, 'I feel strong hooray');
   assert.equal(review.differences[1].heard, 'Loved all day');
-  for (const invalid of [rows.slice(1), rows.map(l=>({...l,text:'Ah'})),
+  for (const invalid of [rows.slice(6), rows.map(l=>({...l,text:'Ah'})),
     rows.map((l,i)=>i<5?{...l,text:'wrong section'}:l), rows.map((l,i)=>i===8?{...l,start:0}:l)]) {
     assert.equal(reviewTeachingTake(p, lyrics, {...audio,lyrics:invalid}),null);
   }
+});
+
+test('reviewTeachingTake accepts minor line-count/segmentation variations and rejects hallucinations', () => {
+  const p = songProfile('3–6 岁');
+  const lyrics = [
+    'I am happy hooray,', 'Clap your hands today,', 'Smile and say hooray,', 'Are you happy today.',
+    'I am happy to play,', 'I am happy today,', 'Happy happy hooray,', 'I am happy all day.',
+    'Sing a happy song,', 'Let us sing along,', 'I am happy now,', 'Wow I am happy now.',
+    'I am happy to play,', 'I am happy today,', 'Happy happy hooray,', 'I am happy all day.',
+  ].map(text => ({ text }));
+
+  // 15/16 lines (modeled on prod #13267: 1 skipped line + minor word differences)
+  const rows15 = [
+    { start: 0, end: 2.16, text: 'I am happy, hooray!' },
+    { start: 2.42, end: 4.06, text: 'Are you happy today?' },
+    { start: 5.9, end: 8.12, text: 'Are you happy today?' },
+    { start: 8.6, end: 10.46, text: 'I am happy to play' },
+    { start: 10.46, end: 12.22, text: 'I am happy today' },
+    { start: 12.64, end: 14.82, text: 'Happy, happy, hooray!' },
+    { start: 15.2, end: 17.18, text: 'I am happy all day' },
+    { start: 17.18, end: 19.6, text: 'Sing a happy song' },
+    { start: 19.6, end: 21.62, text: 'Let us sing along' },
+    { start: 21.62, end: 23.9, text: 'I am happy now' },
+    { start: 23.9, end: 25.68, text: 'Wow, I am happy now' },
+    { start: 25.68, end: 27.56, text: 'I am happy to play' },
+    { start: 27.56, end: 29.54, text: 'I am happy today' },
+    { start: 29.54, end: 31.94, text: 'Happy, happy, hooray!' },
+    { start: 32.3, end: 33.86, text: 'I am happy today' },
+  ];
+  const review15 = reviewTeachingTake(p, lyrics, { actualDuration: 40, lyrics: rows15 });
+  assert.ok(review15);
+  assert.ok(review15.differences.some(d => d.line === 3 && d.heard === '（未识别到该句）'));
+
+  // 14/16 lines (modeled on prod #13266)
+  const rows14 = [
+    { start: 0, end: 2.1, text: 'I am happy, hooray' },
+    { start: 2.1, end: 4, text: 'Clap your hands today' },
+    { start: 4, end: 6.42, text: 'Smile and say, hooray' },
+    { start: 6.42, end: 8.4, text: 'Are you happy today?' },
+    { start: 8.98, end: 10.44, text: 'I am happy today' },
+    { start: 10.44, end: 12.34, text: 'I am happy today' },
+    { start: 12.92, end: 15.06, text: 'Happy, happy, hooray' },
+    { start: 15.06, end: 17.54, text: 'I am happy today' },
+    { start: 17.54, end: 20.4, text: 'I am happy song' },
+    { start: 20.52, end: 22.44, text: 'Let us sing along' },
+    { start: 25.88, end: 27.68, text: 'I am happy today' },
+    { start: 27.68, end: 30.04, text: 'I am happy today' },
+    { start: 30.04, end: 32.12, text: 'Happy, happy, hooray' },
+    { start: 32.22, end: 34.08, text: 'I am happy today' },
+  ];
+  const review14 = reviewTeachingTake(p, lyrics, { actualDuration: 40, lyrics: rows14 });
+  assert.ok(review14);
+
+  // 8 merged segments covering all 16 lines verbatim (modeled on prod #13137)
+  const rows8 = [];
+  for (let k = 0; k < 8; k++) {
+    rows8.push({
+      start: k * 4.5,
+      end: (k + 1) * 4.5,
+      text: lyrics[k * 2].text + ' ' + lyrics[k * 2 + 1].text,
+    });
+  }
+  const review8 = reviewTeachingTake(p, lyrics, { actualDuration: 40, lyrics: rows8 });
+  assert.ok(review8);
+  assert.equal(review8.differences.length, 0);
+
+  // Whisper -da hallucination (modeled on prod #13268) must be rejected
+  const hallucinated = [
+    { start: 28.24, end: 29.64, text: 'I am ha' },
+    { start: 29.64, end: 29.7, text: '-da -da' },
+    { start: 29.7, end: 29.96, text: '-da' },
+    { start: 29.96, end: 29.98, text: Array(105).fill('-da').join(' ') },
+    { start: 29.98, end: 32.7, text: 'Happy, happy, hooray!' },
+    { start: 32.98, end: 35, text: 'I am happy all day!' },
+  ];
+  assert.equal(reviewTeachingTake(p, lyrics, { actualDuration: 40, lyrics: hallucinated }), null);
+
+  // Slight overlap within teachingBoundaryTolerance (0.05s <= 0.08s) is accepted
+  const slightOverlap = rows8.map((row, idx) => idx === 1 ? { ...row, start: row.start - 0.05 } : row);
+  assert.ok(reviewTeachingTake(p, lyrics, { actualDuration: 40, lyrics: slightOverlap }));
 });
 
 test('new song uses its generated name, undo restores the previous activity name',()=>{

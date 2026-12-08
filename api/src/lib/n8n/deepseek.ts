@@ -14,6 +14,9 @@ export async function generateWithDeepSeek(
     userPrompt,
   }, { timeout }) as { content?: unknown };
 
+  if (result === null) {
+    throw new Error('DeepSeek 服务连接中断或返回为空，请重试');
+  }
   if (typeof result?.content !== 'string' || !result.content.trim()) {
     throw new Error('DeepSeek 返回为空');
   }

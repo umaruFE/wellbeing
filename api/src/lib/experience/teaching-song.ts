@@ -87,24 +87,102 @@ export function reviewTeachingTake(p: Profile, lyrics: {text: string}[], audio: 
   actualDuration: number; lyrics: TimedLine[];
 }) {
   const rows = audio.lyrics;
-  if (lyrics.length !== p.lines * 4 || rows.length !== lyrics.length ||
+  if (lyrics.length !== p.lines * 4 || !Array.isArray(rows) ||
+      rows.length < p.lines || rows.length > lyrics.length + p.lines ||
       !Number.isFinite(audio.actualDuration) || audio.actualDuration <= 0 || audio.actualDuration > p.limit) return null;
-  const differences: {line: number; expected: string; heard: string}[] = [];
-  let sectionMatches = 0;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     if (!row || typeof row.text !== 'string' || !tokens(row.text).length ||
-        !Number.isFinite(row.start) || !Number.isFinite(row.end) || row.start < (i ? rows[i-1].end : 0) ||
+        !Number.isFinite(row.start) || !Number.isFinite(row.end) ||
+        row.start < (i ? rows[i - 1].end - teachingBoundaryTolerance : 0) ||
         row.end <= row.start || row.end > audio.actualDuration) return null;
-    if (sameWords(lyrics[i].text, row.text)) sectionMatches++;
-    else differences.push({ line: i + 1, expected: lyrics[i].text, heard: row.text });
-    // Keep every section recognizable, including the second chorus.
-    if ((i + 1) % p.lines === 0) {
-      if (sectionMatches < Math.ceil(p.lines / 2)) return null;
-      sectionMatches = 0;
+  }
+
+  const expectedWords: { word: string; line: number; section: number }[] = [];
+  const sectionTotals = [0, 0, 0, 0];
+  lyrics.forEach((line, lineIdx) => {
+    const section = Math.floor(lineIdx / p.lines);
+    for (const word of tokens(line.text)) {
+      expectedWords.push({ word, line: lineIdx, section });
+      sectionTotals[section]++;
+    }
+  });
+  const heardWords: { word: string; row: number }[] = [];
+  rows.forEach((row, rowIdx) => {
+    for (const word of tokens(row.text)) {
+      heardWords.push({ word, row: rowIdx });
+    }
+  });
+  if (!expectedWords.length || !heardWords.length || heardWords.length > expectedWords.length * 3) return null;
+
+  const m = expectedWords.length;
+  const n = heardWords.length;
+  const lcs = (a: string[], b: string[]) => {
+    const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+    for (let x = a.length - 1; x >= 0; x--) {
+      for (let y = b.length - 1; y >= 0; y--) {
+        if (a[x] === b[y]) dp[x][y] = dp[x + 1][y + 1] + 1;
+        else dp[x][y] = dp[x + 1][y] >= dp[x][y + 1] ? dp[x + 1][y] : dp[x][y + 1];
+      }
+    }
+    return dp;
+  };
+  const dp = lcs(expectedWords.map(w => w.word), heardWords.map(w => w.word));
+  const matchedCount = dp[0][0];
+  if (matchedCount / m < 0.65 || matchedCount / n < 0.65) return null;
+
+  const sectionMatched = [0, 0, 0, 0];
+  const lineMatchedWords = new Array<number>(lyrics.length).fill(0);
+  const lineMatchedRows: number[][] = Array.from({ length: lyrics.length }, () => []);
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (expectedWords[i].word === heardWords[j].word) {
+      const { line, section } = expectedWords[i];
+      const rowIdx = heardWords[j].row;
+      sectionMatched[section]++;
+      lineMatchedWords[line]++;
+      const rowList = lineMatchedRows[line];
+      if (!rowList.length || rowList[rowList.length - 1] !== rowIdx) rowList.push(rowIdx);
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i++;
+    } else {
+      j++;
     }
   }
-  if (differences.length > Math.floor(rows.length / 4)) return null;
+  for (let s = 0; s < 4; s++) {
+    if (!sectionTotals[s] || sectionMatched[s] / sectionTotals[s] < 0.30) return null;
+    if (rows.length === lyrics.length) {
+      const expSec = lyrics.slice(s * p.lines, (s + 1) * p.lines).flatMap(l => tokens(l.text));
+      const heardSec = rows.slice(s * p.lines, (s + 1) * p.lines).flatMap(r => tokens(r.text));
+      if (!expSec.length || lcs(expSec, heardSec)[0][0] / expSec.length < 0.30) return null;
+    }
+  }
+
+  const differences: { line: number; expected: string; heard: string }[] = [];
+  if (rows.length === lyrics.length) {
+    for (let lineIdx = 0; lineIdx < lyrics.length; lineIdx++) {
+      if (!sameWords(lyrics[lineIdx].text, rows[lineIdx].text)) {
+        differences.push({ line: lineIdx + 1, expected: lyrics[lineIdx].text, heard: rows[lineIdx].text });
+      }
+    }
+  } else {
+    for (let lineIdx = 0; lineIdx < lyrics.length; lineIdx++) {
+      const matchedRows = lineMatchedRows[lineIdx];
+      if (!matchedRows.length || lineMatchedWords[lineIdx] === 0) {
+        differences.push({ line: lineIdx + 1, expected: lyrics[lineIdx].text, heard: '（未识别到该句）' });
+        continue;
+      }
+      const heardText = matchedRows.map(idx => rows[idx].text).join(' / ');
+      const expNorm = tokens(lyrics[lineIdx].text).join(' ');
+      const heardNorm = tokens(heardText).join(' ');
+      if (expNorm !== heardNorm && !(' ' + heardNorm + ' ').includes(' ' + expNorm + ' ')) {
+        differences.push({ line: lineIdx + 1, expected: lyrics[lineIdx].text, heard: heardText });
+      }
+    }
+  }
   return { differences };
 }
 

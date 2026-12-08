@@ -479,10 +479,23 @@ export async function generateMusicSong(
     const goals = params.goals?.trim();
     if (!goals) throw Error('请填写语言目标。');
     let correction = '';
+    let llmRetries = 0;
     const deadline = Date.now() + 890_000; // Allow for a second validated draft within the 15-minute route limit.
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; ; ) {
       const prompt = JSON.stringify({ age: params.age, goals, correction });
-      const raw = await callLLM(teachingLyricPrompt(profile), prompt, Math.max(1000, deadline - Date.now()));
+      let raw: string;
+      try {
+        raw = await callLLM(teachingLyricPrompt(profile), prompt, Math.max(1000, deadline - Date.now()));
+      } catch (error) {
+        const msg = (error as Error)?.message || '';
+        if (/DeepSeek|ECONNRESET|fetch failed|N8N调用超时|N8N call failed: 50[234]/i.test(msg) &&
+            llmRetries < 1 && deadline - Date.now() >= 90_000) {
+          llmRetries++;
+          console.warn(`[experience/music] transient DeepSeek error (retry ${llmRetries}): ${msg}`);
+          continue;
+        }
+        throw error;
+      }
       try {
         const { title, lyrics, targets } = teachingLyrics(parseJson(raw), profile, goals);
         return { title, song: { lyrics, targetPatterns: targets,
@@ -490,6 +503,7 @@ export async function generateMusicSong(
       } catch (error) {
         if (attempt >= 2 || deadline - Date.now() < 15000) throw error;
         correction = (error as Error).message;
+        attempt++;
       }
     }
   }
