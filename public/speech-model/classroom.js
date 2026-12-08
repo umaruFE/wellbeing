@@ -8,17 +8,24 @@
   const text = selector => $(selector)?.textContent.trim() || '';
   function reading() {
     switch (game) {
-      case 'role': return text('.target');
-      case 'flip': return finalReading() ? text('#rvCap') : text('#keybox').replace(/^ANSWER\s*:\s*/i, '');
+      case 'role': return text('.target').replace(/^[“"]|[”"]$/g, '').replace(/[\[\]]/g, '').trim();
+      case 'flip': return (finalReading() ? text('#rvCap') : text('#keybox').replace(/^ANSWER\s*:\s*/i, '')).replace(/[\[\]]/g, '').trim();
       case 'energy': return text('.answer-row.active .answer-text');
       case 'words': return [...document.querySelectorAll('#sent .word')].map(node =>
         node.matches('.fill-word .word') && node.textContent === 'Your phrase' ? '___' : node.textContent).join(' ');
-      case 'silly': return 'We like ' + text('#res_a .t') + ' with ' + text('#res_b .t') + '.';
+      case 'silly': {
+        const a = text('#res_a .t'), b = text('#res_b .t');
+        if (!a || !b) return '';
+        const tpl = window.SS_DATA?.answerTpl;
+        return typeof tpl === 'string' && tpl.includes('{A}') && tpl.includes('{B}')
+          ? tpl.replace('{A}', a).replace('{B}', b).trim()
+          : 'We like ' + a + ' with ' + b + '.';
+      }
       case 'tempo': {
         const rows = [...document.querySelectorAll('#line .tempo-row, #line .sent')];
-        return rows.length ? rows.map(row=>row.textContent.trim()).join('\n') : text('#line');
+        return (rows.length ? rows.map(row=>row.textContent.trim()).join('\n') : text('#line')).replace(/[\[\]]/g, '').trim();
       }
-      default: return text('#line');
+      default: return text('#line').replace(/[\[\]]/g, '').trim();
     }
   }
   const names = {role:'角色扮演',tempo:'节奏挑战',volume:'音量挑战',energy:'情绪应答',words:'动作挑战',silly:'离谱问答机',flip:'翻牌问答'};
@@ -180,7 +187,7 @@
       } else if (game === 'volume') {
         window.VolumeReading.finish(next);
       } else if (finalReading()) {
-        $('#againBtn').click();
+        if (next) $('#againBtn').click();
       } else {
         complete.click();
         if (next && game !== 'flip' && replay()) complete.click();

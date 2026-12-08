@@ -1,0 +1,364 @@
+{
+  "name": "Wellbeing · 课堂语音转写",
+  "nodes": [
+    {
+      "id": "transcribe-webhook",
+      "name": "Webhook 接收",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "wellbeing-transcribe-speaking-v1",
+      "parameters": {
+        "path": "wellbeing-transcribe-speaking",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "slxLuvDe7OpY5FQS",
+          "name": "Wellbeing · 课堂口语验证"
+        }
+      }
+    },
+    {
+      "id": "prepare-wav",
+      "name": "准备音频文件",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first()?.json?.body || $input.first()?.json || {};\nconst audio = body.audio;\nif (typeof audio !== 'string' || !audio.trim()) throw new Error('Missing audio payload');\nconst buf = Buffer.from(audio, 'base64');\nif (buf.length < 44 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') {\n  throw new Error('Invalid WAV audio');\n}\nconst binaryData = await this.helpers.prepareBinaryData(buf, 'speaking.wav', 'audio/wav');\nreturn [{ json: { byteLength: buf.length }, binary: { data: binaryData } }];"
+      }
+    },
+    {
+      "id": "upload-wav",
+      "name": "上传录音到GPU",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.60.103.245:8199/storyboard/upload/image",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "image",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "i7nqkSZdWgnZJnz5",
+          "name": "Bearer vincentzou"
+        }
+      }
+    },
+    {
+      "id": "build-whisper-graph",
+      "name": "构建转写工作流",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const uploaded = $input.first()?.json || {};\nconst name = String(uploaded.name || '').trim();\nconst match = /^gpu_([0-9a-f]{16})__/.exec(name);\nif (!match) throw new Error('Invalid uploaded audio filename: ' + name);\nconst prompt = {\n  '1': { class_type: 'LoadAudio', inputs: { audio: name } },\n  '18': { class_type: 'STT7LoadModel', inputs: { backend: 'faster-whisper', model_size: 'medium', device: 'cpu', compute_type: 'int8' } },\n  '19': { class_type: 'STT7TranscribeAudio', inputs: { model: ['18', 0], audio: ['1', 0], language: 'en', task: 'transcribe', vad_filter: false, word_timestamps: true, beam_size: 5, temperature: 0, initial_prompt: '' } },\n  '21': { class_type: 'MSQSplitLyricsAudio', inputs: { audio: ['1', 0], result: ['19', 1], target_points: '', max_words: 12, max_seconds: 8, gap_seconds: 0.65, padding_seconds: 0.08, filename_prefix: 'speaking-check' } }\n};\nreturn [{ json: { workerId: match[1], filename: name, payload: { prompt, client_id: 'n8n-speaking-' + $execution.id } } }];"
+      }
+    },
+    {
+      "id": "submit-whisper",
+      "name": "提交转写任务",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.60.103.245:8199/voice/prompt",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "i7nqkSZdWgnZJnz5",
+          "name": "Bearer vincentzou"
+        }
+      }
+    },
+    {
+      "id": "record-task",
+      "name": "记录任务ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const res = $input.first()?.json || {};\nif (!res.prompt_id || Object.keys(res.node_errors || {}).length) {\n  throw new Error('转写任务未接受: ' + JSON.stringify(res));\n}\nconst workerId = $('构建转写工作流').first()?.json?.workerId || '';\nreturn [{ json: { promptId: res.prompt_id, workerId } }];"
+      }
+    },
+    {
+      "id": "wait-transcribe",
+      "name": "等待1秒",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "poll-transcribe",
+      "name": "查询转写结果",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://10.60.103.245:8199/history/' + encodeURIComponent($('记录任务ID').first().json.promptId) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "i7nqkSZdWgnZJnz5",
+          "name": "Bearer vincentzou"
+        }
+      }
+    },
+    {
+      "id": "check-transcribe",
+      "name": "检查结果",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('记录任务ID').first().json;\nconst h = $input.first()?.json?.[meta.promptId];\nif (h?.status?.status_str === 'error') {\n  throw new Error('ComfyUI转写失败: ' + JSON.stringify(h.status));\n}\nconst o = h?.outputs?.['21'];\nif (o?.text?.[0]) {\n  const manifest = JSON.parse(o.text[0]);\n  const segments = (manifest.lyrics || []).map((row) => ({\n    text: String(row.text || '').trim(),\n    start: Number(row.start) || 0,\n    end: Number(row.end) || 0,\n    needsReview: Boolean(row.needsReview),\n    lowConfidence: Boolean(row.lowConfidence)\n  })).filter((row) => row.text);\n  const transcript = segments.map((row) => row.text).join(' ').trim();\n  return [{ json: { ready: true, transcript, segments, duration: Number(manifest.actualDuration) || 0, workerId: meta.workerId } }];\n}\nif (h?.status?.completed) {\n  return [{ json: { ready: true, transcript: '', segments: [], duration: 0, workerId: meta.workerId } }];\n}\nif ($runIndex >= 59) {\n  throw new Error('语音转写超时');\n}\nreturn [{ json: { ready: false } }];"
+      }
+    },
+    {
+      "id": "is-ready",
+      "name": "转写是否完成",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ready-cond",
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "respond-transcribe",
+      "name": "返回结果",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2220,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { transcript: $json.transcript, segments: $json.segments, duration: $json.duration, workerId: $json.workerId } }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook 接收": {
+      "main": [
+        [
+          {
+            "node": "准备音频文件",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "准备音频文件": {
+      "main": [
+        [
+          {
+            "node": "上传录音到GPU",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "上传录音到GPU": {
+      "main": [
+        [
+          {
+            "node": "构建转写工作流",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "构建转写工作流": {
+      "main": [
+        [
+          {
+            "node": "提交转写任务",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提交转写任务": {
+      "main": [
+        [
+          {
+            "node": "记录任务ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "记录任务ID": {
+      "main": [
+        [
+          {
+            "node": "等待1秒",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "等待1秒": {
+      "main": [
+        [
+          {
+            "node": "查询转写结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查询转写结果": {
+      "main": [
+        [
+          {
+            "node": "检查结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查结果": {
+      "main": [
+        [
+          {
+            "node": "转写是否完成",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "转写是否完成": {
+      "main": [
+        [
+          {
+            "node": "返回结果",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "等待1秒",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

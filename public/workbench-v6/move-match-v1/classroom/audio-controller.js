@@ -106,7 +106,7 @@
       }
     }
     function play(kind) {
-      if (!['drop', 'incorrect'].includes(kind) || !effectsEnabled || !active || !unlocked || disposed || document.hidden || !context) return;
+      if (!['drop', 'correct', 'incorrect'].includes(kind) || !effectsEnabled || !active || !unlocked || disposed || document.hidden || !context) return;
       const now = performance.now();
       if (kind === 'incorrect' && now - lastIncorrect < 500) return;
       if (kind === 'incorrect') lastIncorrect = now;
@@ -114,18 +114,25 @@
       void prepareEffects().then(() => {
         if (disposed || !effectsEnabled || document.hidden || request !== generation || context.state !== 'running') return;
         const start = context.currentTime;
-        const tone = (when, duration, pitch) => {
+        const tone = (when, duration, pitch, level) => {
           const source = context.createBufferSource(), gain = context.createGain();
-          source.buffer = buffers.get(kind);
+          source.buffer = buffers.get(kind === 'correct' ? 'drop' : kind);
           if (source.playbackRate) source.playbackRate.value = pitch;
-          gain.gain.value = kind === 'drop' ? 0.55 : 0.7;
+          gain.gain.value = level;
           source.connect(gain); gain.connect(context.destination);
           source.onended = () => { voices.delete(source); source.disconnect(); gain.disconnect(); };
           voices.add(source);
           if (duration) source.start(when, 0, duration); else source.start();
         };
-        if (kind === 'incorrect') { tone(start, .13, 1.08); tone(start + .19, .16, .84); }
-        else tone(start, 0, 1);
+        if (kind === 'incorrect') {
+          tone(start, .22, 1.02, 1.25);
+          tone(start + .19, .26, .80, 1.25);
+        } else if (kind === 'correct') {
+          tone(start, .24, 1.0, 1.05);
+          tone(start + .09, .34, 1.26, 1.15);
+        } else {
+          tone(start, 0, 1, 1.0);
+        }
       }).catch(report);
     }
     const stop = () => { musicRevision++; active = false; music.pause(); playing = false; stopEffects(); publish(); };

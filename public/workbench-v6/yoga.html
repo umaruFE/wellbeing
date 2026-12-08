@@ -6935,17 +6935,23 @@ async function generateLiveAssets(owner,id,kind){
   if(kind==='voice')ui.voiceProgress={id,percent:0};
   try{
     const voice=voiceOptions(draft.settings);
-    for(let index=0;index<tasks.length;index+=3){
-      if(!active())return;
-      await Promise.all(tasks.slice(index,index+3).map(async task=>{
+    let nextIndex=0,completed=0;
+    const concurrency=Math.min(8,tasks.length);
+    await Promise.all(Array.from({length:concurrency},async()=>{
+      while(active()){
+        const index=nextIndex++;
+        if(index>=tasks.length)return;
+        const task=tasks[index];
         const page=draft.pages.find(item=>item.id===task.pageId);
         try{
           const url=kind==='background'?await cloud.background(draft,page,'',controller.signal):await cloud.voice(page,voice,controller.signal);
           media[page.id]={[kind]:url};
         }catch(error){if(!controller.signal.aborted){failed.push(page.id);ui.error=error.message;}}
-      }));
-      if(kind==='voice'&&active()){ui.voiceProgress.percent=Math.round(Math.min(index+3,tasks.length)/tasks.length*100);syncVoiceProgress();}
-    }
+        completed++;
+        if(kind==='voice'&&active()){ui.voiceProgress.percent=Math.round(completed/tasks.length*100);syncVoiceProgress();}
+      }
+    }));
+    if(!active())return;
     void withWriteLock(()=>{if(!active())return;ui.voiceProgress=null;ui.assetController=null;const next=M.finishAssets(state,id,{failed,media});const message=jobResultMessage(next.lastJob);commit(next,failed.length&&ui.error?`${message} ${ui.error}`:message);});
   }catch(error){if(active()){ui.assetController=null;ui.voiceProgress=null;commit(M.cancelJob(state),error.message);}}
 }

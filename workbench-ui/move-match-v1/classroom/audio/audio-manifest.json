@@ -23,10 +23,10 @@
       "sampleRate": 32000,
       "channels": 1,
       "bitsPerSample": 16,
-      "durationSeconds": 0.34,
-      "peakDbFS": -4.44,
-      "rmsDbFS": -16.47,
-      "sha256": "6273f6441743628a3824eb3b86af94c53af9c4ddd9d6956ae2038141ce683af0",
+      "durationSeconds": 0.42,
+      "peakDbFS": -0.45,
+      "rmsDbFS": -10.14,
+      "sha256": "9bae662736d86d0902dd97cb50e08b4c16677e913bc75516860c07c8ddbe9a6f",
       "title": "卡片落框",
       "loop": false
     },
@@ -35,11 +35,11 @@
       "sampleRate": 32000,
       "channels": 1,
       "bitsPerSample": 16,
-      "durationSeconds": 0.48,
-      "peakDbFS": -7.13,
-      "rmsDbFS": -15.74,
-      "sha256": "702931fd87a0c989d150676cd66e3f4ca16dceeb7c93a0c2e7522a1ea71180f6",
-      "title": "答错轻提示",
+      "durationSeconds": 0.52,
+      "peakDbFS": -0.45,
+      "rmsDbFS": -8.68,
+      "sha256": "defd219087504b1915581b10bb19e3cff3d6abcababc1f5dfd543c359a9e5633",
+      "title": "答错提示",
       "loop": false
     }
   ]

@@ -160,7 +160,8 @@ test('incorrect alerts are rate limited without swallowing landing effects', asy
   f.audio.play('incorrect'); f.audio.play('incorrect'); await settle();
   assert.equal(f.sources.length, 2);
   f.audio.play('drop'); await settle(); assert.equal(f.sources.length, 3);
-  f.time(600); f.audio.play('incorrect'); await settle(); assert.equal(f.sources.length, 5);
+  f.audio.play('correct'); await settle(); assert.equal(f.sources.length, 5);
+  f.time(600); f.audio.play('incorrect'); await settle(); assert.equal(f.sources.length, 7);
   f.audio.dispose();
 });
 
