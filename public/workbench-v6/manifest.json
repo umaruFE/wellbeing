@@ -369,8 +369,8 @@
     },
     "yoga": {
       "file": "yoga.html",
-      "sha256": "85814adb183feeff79cad4533a86d011de81e7bd72f845574e170bf514b04182",
-      "bytes": 6509879,
+      "sha256": "cfe5b78974dabf095a176184c15d9fa7b7af0358919b722fee57e37c49e43463",
+      "bytes": 6513868,
       "extractedDocument": {
         "sha256": "580890f00d665a5ee678c4642cc0a438f5530023d0cb7aa0fe19afb46dcf931d",
         "bytes": 6406089
@@ -493,8 +493,8 @@
         "localFiles": [
           {
             "path": "workbench-ui/yoga/model.js",
-            "sha256": "d7240db63205b4cbd666423da73ee7981df4de169af42f53cff5c9e01a490f82",
-            "bytes": 2898059
+            "sha256": "c91a3cf3700c31edaf320fb558b83b735c61f70cbd400ca611ea397548e7433b",
+            "bytes": 2898480
           },
           {
             "path": "workbench-ui/yoga/library.js",
@@ -503,8 +503,8 @@
           },
           {
             "path": "workbench-ui/yoga/app.js",
-            "sha256": "68290ab841ed7ee32dbca88d7c427d2b5fa1da61f2255a36e065e5af6136541c",
-            "bytes": 1689894
+            "sha256": "4033d9de7fa14e347413475794ded17528873002fea5abe960abc419e97df567",
+            "bytes": 1693462
           },
           {
             "path": "workbench-ui/yoga/wonder-case.js",
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97668717,
+    "bytesExcludingManifest": 97672706,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },

@@ -10,7 +10,7 @@ const clone=v=>JSON.parse(JSON.stringify(v));
 let library=L.createLibrary(),activeId=null,state=M.createState(),storageError='',recoveryRaw=null,cloud,courseStorage,loadError='';
 let savedEditorSnapshot=null;
 const baseTokens=new Map();
-const ui={storageConflict:false,backgroundEditorPageId:null,backgroundAdjustment:null,pendingNext:null,returnToReview:false,page:'home',homeTab:'cases',query:'',filter:'all',step:1,pageId:null,scope:'page',prompt:'',backgroundPrompt:'',adjustment:null,error:'',busy:null,jobTimer:null,voiceProgress:null,voiceTimer:null,failAI:false,failAssets:false,failSave:false,navigationExpanded:false,play:null,dialogMode:null,returnFocus:null,scroll:0,hasExpanded:false};
+const ui={storageConflict:false,backgroundEditorPageId:null,backgroundAdjustment:null,pendingNext:null,returnToReview:false,page:'home',homeTab:'cases',query:'',filter:'all',step:1,pageId:null,scope:'page',prompt:'',backgroundPrompt:'',adjustment:null,error:'',busy:null,jobTimer:null,jobProgress:null,voiceProgress:null,voiceTimer:null,failAI:false,failAssets:false,failSave:false,navigationExpanded:false,play:null,dialogMode:null,returnFocus:null,scroll:0,hasExpanded:false};
 let settings=clone(state.settings),toastTimer,player=null;
 let musicSequence=null,musicAudio=null,classroomMusic=null;
 let referenceMotion=null,referenceVoice=null,referenceSpeech=null,referenceRun=0,aiRun=0;
@@ -95,7 +95,7 @@ function showContentCandidate(){
   const c=state.candidate;if(!c)return;const kind=c.requestTarget|| (c.scope==='course'?'course':'page');
   ui.adjustment={open:true,kind,pageId:kind==='course'?null:c.pageId||current().id,drafts:ui.adjustment?.drafts||[]};ui.scope=kind==='course'?'course':'page';setAdjustmentPrompt(c.prompt);ui.step=2;ui.page='editor';ui.error='';save();if(ui.storageConflict){closeDialog();render();return;}closeDialog();render();if(c.scope==='course'||c.requiresExpansion)courseReview();else{$('.adjustment-panel')?.scrollIntoView({block:'start'});$('.adjustment-panel .adjustment-body')?.focus({preventScroll:true});}
 }
-function invalidatePendingWork(){ui.busy?.controller?.abort();ui.assetController?.abort();ui.assetController=null;ui.busy=null;++aiRun;clearTimeout(ui.jobTimer);ui.jobTimer=null;clearTimeout(ui.voiceTimer);ui.voiceTimer=null;ui.voiceProgress=null;}
+function invalidatePendingWork(){ui.busy?.controller?.abort();ui.assetController?.abort();ui.assetController=null;ui.busy=null;++aiRun;clearTimeout(ui.jobTimer);ui.jobTimer=null;clearTimeout(ui.voiceTimer);ui.voiceTimer=null;ui.voiceProgress=null;ui.jobProgress=null;}
 function withWriteLock(work){
   if(window.navigator?.locks?.request)return window.navigator.locks.request(L.KEY,work).catch(e=>{ui.error=e.message;notify(e.message);});
   return work();
@@ -282,13 +282,25 @@ function pageLabel(id){const p=state.draft?.pages.find(x=>x.id===id);return p?`�
 function jobResultMessage(job){
   const failed=job.failedPageIds||[],done=job.completedPageIds||[],ids=[...done,...failed];
   if(job.kinds?.length===1&&job.kinds[0]==='voice')return ids.length===1?`${pageLabel(ids[0])}${failed.length?'配音生成失败，原结果保留，可重试。':'配音已生成。'}`:`整课配音生成：${done.length} 页完成${failed.length?`，${failed.length} 页失败，可重试。`:'。'}`;
-  if(job.kinds?.length===1&&job.kinds[0]==='background')return `${pageLabel(ids[0])}${failed.length?'画面生成失败，原结果保留，可重试。':'画面已生成。'}`;
+  if(job.kinds?.length===1&&job.kinds[0]==='background')return ids.length===1?`${pageLabel(ids[0])}${failed.length?'画面生成失败，原结果保留，可重试。':'画面已生成。'}`:`整课画面生成：${done.length} 页完成${failed.length?`，${failed.length} 页失败，可重试。`:'。'}`;
   if(job.kinds?.length===1&&job.kinds[0]==='motion')return `${pageLabel(ids[0])}${failed.length?'动作加载失败，可重试。':'动作已加载。'}`;
   return ids.length===1?`${pageLabel(ids[0])}${failed.length?'生成失败，原结果保留，可重试。':'画面与声音已生成，可播放核对。'}`:`整课素材生成：${done.length} 页完成${failed.length?`，${failed.length} 页失败，请处理失败页。`:'，可以逐页播放核对。'}`;
 }
+function jobProgressSummary(){
+  const p=ui.jobProgress;if(!state.job||!p||p.id!==state.job.id)return '';
+  const parts=[];
+  if(p.bgTotal>0)parts.push(`画面 ${p.bgDone}/${p.bgTotal}`);
+  if(p.voiceTotal>0)parts.push(`配音 ${p.voiceDone}/${p.voiceTotal}`);
+  return parts.length?`已完成 ${parts.join(' · ')}`:'';
+}
+function syncJobProgress(){
+  const text=jobProgressSummary(),node=$('#job-progress-text'),sep=$('#job-progress-sep');
+  if(node)node.textContent=text;
+  if(sep)sep.hidden=!(text&&(state.job?.pageIds?.length||0)>1);
+}
 function jobStrip(){
-  if(ui.busy||!state.job)return '';const ids=state.job.pageIds,kind=state.job.tasks[0]?.kinds.length===1?state.job.tasks[0].kinds[0]:null,label={voice:'配音',background:'画面',motion:'动作'}[kind]||'素材',verb=kind==='motion'?'加载':'生成';
-  return `<div class="job-strip" role="status"><div><strong><span class="spinner"></span>${ids.length===1?`正在${verb}${E(pageLabel(ids[0]))}${label}`:`正在${verb} ${ids.length} 页${label}`}</strong>${ids.length>1?`<small>${ids.map(id=>E(pageLabel(id))).join('、')}</small>`:''}</div><div class="row">${btn('查看任务页','job-target','quiet tiny',false,`data-id="${ids[0]}"`)}${btn('取消生成','cancel-job','tiny')}</div></div>`;
+  if(ui.busy||!state.job)return '';const ids=state.job.pageIds,allKinds=[...new Set(state.job.tasks.flatMap(task=>task.kinds))],kind=allKinds.length===1?allKinds[0]:null,label={voice:'配音',background:'画面',motion:'动作'}[kind]||'素材',verb=kind==='motion'?'加载':'生成',progress=jobProgressSummary();
+  return `<div class="job-strip" role="status"><div><strong><span class="spinner"></span>${ids.length===1?`正在${verb}${E(pageLabel(ids[0]))}${label}`:`正在${verb} ${ids.length} 页${label}`}</strong><small><span id="job-progress-text">${E(progress)}</span><span id="job-progress-sep" ${progress&&ids.length>1?'':'hidden'}> · </span>${ids.length>1?ids.map(id=>E(pageLabel(id))).join('、'):''}</small></div><div class="row">${btn('查看任务页','job-target','quiet tiny',false,`data-id="${ids[0]}"`)}${btn('取消生成','cancel-job','tiny')}</div></div>`;
 }
 function jobResultStrip(){
   const job=state.lastJob;if(!job||job.status==='cancelled')return '';
@@ -720,9 +732,23 @@ function listenToSubtitle(page,token,note,voice,onError){
     if(token===referenceRun)void referenceVoice?.play(page.english,{...voice,source:url});
   }).catch(error=>{if(token===referenceRun){if(note)note.textContent=error.message;onError?.();}});
 }
+function pendingCourseAssets(){
+  const pages=state.draft?.pages||[];
+  const count=kind=>pages.filter(p=>!['ready','na'].includes(pageAssetStatus(p,kind))).length;
+  const background=count('background'),voice=count('voice'),motion=count('motion');
+  const kinds=['background','voice','motion'].filter(k=>k==='background'?background:k==='voice'?voice:motion);
+  return {background,voice,motion,kinds};
+}
+function batchAssetsBar(lock){
+  if(!state.draft.confirmed||state.draft.locked)return '';
+  const pending=pendingCourseAssets();
+  if(!pending.kinds.length&&!state.job)return '';
+  const label=state.job?'一键生成中…':pending.background&&pending.voice?`一键生成全部画面与配音（${pending.background} 图 · ${pending.voice} 音）`:pending.background?`一键生成全部画面（${pending.background} 页）`:pending.voice?`一键生成全部配音（${pending.voice} 页）`:`一键加载全部动作（${pending.motion} 页）`;
+  return `<div class="asset-batch-bar" style="margin-bottom:12px">${btn(label,'assets-generate-all','primary fullwidth',lock,'id="assets-generate-all"')}</div>`;
+}
 function assetsView(){
   const p=current(),pending=state.candidate,lock=!!state.job||!!ui.busy||!!pending||!state.draft.confirmed||state.draft.locked||ui.storageConflict;
-  return `${ui.busy?.kind==='background'?`<div class="job-strip"><div><strong><span class="spinner"></span>正在生成第 ${state.draft.pages.findIndex(x=>x.id===ui.busy.pageId)+1} 页背景候选图</strong></div>${btn('取消生成','cancel-ai','tiny')}</div>`:''}${jobResultStrip()}<div class="assets-layout">${pagesNav()}<div class="content-column">${previewPanel(p)}</div><aside class="asset-controls stack"><section class="panel"><div class="panel-head"><h3>画面与配音</h3>${badge(`第 ${state.draft.pages.indexOf(p)+1} 页`,'gray')}</div><div class="asset-items">${Object.keys(p.assets).map(k=>k==='voice'?voiceAssetCard(p,lock):resourceAssetCard(p,k,lock)).join('')}</div></section></aside></div>`;
+  return `${ui.busy?.kind==='background'?`<div class="job-strip"><div><strong><span class="spinner"></span>正在生成第 ${state.draft.pages.findIndex(x=>x.id===ui.busy.pageId)+1} 页背景候选图</strong></div>${btn('取消生成','cancel-ai','tiny')}</div>`:''}${jobResultStrip()}<div class="assets-layout">${pagesNav()}<div class="content-column">${previewPanel(p)}</div><aside class="asset-controls stack"><section class="panel"><div class="panel-head"><h3>画面与配音</h3>${badge(`第 ${state.draft.pages.indexOf(p)+1} 页`,'gray')}</div>${batchAssetsBar(lock)}<div class="asset-items">${Object.keys(p.assets).map(k=>k==='voice'?voiceAssetCard(p,lock):resourceAssetCard(p,k,lock)).join('')}</div></section></aside></div>`;
 }
 
 function reviewPrimary(cls='primary'){
@@ -974,47 +1000,69 @@ async function backendCandidate(base,options,signal){
   });
   return M.proposeBackendChange(base,{...options,kind},updates);
 }
-function assets(all,kind,regenerateVoice=false){
+function assets(all,kindOrKinds,regenerateVoice=false,options={}){
   if(ui.storageConflict)return notify('请先处理保存冲突。');if(ui.busy)return notify('请先完成或取消当前生成。');
   try{
-    let base=state;const pageId=current().id,prompt=backgroundPrompt(pageId),usesPrompt=!all&&kind==='background'&&prompt.trim();
-    const needsVoice=regenerateVoice||kind==='voice'&&(all?state.draft.pages:[current()]).some(page=>pageAssetStatus(page,'voice')!=='ready');
-    if(needsVoice&&!voiceOptions().id){ui.error='请先选择配音音色。';render();$('#yoga-voice')?.focus();notify(ui.error);return;}
+    const kinds=Array.isArray(kindOrKinds)?kindOrKinds:[kindOrKinds];
+    let base=state,startMessage='';const pageId=current().id,prompt=backgroundPrompt(pageId),usesPrompt=!all&&kinds.length===1&&kinds[0]==='background'&&prompt.trim();
+    const needsVoice=regenerateVoice||kinds.includes('voice')&&(all?state.draft.pages:[current()]).some(page=>!['ready','na'].includes(pageAssetStatus(page,'voice')));
+    if(needsVoice&&!voiceOptions(base.draft.settings).id){
+      if(options.autoSelectVoice){
+        base=M.selectVoice(base,M.VOICES[0].id);
+        startMessage=`已默认选用「${M.VOICES[0].name}」音色，开始一键生成。`;
+      }else{ui.error='请先选择配音音色。';render();$('#yoga-voice')?.focus();notify(ui.error);return;}
+    }
     if(!all&&usesPrompt&&(cloud||pageAssetStatus(current(),'background')==='ready'))return proposeBackground();
     if(usesPrompt){if(!state.draft.confirmed||state.draft.locked||state.job||state.candidate)throw Error('请先确认内容并处理当前任务或候选。');base=backgroundProposal(state,prompt,pageId,true);if(base.candidate)base=M.applyCandidate(base);}
-    const next=M.startAssets(base,{pageIds:all?state.draft.pages.map(p=>p.id):[pageId],requireVoice:true,regenerateVoice,kinds:[kind]});commit(next);if(ui.storageConflict){state=M.cancelJob(state);render();return;}
+    const next=M.startAssets(base,{pageIds:all?base.draft.pages.map(p=>p.id):[pageId],requireVoice:true,regenerateVoice,kinds});commit(next,startMessage);if(ui.storageConflict){state=M.cancelJob(state);render();return;}
     const owner=activeId,id=state.job.id,failed=ui.failAssets;ui.failAssets=false;
-    if(cloud&&kind!=='motion'){void generateLiveAssets(owner,id,kind);return;}
-    if(kind==='voice')startVoiceProgress(owner,id);
-    ui.jobTimer=setTimeout(()=>withWriteLock(()=>{if(activeId!==owner||!state.job||state.job.id!==id||ui.storageConflict)return;try{clearTimeout(ui.voiceTimer);ui.voiceProgress=null;const next=M.finishAssets(state,id,{failed});if(usesPrompt&&next.lastJob.completedPageIds.includes(pageId)&&backgroundPrompt(pageId)===prompt)setBackgroundPrompt('',pageId);commit(next,jobResultMessage(next.lastJob));}catch(e){ui.error=e.message;render();notify(e.message);}}),2100);
+    if(cloud&&kinds.some(k=>k!=='motion')){void generateLiveAssets(owner,id,kinds);return;}
+    if(kinds.includes('voice'))startVoiceProgress(owner,id);
+    ui.jobTimer=setTimeout(()=>withWriteLock(()=>{if(activeId!==owner||!state.job||state.job.id!==id||ui.storageConflict)return;try{clearTimeout(ui.voiceTimer);ui.voiceProgress=null;ui.jobProgress=null;const next=M.finishAssets(state,id,{failed});if(usesPrompt&&next.lastJob.completedPageIds.includes(pageId)&&backgroundPrompt(pageId)===prompt)setBackgroundPrompt('',pageId);commit(next,jobResultMessage(next.lastJob));}catch(e){ui.error=e.message;render();notify(e.message);}}),2100);
   }catch(e){ui.error=e.message;render();notify(e.message);}
 }
-async function generateLiveAssets(owner,id,kind){
+async function generateLiveAssets(owner,id,kindOrKinds){
   const controller=new AbortController();ui.assetController=controller;
-  const draft=clone(state.draft),tasks=clone(state.job.tasks),media={},failed=[];
+  const draft=clone(state.draft),tasks=clone(state.job.tasks),media={},failedKinds={};
   const active=()=>activeId===owner&&state.job?.id===id&&!controller.signal.aborted;
-  if(kind==='voice')ui.voiceProgress={id,percent:0};
+  const bgItems=[],voiceItems=[];
+  for(const task of tasks){
+    const page=draft.pages.find(item=>item.id===task.pageId);if(!page)continue;
+    if(task.kinds.includes('background'))bgItems.push({page,kind:'background'});
+    if(task.kinds.includes('voice'))voiceItems.push({page,kind:'voice'});
+  }
+  ui.jobProgress={id,bgDone:0,bgTotal:bgItems.length,voiceDone:0,voiceTotal:voiceItems.length};
+  if(voiceItems.length)ui.voiceProgress={id,percent:0};
+  syncJobProgress();
   try{
     const voice=voiceOptions(draft.settings);
-    let nextIndex=0,completed=0;
-    const concurrency=Math.min(8,tasks.length);
-    await Promise.all(Array.from({length:concurrency},async()=>{
-      while(active()){
-        const index=nextIndex++;
-        if(index>=tasks.length)return;
-        const task=tasks[index];
-        const page=draft.pages.find(item=>item.id===task.pageId);
-        try{
-          const url=kind==='background'?await cloud.background(draft,page,'',controller.signal):await cloud.voice(page,voice,controller.signal);
-          media[page.id]={[kind]:url};
-        }catch(error){if(!controller.signal.aborted){failed.push(page.id);ui.error=error.message;}}
-        completed++;
-        if(kind==='voice'&&active()){ui.voiceProgress.percent=Math.round(completed/tasks.length*100);syncVoiceProgress();}
-      }
-    }));
+    const recordFailure=(pageId,kind,error)=>{if(!failedKinds[pageId])failedKinds[pageId]=[];failedKinds[pageId].push(kind);ui.error=error.message;};
+    const runPool=async(items,limit)=>{
+      if(!items.length)return;
+      let nextIndex=0;
+      await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+        while(active()){
+          const index=nextIndex++;if(index>=items.length)return;
+          const {page,kind}=items[index];
+          try{
+            const url=kind==='background'?await cloud.background(draft,page,'',controller.signal):await cloud.voice(page,voice,controller.signal);
+            if(!media[page.id])media[page.id]={};
+            media[page.id][kind]=url;
+          }catch(error){if(!controller.signal.aborted)recordFailure(page.id,kind,error);}
+          if(!active())return;
+          if(kind==='background')ui.jobProgress.bgDone++;
+          else if(kind==='voice'){
+            ui.jobProgress.voiceDone++;
+            if(ui.voiceProgress){ui.voiceProgress.percent=Math.round(ui.jobProgress.voiceDone/ui.jobProgress.voiceTotal*100);syncVoiceProgress();}
+          }
+          syncJobProgress();
+        }
+      }));
+    };
+    await Promise.all([runPool(bgItems,8),runPool(voiceItems,4)]);
     if(!active())return;
-    void withWriteLock(()=>{if(!active())return;ui.voiceProgress=null;ui.assetController=null;const next=M.finishAssets(state,id,{failed,media});const message=jobResultMessage(next.lastJob);commit(next,failed.length&&ui.error?`${message} ${ui.error}`:message);});
-  }catch(error){if(active()){ui.assetController=null;ui.voiceProgress=null;commit(M.cancelJob(state),error.message);}}
+    void withWriteLock(()=>{if(!active())return;ui.voiceProgress=null;ui.jobProgress=null;ui.assetController=null;const next=M.finishAssets(state,id,{failedKinds,media});const message=jobResultMessage(next.lastJob);commit(next,next.lastJob.failedPageIds.length&&ui.error?`${message} ${ui.error}`:message);});
+  }catch(error){if(active()){ui.assetController=null;ui.voiceProgress=null;ui.jobProgress=null;commit(M.cancelJob(state),error.message);}}
 }
 
 function referenceOwner(){return {courseId:activeId,pageId:current()?.id,revision:state.draft?.revision};}
@@ -1187,6 +1235,7 @@ else if(a==='apply-candidate'){const go=state.candidate.redirectToContent;const 
 else if(a==='discard-candidate'){const content=state.candidate?.channel==='content';clearCandidatePrompt();closeDialog();if(content&&ui.adjustment)ui.adjustment.open=false;run(()=>M.discardCandidate(state),'未采用修改，原内容保留。');}
 else if(a==='refine-candidate'){if(state.candidate?.channel==='content'){const wide=wideContentCandidate();if(state.candidate.pageId)ui.pageId=state.candidate.pageId;closeDialog();if(wide)ui.dialogMode='course-compose';run(()=>M.discardCandidate(state),'修改要求已保留，可继续调整。');if(wide)courseComposer();else $('#content-prompt')?.focus();}}
 else if(a==='confirm'){if(!guardNext('confirm'))confirmAndContinue();}
+else if(a==='assets-generate-all'){const pending=pendingCourseAssets();if(pending.kinds.length)assets(true,pending.kinds,false,{autoSelectVoice:true});}
 else if(a==='background-generate')assets(false,'background');
 else if(a==='pick-saved-background')pickSavedBackground();
 else if(a==='use-saved-background')useSavedBackground(Number(b.dataset.source));
@@ -1195,7 +1244,7 @@ else if(a==='voice-generate')assets(true,'voice');
 else if(a==='voice-regenerate')assets(false,'voice',true);
 else if(a==='voice-preview')previewSelectedVoice();
 else if(a==='voice-retry')assets(false,'voice');
-else if(a==='cancel-job'){ui.assetController?.abort();ui.assetController=null;clearTimeout(ui.jobTimer);clearTimeout(ui.voiceTimer);ui.voiceProgress=null;run(()=>M.cancelJob(state),'已取消素材生成，原结果保留。');}
+else if(a==='cancel-job'){ui.assetController?.abort();ui.assetController=null;clearTimeout(ui.jobTimer);clearTimeout(ui.voiceTimer);ui.voiceProgress=null;ui.jobProgress=null;run(()=>M.cancelJob(state),'已取消素材生成，原结果保留。');}
 else if(a==='publish'){publishCourse();}
 else if(a==='fork'){closeDialog();if(run(()=>M.forkDraft(state),'已建立修改草稿，原授课版本保留。'))setStep(2);}
 else if(a==='direct-edit')openDirectEdit(b.dataset.field,b.dataset.id);

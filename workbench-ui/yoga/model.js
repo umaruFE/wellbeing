@@ -745,17 +745,25 @@
     // Late callbacks from cancelled or superseded jobs cannot touch the draft.
     if (!state.job || state.job.id !== jobId) return clone(state);
     const result = clone(state), job = result.job, failed = options && options.failed !== undefined ? options.failed : job.fail;
+    const failedKinds = options && options.failedKinds && typeof options.failedKinds === 'object' ? options.failedKinds : null;
     const failedPageIds = [], completedPageIds = [];
     for (const task of job.tasks) {
       const page = findPage(result.draft, task.pageId);
-      const rejected = failed === true || Array.isArray(failed) && failed.includes(task.pageId) || task.kinds.some(kind => sourceStamp(result.draft, page, kind) !== task.sources[kind]);
-      if (rejected) { failedPageIds.push(task.pageId); continue; }
+      const rejectedAll = failed === true || Array.isArray(failed) && failed.includes(task.pageId);
+      if (rejectedAll) { failedPageIds.push(task.pageId); continue; }
+      const pageFailedKinds = Array.isArray(failedKinds?.[task.pageId]) ? failedKinds[task.pageId] : [];
+      let pageHasFailure = false;
       for (const kind of task.kinds) {
+        if (pageFailedKinds.includes(kind) || sourceStamp(result.draft, page, kind) !== task.sources[kind]) {
+          pageHasFailure = true;
+          continue;
+        }
         page.assets[kind] = 'ready'; page.assetSources[kind] = task.sources[kind];
         const url = safeMediaUrl(options?.media?.[page.id]?.[kind]);
         if (url && kind !== 'motion') page[`${kind}Url`] = url;
       }
-      completedPageIds.push(task.pageId);
+      if (pageHasFailure) failedPageIds.push(task.pageId);
+      else completedPageIds.push(task.pageId);
     }
     result.job = null; result.lastJob = { id: job.id, status: failedPageIds.length ? 'failed' : 'success', failedPageIds, completedPageIds, kinds: [...new Set(job.tasks.flatMap(task => task.kinds))] };
     return result;
