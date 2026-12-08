@@ -45,9 +45,9 @@
         "options": {},
         "model": {
           "mode": "list",
-          "cachedResultName": "deepseek-v4-pro",
+          "cachedResultName": "deepseek-v4-flash",
           "__rl": true,
-          "value": "deepseek-v4-pro"
+          "value": "deepseek-v4-flash"
         }
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
@@ -247,9 +247,9 @@
           "options": {},
           "model": {
             "mode": "list",
-            "cachedResultName": "deepseek-v4-pro",
+            "cachedResultName": "deepseek-v4-flash",
             "__rl": true,
-            "value": "deepseek-v4-pro"
+            "value": "deepseek-v4-flash"
           }
         },
         "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",

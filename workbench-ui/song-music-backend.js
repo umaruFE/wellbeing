@@ -505,7 +505,7 @@
       else ({data: song} = await api.request(path + '/song', {method:'POST', signal, body:{keepAlive:true}, timeout:905000}));
       if (!song?.title || !song?.song?.lyrics?.length) throw Error('未收到完整的歌名和歌词。');
       for (let attempt = 0; attempt < 3; attempt++) {
-        onProgress?.(attempt ? '录音未通过四拍或时长校验，正在重新演唱…' : '正在生成原唱、伴奏并核对每行四拍…');
+        onProgress?.(attempt ? 'AI 演唱音频未通过节拍或时长校验，正在重新演唱…' : '正在生成原唱、伴奏并核对每行四拍…');
         await api.request(path + '/music', {method:'POST', signal, timeout:55000});
         const deadline = Date.now() + 15 * 60 * 1000;
         for (;;) {

@@ -127,7 +127,7 @@ let navigationExpanded=false,hunterView='edit';''')
     text = replace(text, "B('生成歌曲（演示）','ai-generate','primary')", "B(musicBackend?'生成歌曲':'生成歌曲（演示）','ai-generate','primary')")
     text = replace(text, "candidate=M.createDraft('sunny'),coverage=", "candidate=d.generatedPreview.song||M.createDraft('sunny'),coverage=")
     text = replace(text, '<span class="badge">预设演示歌曲</span>', '''<span class="badge">${d.generatedPreview.song?'后台生成歌曲':'预设演示歌曲'}</span>''')
-    text = replace(text, '    <div class="result-player"><div class="row between">${B(', '''    ${d.generatedPreview.song?`<div class="result-player"><label>原曲示唱 <audio controls preload="metadata" src="${E(candidate.media.vocal.src)}"></audio></label>${candidate.media.backing?`<label>伴奏 <audio controls preload="metadata" src="${E(candidate.media.backing.src)}"></audio></label>`:''}</div>`:`<div class="result-player"><div class="row between">${B(''')
+    text = replace(text, '    <div class="result-player"><div class="row between">${B(', '''    ${d.generatedPreview.song?`<div class="result-player result-player-tracks"><label class="result-track-row"><span>原曲示唱</span><audio controls preload="metadata" src="${E(candidate.media.vocal.src)}"></audio></label>${candidate.media.backing?`<label class="result-track-row"><span>伴奏</span><audio controls preload="metadata" src="${E(candidate.media.backing.src)}"></audio></label>`:''}</div>`:`<div class="result-player"><div class="row between">${B(''')
     text = replace(text, '<small>模拟播放 · 暂无真实音频</small></div></div>\n', '<small>模拟播放 · 暂无真实音频</small></div></div>`}\n')
     text = replace(text, '<p class="notice">样例实际时长 00:48；本次目标 ${E(c.duration)}。当前用固定样例演示，重新生成仍返回该样例。</p>', '''<p class="notice">${d.generatedPreview.song?`整曲实际时长 ${time(M.songDuration(candidate))}；请听唱核对歌词与逐句时间。`:`样例实际时长 00:48；本次目标 ${E(c.duration)}。`}</p>''')
     text = replace(text, "dialog.dataset.creationPhase!=='result'||!dialog.open)return;", "dialog.dataset.creationPhase!=='result'||!dialog.open||d.generatedPreview?.song)return;")
@@ -745,7 +745,7 @@ def music_recording_review(text):
         return text
     text = replace(text, 'async function generateSong(repeat=false) {', '''function showUnrecordedLyrics() {
   const preview=d.generatedPreview, draft=preview.lyricDraft;
-  modal('歌词已生成，录音未完成',`<h2>${E(draft.title)}</h2><p role="alert">${E(preview.recordingError)}</p><ol>${draft.song.lyrics.map(line=>`<li>${E(line.text)}</li>`).join('')}</ol>`,
+  modal('歌词已生成，演唱音频未完成',`<h2>${E(draft.title)}</h2><p role="alert">${E(preview.recordingError)}</p><ol>${draft.song.lyrics.map(line=>`<li>${E(line.text)}</li>`).join('')}</ol>`,
     B('返回创作条件','ai')+B('保留歌词，重新演唱','ai-retry-recording','primary'),'creation-dialog');
 }
 async function generateSong(repeat=false,retryRecording=false) {''')
@@ -757,10 +757,10 @@ async function generateSong(repeat=false,retryRecording=false) {''')
     text = replace(text, 'if(!d.generatedPreview)return;\n  const c=pendingCreation=',
                    'if(!d.generatedPreview)return;\n  if(d.generatedPreview.lyricDraft){showUnrecordedLyrics();return;}\n  const c=pendingCreation=')
     text = replace(text, "case 'ai-regenerate':generateSong(true);break;", "case 'ai-regenerate':generateSong(true);break;\ncase 'ai-retry-recording':generateSong(true,true);break;")
-    text = replace(text, "<h3>完整歌词</h3>", """<h3>${candidate.recordingReview?'录音转写歌词':'完整歌词'}</h3>""")
-    text = replace(text, '<div class="result-lyrics">', '''${candidate.recordingReview?`<div class="notice"><strong>这版录音需要试听核对</strong><p>下方按录音转写分句，每句四拍尚未确认。</p>${candidate.recordingReview.differences.length?`<ul>${candidate.recordingReview.differences.map(row=>`<li>第 ${row.line} 句 · 原稿「${E(row.expected)}」 · 转写「${E(row.heard)}」</li>`).join('')}</ul>`:''}</div>`:''}<div class="result-lyrics">''')
+    text = replace(text, "<h3>完整歌词</h3>", """<h3>${candidate.recordingReview?'AI 演唱识别歌词':'完整歌词'}</h3>""")
+    text = replace(text, '<div class="result-lyrics">', '''${candidate.recordingReview?`<div class="notice"><strong>这版 AI 演唱建议先试听核对</strong><p>AI 演唱时的个别唱词或断句与歌词原稿略有出入，下方已按实际演唱音频分句（应用后仍可在「校正歌词」中微调文字和时间点）。</p>${candidate.recordingReview.differences.length?`<ul>${candidate.recordingReview.differences.map(row=>`<li>第 ${row.line} 句 · 原稿「${E(row.expected)}」 · 实唱识别「${E(row.heard)}」</li>`).join('')}</ul>`:''}</div>`:''}<div class="result-lyrics">''')
     return replace(text, "B(chosenSong?'使用并替换当前歌曲':'使用这首歌','use-generated','primary')",
-                   "B(candidate.recordingReview?(chosenSong?'核对后替换当前歌曲':'核对后使用这版录音'):(chosenSong?'使用并替换当前歌曲':'使用这首歌'),'use-generated','primary')")
+                   "B(candidate.recordingReview?(chosenSong?'试听确认并替换当前歌曲':'试听确认并使用这首歌'):(chosenSong?'使用并替换当前歌曲':'使用这首歌'),'use-generated','primary')")
 
 
 def music_names(text):
