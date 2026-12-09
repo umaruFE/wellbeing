@@ -1931,42 +1931,48 @@ body[data-route="map"] .stage-preview-dialog button:focus-visible{outline-color:
 <style data-source="composer-stage.css">
 /* Singing stage. All selected actions and instruments remain visible together. */
 body[data-route="composer"]:has(.cmp-performance) main#main-content{
-  max-width:1760px;
-  padding:calc(78px + env(safe-area-inset-top,0px)) calc(clamp(24px,3vw,48px) + env(safe-area-inset-right,0px)) calc(92px + env(safe-area-inset-bottom,0px)) calc(clamp(24px,3vw,48px) + env(safe-area-inset-left,0px));
+  max-width:1520px;
+  padding:calc(14px + env(safe-area-inset-top,0px)) calc(clamp(18px,2.6vw,36px) + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) calc(clamp(18px,2.6vw,36px) + env(safe-area-inset-left,0px));
 }
 body[data-route="composer"]:has(.cmp-performance) .lesson-scene-art,
 body[data-route="composer"]:has(.cmp-performance) .lesson-scene-air-left,
 body[data-route="composer"]:has(.cmp-performance) .lesson-scene-air-right{visibility:hidden}
-body[data-route="composer"]:has(.cmp-performance) .scene-controls{top:calc(20px + env(safe-area-inset-top,0px));bottom:auto}
+body[data-route="composer"]:has(.cmp-performance) .scene-back,
+body[data-route="composer"]:has(.cmp-performance) .scene-controls{display:none!important}
 body[data-route="composer"] .cmp-performance{
   --ms-actor-size:clamp(180px,17vw,220px);
   --ms-instrument-size:82px;
   --ms-actor-gap:clamp(16px,2vw,28px);
-  --ms-lyric-size:clamp(40px,3.7vw,60px);
+  --ms-lyric-size:clamp(34px,3.2vw,50px);
   --ms-motion-rate:1;
   color:#fbf4ff;
   color-scheme:dark;
   min-width:0;
 }
-.cmp-performance .cmp-show-top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 2px 16px;min-height:58px}
-.cmp-performance .cmp-show-heading{min-width:0;gap:4px;text-align:center}
-
-.cmp-performance .cmp-show-heading strong{font-size:24px;line-height:1.25;letter-spacing:-.03em;color:#fff7ff;font-weight:800}
-.cmp-performance .cmp-show-counter{font-size:14px;line-height:1.5;color:#c9b5db;min-width:92px}
-.cmp-performance .button{min-height:44px;border-radius:12px;font-size:14px;line-height:1.4;transition:background .15s,border-color .15s}
+.cmp-performance .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.cmp-performance .cmp-show-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 0 12px;min-height:44px}
+.cmp-performance .cmp-show-nav{display:flex;align-items:center;gap:8px;justify-self:start;flex-wrap:wrap}
+.cmp-performance .cmp-show-right{display:flex;align-items:center;gap:8px;justify-self:end;flex-wrap:wrap}
+.cmp-performance .cmp-show-heading{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-width:0;text-align:center}
+.cmp-performance .cmp-show-heading strong{font-size:20px;line-height:1.25;letter-spacing:-.02em;color:#fff7ff;font-weight:800}
+.cmp-performance .cmp-show-counter{font-size:12px;font-weight:650;line-height:1.3;color:#dfd0f2;background:rgba(255,255,255,.09);border:1px solid rgba(203,182,232,.24);border-radius:999px;padding:4px 11px;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums;text-align:center}
+.cmp-performance .button{min-height:40px;border-radius:11px;font-size:13px;line-height:1.4;transition:background .15s,border-color .15s}
 .cmp-performance .button.secondary,.cmp-performance .button.ghost{background:#4c38685e;border:1px solid #987ca66b;color:#ede0f5;box-shadow:none}
 .cmp-performance .button.ghost{background:transparent}
 .cmp-performance .button.primary{background:#ff60c9;border:1px solid #ff8dd8;color:#341139;box-shadow:0 3px 0 #9d397b;font-weight:800}
 .cmp-performance .button:disabled{opacity:.38;box-shadow:none;cursor:default}
 .cmp-performance button:focus-visible,.cmp-performance select:focus-visible,.cmp-performance input:focus-visible{outline-color:#ffc2eb}
-.cmp-performance .cmp-show-top>.button{min-height:44px;font-size:14px;padding:10px 15px;flex-shrink:0}
+.cmp-performance .cmp-nav-btn,.cmp-performance .cmp-complete-btn{min-height:38px;padding:7px 13px;border-radius:11px;font-size:13px;font-weight:650;gap:6px;background:rgba(44,33,66,.78);border:1px solid rgba(167,140,204,.34);color:#ece2f8;flex-shrink:0}
+.cmp-performance .cmp-nav-btn:hover:not(:disabled){background:rgba(68,51,100,.88);border-color:rgba(203,180,236,.52);color:#fff}
+.cmp-performance .cmp-complete-btn{background:rgba(46,120,96,.32);border-color:rgba(130,224,190,.42);color:#d8faec}
+.cmp-performance .cmp-complete-btn:hover:not(:disabled){background:rgba(56,144,116,.46);border-color:rgba(155,238,208,.65);color:#fff}
 
 /* A quiet lyric area sits above the scene and never participates in motion. */
 .cmp-performance .ms-theater{position:relative;isolation:isolate;overflow:hidden;min-width:0;border-radius:26px;background:linear-gradient(180deg,#201a35 0%,#2a2045 52%,#3b2a57 100%);border:1px solid #80648d63}
-.cmp-performance .ms-lyrics{position:relative;z-index:3;min-width:0;text-align:center;padding:28px 30px 0;background:linear-gradient(180deg,#241c39 0%,#241c39 68%,#2b204500 100%)}
-.cmp-performance h2.ms-lyric{font-family:"Starlight Lyric","Nunito","Avenir Next",sans-serif;font-size:var(--ms-lyric-size);font-weight:900;line-height:1.23;letter-spacing:-.035em;color:#fff7ff;margin:0 auto;max-width:1280px;overflow-wrap:anywhere;word-break:normal}
+.cmp-performance .ms-lyrics{position:relative;z-index:3;min-width:0;text-align:center;padding:20px 28px 0;background:linear-gradient(180deg,#241c39 0%,#241c39 68%,#2b204500 100%)}
+.cmp-performance h2.ms-lyric{font-family:"Starlight Lyric","Nunito","Avenir Next",sans-serif;font-size:var(--ms-lyric-size);font-weight:900;line-height:1.2;letter-spacing:-.035em;color:#fff7ff;margin:0 auto;max-width:1280px;overflow-wrap:anywhere;word-break:normal}
 .cmp-performance .ms-lyric-part{display:block;max-width:100%}
-.cmp-performance .ms-scene{position:relative;isolation:isolate;min-width:0;padding:12px 20px 33px;margin-top:7px}
+.cmp-performance .ms-scene{position:relative;isolation:isolate;min-width:0;padding:8px 20px 22px;margin-top:4px}
 .cmp-performance .ms-scenery{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;--ms-beam-width:clamp(200px,22vw,300px);--ms-beam-height:calc(var(--ms-actor-size) + var(--ms-instrument-size) + 132px)}
 .cmp-performance .ms-arch{position:absolute;left:5%;right:5%;top:4px;bottom:29px;border:2px solid #9271aa58;border-bottom:0;border-radius:48% 48% 10% 10% / 52% 52% 10% 10%;box-shadow:inset 0 0 0 9px #7f589a0b}
 .cmp-performance .ms-arch::before{content:"";position:absolute;inset:10px 13px 0;border:1px solid #c39bd227;border-bottom:0;border-radius:inherit}
@@ -2016,24 +2022,27 @@ body[data-route="composer"] .cmp-performance{
 .cmp-performance .ms-empty-instruments{color:#c1abd4;font-size:14px;line-height:1.6;margin:0;padding:8px 16px 12px}
 .cmp-performance .ms-scene:not(:has(.ms-actions)) .ms-band{margin-top:0}
 .cmp-performance .ms-scene:not(:has(.ms-actions)) .ms-floor{top:24px;min-height:0}
-.cmp-performance .ms-next-line{position:relative;z-index:3;text-align:center;padding:12px 24px 17px;color:#c2b0d3;font-size:14px;line-height:1.6;background:linear-gradient(#30234400,#251c3bba);min-height:50px;overflow-wrap:anywhere}
+.cmp-performance .ms-next-line{position:relative;z-index:3;text-align:center;padding:9px 20px 13px;color:#c2b0d3;font-size:13px;line-height:1.5;background:linear-gradient(#30234400,#251c3bba);min-height:0;overflow-wrap:anywhere}
 .cmp-performance .ms-next-line-label{font-size:12px;color:#a28cb6;margin-right:8px}
 
-/* Classroom controls stay outside the stage and retain existing functions. */
-.cmp-performance .cmp-show-controls{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px 20px;padding:17px 2px 12px}
-.cmp-performance .cmp-show-transport{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
-.cmp-performance .cmp-show-transport>.button{min-height:44px;padding:10px 13px;border-radius:12px;font-size:14px}
-.cmp-performance .cmp-show-transport>.button.secondary{padding:10px 12px;min-width:44px}
-.cmp-performance .cmp-show-play{min-width:150px}
+/* Classroom controls sit in one unified dark-glass dock directly below the stage. */
+.cmp-performance .cmp-show-dock{margin-top:12px;padding:12px 18px 13px;border-radius:18px;background:rgba(31,23,50,.88);border:1px solid rgba(154,126,190,.28);box-shadow:0 8px 24px rgba(10,6,22,.3);display:grid;gap:11px}
+.cmp-performance .cmp-show-progress{display:grid;grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(44px,auto);align-items:center;gap:12px;padding:0}
+.cmp-performance .cmp-show-time{font-size:12px;font-weight:650;color:#d8c8ee;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.cmp-performance .cmp-show-seek{width:100%;margin:0;accent-color:#ff60c9;cursor:pointer;height:6px}
+.cmp-performance .cmp-show-controls{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;padding:0}
+.cmp-performance .cmp-show-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cmp-performance .cmp-show-transport>.button{min-height:40px;padding:8px 13px;border-radius:11px;font-size:13px;gap:6px}
+.cmp-performance .cmp-show-transport>.button.secondary{min-width:40px}
+.cmp-performance .cmp-show-play{min-width:136px;padding:8px 18px;font-size:14px}
+.cmp-performance .cmp-transport-sep{width:1px;height:22px;background:rgba(203,182,232,.2);margin:0 2px}
+.cmp-performance .cmp-subtle-btn{background:rgba(255,255,255,.06);border:1px solid rgba(182,158,214,.25);color:#dfd2f2}
 .cmp-performance .cmp-show-settings{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;min-width:0}
 .cmp-performance .cmp-show-settings label{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4;color:#c3afda;white-space:nowrap;min-width:0}
-.cmp-performance .cmp-show-settings select{background:#342443;border:1px solid #806488;border-radius:9px;color:#e8daf0;padding:8px 7px;min-height:38px;font-size:13px;max-width:100%;min-width:0}
+.cmp-performance .cmp-show-settings select{background:rgba(44,33,66,.9);border:1px solid rgba(167,140,204,.35);border-radius:9px;color:#ede2f8;padding:6px 8px;min-height:36px;font-size:12px;max-width:100%;min-width:0}
 .cmp-performance .cmp-volume input{width:68px;max-width:100%;min-width:0;accent-color:#ff60c9}
-.cmp-performance .ms-quiet-control{display:flex;align-items:center;gap:7px;min-height:38px;color:#d1bddf;font-size:12px;line-height:1.5;white-space:nowrap}
+.cmp-performance .ms-quiet-control{display:flex;align-items:center;gap:7px;min-height:36px;color:#d1bddf;font-size:12px;line-height:1.5;white-space:nowrap}
 .cmp-performance .ms-quiet-control input{width:17px;height:17px;accent-color:#ff60c9;margin:0;flex-shrink:0}
-.cmp-performance .cmp-performance-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 20px;padding:0 2px 0;min-width:0}
-.cmp-performance .cmp-performance-footer>span{font-size:12px;line-height:1.65;color:#bca8ce;max-width:100%;min-width:0}
-.cmp-performance .cmp-performance-footer>.button{min-height:38px;padding:8px 12px;font-size:13px;flex-shrink:0;color:#e0c3ec}
 
 /* Local figure motion follows preview speed; slow scenery remains independent.
    Explicit paused shorthands override the legacy .cmp reduced-motion reset.
@@ -2080,60 +2089,58 @@ body[data-route="composer"] .cmp-performance{
 @keyframes ms-footlight-breathe{from{opacity:.5}to{opacity:.95}}
 
 @media(min-width:961px) and (max-height:800px){
-  body[data-route="composer"]:has(.cmp-performance) main#main-content{padding-top:calc(72px + env(safe-area-inset-top,0px));padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
-  body[data-route="composer"] .cmp-performance{--ms-actor-size:148px;--ms-instrument-size:62px;--ms-actor-gap:18px;--ms-lyric-size:40px}
-  .cmp-performance .cmp-show-top{min-height:47px;padding-bottom:8px}
-  .cmp-performance .cmp-show-top>.button{min-height:40px;font-size:13px;padding:8px 12px}
-  .cmp-performance .cmp-show-heading{gap:2px}
-  .cmp-performance .cmp-show-heading strong{font-size:20px;line-height:1.2}
-  
+  body[data-route="composer"]:has(.cmp-performance) main#main-content{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  body[data-route="composer"] .cmp-performance{--ms-actor-size:144px;--ms-instrument-size:60px;--ms-actor-gap:16px;--ms-lyric-size:36px}
+  .cmp-performance .cmp-show-top{min-height:40px;padding-bottom:10px}
+  .cmp-performance .cmp-nav-btn,.cmp-performance .cmp-complete-btn{min-height:35px;font-size:12px;padding:6px 11px}
+  .cmp-performance .cmp-show-heading strong{font-size:18px;line-height:1.2}
   .cmp-performance .ms-theater{border-radius:22px}
-  .cmp-performance .ms-lyrics{padding:16px 24px 0}
-  .cmp-performance h2.ms-lyric{margin-top:0;line-height:1.2}
-  .cmp-performance .ms-scene{padding:4px 16px 25px;margin-top:3px}
-  .cmp-performance .ms-actions{padding-top:8px;row-gap:16px}
-  .cmp-performance .ms-band{margin-top:8px}
+  .cmp-performance .ms-lyrics{padding:14px 24px 0}
+  .cmp-performance h2.ms-lyric{margin-top:0;line-height:1.18}
+  .cmp-performance .ms-scene{padding:4px 16px 18px;margin-top:2px}
+  .cmp-performance .ms-actions{padding-top:8px;row-gap:14px}
+  .cmp-performance .ms-band{margin-top:6px}
   .cmp-performance .ms-band-heading{font-size:12px;margin-bottom:3px}
-  .cmp-performance .ms-instruments{gap:13px 22px}
-  .cmp-performance .ms-floor{bottom:20px;box-shadow:0 10px 0 #3e2e60,0 13px 0 #795a92,0 21px 0 -5px #231b3b}
+  .cmp-performance .ms-instruments{gap:12px 20px}
+  .cmp-performance .ms-floor{bottom:18px;box-shadow:0 10px 0 #3e2e60,0 13px 0 #795a92,0 21px 0 -5px #231b3b}
   .cmp-performance .ms-floor::before{inset:6px 10px 17px}
   .cmp-performance .ms-footlights{bottom:10px}
-  .cmp-performance .ms-next-line{font-size:13px;padding:6px 20px 8px;min-height:34px}
-  .cmp-performance .cmp-show-controls{padding:10px 2px 6px;gap:10px 16px}
-  .cmp-performance .cmp-show-transport>.button{min-height:42px;font-size:13px;padding:9px 11px}
+  .cmp-performance .ms-next-line{font-size:12px;padding:7px 18px 10px;min-height:0}
+  .cmp-performance .cmp-show-dock{margin-top:10px;padding:10px 14px 11px;gap:9px;border-radius:16px}
+  .cmp-performance .cmp-show-controls{gap:8px 14px}
+  .cmp-performance .cmp-show-transport>.button{min-height:38px;font-size:13px;padding:7px 11px}
   .cmp-performance .cmp-show-settings{gap:10px}
-  .cmp-performance .cmp-show-settings select{min-height:35px;padding:7px 6px}
-  .cmp-performance .cmp-performance-footer{padding-right:145px}
-  .cmp-performance .cmp-performance-footer>.button{min-height:35px;font-size:12px;padding:7px 10px}
+  .cmp-performance .cmp-show-settings select{min-height:34px;padding:5px 7px}
 }
-@media(min-width:1301px) and (max-height:800px){body[data-route="composer"] .cmp-performance{--ms-actor-size:156px;--ms-instrument-size:66px;--ms-lyric-size:42px}}
+@media(min-width:1301px) and (max-height:800px){body[data-route="composer"] .cmp-performance{--ms-actor-size:152px;--ms-instrument-size:64px;--ms-lyric-size:38px}}
 @media(max-width:1100px) and (min-width:641px){
   .cmp-performance .cmp-show-controls{justify-content:center}
   .cmp-performance .cmp-show-settings{justify-content:center}
 }
 @media(max-width:960px){
-  body[data-route="composer"] .cmp-performance{--ms-actor-size:174px;--ms-instrument-size:72px;--ms-actor-gap:18px;--ms-lyric-size:38px}
-  .cmp-performance .cmp-show-top{gap:12px;padding-bottom:15px}
-  .cmp-performance .ms-lyrics{padding-inline:22px}
+  body[data-route="composer"] .cmp-performance{--ms-actor-size:170px;--ms-instrument-size:70px;--ms-actor-gap:16px;--ms-lyric-size:34px}
+  .cmp-performance .cmp-show-top{grid-template-columns:1fr auto;gap:10px;padding-bottom:10px}
+  .cmp-performance .cmp-show-heading{grid-column:1/-1;grid-row:1}
+  .cmp-performance .cmp-show-nav{grid-column:1;grid-row:2;justify-self:start}
+  .cmp-performance .cmp-show-right{grid-column:2;grid-row:2;justify-self:end}
+  .cmp-performance .ms-lyrics{padding-inline:20px}
   .cmp-performance .ms-scene{padding-inline:12px}
   .cmp-performance .ms-actions{padding-inline:8px}
   .cmp-performance .ms-instruments{gap:15px 20px}
 }
 @media(max-width:640px){
-  body[data-route="composer"]:has(.cmp-performance) main#main-content{padding:calc(76px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(92px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
-  body[data-route="composer"]:has(.cmp-performance) .scene-controls{top:calc(16px + env(safe-area-inset-top,0px));bottom:auto}
-  body[data-route="composer"] .cmp-performance{--ms-actor-size:150px;--ms-instrument-size:62px;--ms-actor-gap:8px;--ms-lyric-size:29px}
-  .cmp-performance .cmp-show-top{display:grid;grid-template-columns:1fr auto;gap:10px;padding:0 2px 15px;min-height:0}
-  .cmp-performance .cmp-show-heading{grid-column:1/-1;grid-row:1;margin:0;gap:4px}
-  .cmp-performance .cmp-show-heading strong{font-size:22px}
-  
-  .cmp-performance .cmp-show-top>.button{justify-self:start;min-height:42px;font-size:13px;padding:9px 12px}
-  .cmp-performance .cmp-show-counter{min-width:0;font-size:13px}
+  body[data-route="composer"]:has(.cmp-performance) main#main-content{padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+  body[data-route="composer"] .cmp-performance{--ms-actor-size:146px;--ms-instrument-size:60px;--ms-actor-gap:8px;--ms-lyric-size:28px}
+  .cmp-performance .cmp-show-top{display:grid;grid-template-columns:1fr;gap:8px;padding:0 0 12px;min-height:0}
+  .cmp-performance .cmp-show-heading{grid-column:1;grid-row:1;justify-content:center;flex-wrap:wrap;gap:6px}
+  .cmp-performance .cmp-show-heading strong{font-size:19px}
+  .cmp-performance .cmp-show-nav,.cmp-performance .cmp-show-right{justify-self:stretch;justify-content:space-between}
+  .cmp-performance .cmp-nav-btn,.cmp-performance .cmp-complete-btn{min-height:36px;font-size:12px;padding:6px 10px}
   .cmp-performance .ms-theater{border-radius:20px}
-  .cmp-performance .ms-lyrics{padding:24px 13px 0}
-  .cmp-performance h2.ms-lyric{line-height:1.3;letter-spacing:-.025em;margin-top:0}
-  .cmp-performance .ms-scene{margin-top:3px;padding:10px 7px 27px}
-  .cmp-performance .ms-actions{gap:18px 8px;padding:14px 2px 0}
+  .cmp-performance .ms-lyrics{padding:20px 13px 0}
+  .cmp-performance h2.ms-lyric{line-height:1.28;letter-spacing:-.025em;margin-top:0}
+  .cmp-performance .ms-scene{margin-top:3px;padding:10px 7px 24px}
+  .cmp-performance .ms-actions{gap:14px 8px;padding:12px 2px 0}
   .cmp-performance .ms-action{flex:0 1 calc(50% - 8px);max-width:174px}
   .cmp-performance .ms-action-art{height:var(--ms-actor-size);margin:auto;max-width:100%}
   .cmp-performance .ms-action-art .ms-art{max-width:100%}
@@ -2145,27 +2152,25 @@ body[data-route="composer"] .cmp-performance{
   .cmp-performance .ms-beam{opacity:.68}
   .cmp-performance .ms-floor{bottom:22px;left:1%;right:1%;border-radius:50% / 15%;background:linear-gradient(180deg,#493365 0%,#69488b 60%,#4b376d 100%)}
   .cmp-performance .ms-floor::before{border-radius:50% / 15%;inset:7px 8px 18px}
-  .cmp-performance .ms-band{margin-top:20px}
+  .cmp-performance .ms-band{margin-top:18px}
   .cmp-performance .ms-band-heading{font-size:12px}
   .cmp-performance .ms-instruments{gap:14px 10px;padding:0 4px}
-  .cmp-performance .ms-next-line{padding:10px 14px 14px;font-size:13px;text-align:left;min-height:0}
+  .cmp-performance .ms-next-line{padding:10px 14px 12px;font-size:13px;text-align:left;min-height:0}
   .cmp-performance .ms-next-line-label{font-size:12px}
-  .cmp-performance .cmp-show-controls{display:flex;flex-direction:column;align-items:stretch;gap:15px;padding:15px 1px 10px}
+  .cmp-performance .cmp-show-dock{margin-top:10px;padding:11px 12px;gap:10px;border-radius:16px}
+  .cmp-performance .cmp-show-controls{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:0}
   .cmp-performance .cmp-show-transport{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;width:100%}
-  .cmp-performance .cmp-show-transport>.button{min-height:44px;font-size:14px;padding:10px 11px}
-  .cmp-performance .cmp-show-transport>.button.secondary{padding:10px 9px;min-width:44px;font-size:13px;gap:5px;white-space:nowrap}
+  .cmp-performance .cmp-show-transport>.button{min-height:42px;font-size:13px;padding:9px 10px}
+  .cmp-performance .cmp-show-transport>.button.secondary{padding:9px 9px;min-width:40px;font-size:12px;gap:5px;white-space:nowrap}
   .cmp-performance .cmp-show-transport>.button svg{width:16px;height:16px}
-  .cmp-performance .cmp-show-transport>.button.ghost{grid-column:1/-1;justify-self:center;width:auto;min-height:38px;font-size:13px;padding:7px 12px;margin:0}
+  .cmp-performance .cmp-transport-sep{display:none}
   .cmp-performance .cmp-show-play{min-width:0}
-  .cmp-performance .cmp-show-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;justify-content:stretch;align-items:end}
-  .cmp-performance .cmp-show-settings label{display:flex;flex-direction:column;align-items:stretch;gap:6px;white-space:normal;font-size:13px}
-  .cmp-performance .cmp-show-settings select{min-height:42px;font-size:14px;padding:9px 8px;width:100%;max-width:100%}
-  .cmp-performance .cmp-show-settings .cmp-volume{flex-direction:row;align-items:center;gap:8px;min-height:42px}
+  .cmp-performance .cmp-show-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;justify-content:stretch;align-items:end}
+  .cmp-performance .cmp-show-settings label{display:flex;flex-direction:column;align-items:stretch;gap:5px;white-space:normal;font-size:12px}
+  .cmp-performance .cmp-show-settings select{min-height:40px;font-size:13px;padding:7px 8px;width:100%;max-width:100%}
+  .cmp-performance .cmp-show-settings .cmp-volume{flex-direction:row;align-items:center;gap:8px;min-height:40px}
   .cmp-performance .cmp-volume input{width:100%;max-width:calc(100% - 26px)}
-  .cmp-performance .cmp-show-settings .ms-quiet-control,.cmp-performance .ms-quiet-control{flex-direction:row;align-items:center;gap:7px;min-height:42px;font-size:13px;white-space:nowrap}
-  .cmp-performance .cmp-performance-footer{flex-direction:column;align-items:stretch;text-align:left;gap:11px;padding:2px 1px 0}
-  .cmp-performance .cmp-performance-footer>span{font-size:12px;max-width:100%}
-  .cmp-performance .cmp-performance-footer>.button{align-self:flex-start;min-height:42px;font-size:13px;padding:9px 12px}
+  .cmp-performance .cmp-show-settings .ms-quiet-control,.cmp-performance .ms-quiet-control{flex-direction:row;align-items:center;gap:7px;min-height:40px;font-size:12px;white-space:nowrap}
 }
 @media(max-width:360px){
   body[data-route="composer"] .cmp-performance{--ms-actor-size:136px;--ms-lyric-size:27px;--ms-instrument-size:58px}
@@ -2189,10 +2194,11 @@ body.reduce-motion .cmp-performance .ms-moving{animation:none!important}
 /* Magic Echo: the lyric and its word seals are the performance.
    A content-sized canvas shares the series palette; light only frames the words. */
 body[data-route="echo"]:has(.echo-view.is-performing) main#main-content{
-  max-width:1760px;
-  padding:calc(78px + env(safe-area-inset-top,0px)) calc(clamp(24px,3vw,48px) + env(safe-area-inset-right,0px)) calc(70px + env(safe-area-inset-bottom,0px)) calc(clamp(24px,3vw,48px) + env(safe-area-inset-left,0px));
+  max-width:1520px;
+  padding:calc(16px + env(safe-area-inset-top,0px)) calc(clamp(18px,2.6vw,36px) + env(safe-area-inset-right,0px)) calc(36px + env(safe-area-inset-bottom,0px)) calc(clamp(18px,2.6vw,36px) + env(safe-area-inset-left,0px));
 }
-body[data-route="echo"]:has(.echo-view.is-performing) .scene-controls{top:calc(20px + env(safe-area-inset-top,0px));bottom:auto}
+body[data-route="echo"]:has(.echo-view.is-performing) .scene-back,
+body[data-route="echo"]:has(.echo-view.is-performing) .scene-controls{display:none!important}
 body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-art,
 body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-air-left,
 body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-air-right{visibility:hidden}
@@ -2200,12 +2206,15 @@ body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-air-right{vi
 .echo-view.is-performing button:focus-visible,.echo-view.is-performing select:focus-visible,.echo-view.is-performing input:focus-visible{outline:3px solid #ffc2eb;outline-offset:3px}
 
 /* Same quiet heading row as the adjoining performance stage. */
-.echo-view.is-performing .em-show-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:0 2px 16px;min-height:58px}
+.echo-view.is-performing .em-show-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 0 14px;min-height:44px}
+.echo-view.is-performing .em-show-nav{display:flex;align-items:center;gap:8px;justify-self:start;flex-wrap:wrap}
+.echo-view.is-performing .em-show-right{display:flex;align-items:center;gap:10px;justify-self:end;flex-wrap:wrap}
 .echo-view.is-performing .em-show-heading{min-width:0;text-align:center;display:flex;flex-direction:column;gap:4px}
 .echo-view.is-performing .em-eyebrow{display:block;color:#c0a5d3;font-size:11px;font-weight:650;line-height:1.4;letter-spacing:.12em}
-.echo-view.is-performing .em-show-heading h1{font-size:24px;font-weight:800;line-height:1.25;letter-spacing:-.03em;color:#fff7ff;margin:0}
-.echo-view.is-performing .em-return{justify-self:start;min-height:44px;padding:10px 15px;border-radius:12px;font-size:14px;line-height:1.4;background:#4c38685e;border:1px solid #987ca66b;color:#ede0f5;box-shadow:none;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-.echo-view.is-performing .em-progress{justify-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:7px;color:#c9b5db;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;min-width:92px}
+.echo-view.is-performing .em-show-heading h1{font-size:22px;font-weight:800;line-height:1.25;letter-spacing:-.03em;color:#fff7ff;margin:0}
+.echo-view.is-performing .em-return,.echo-view.is-performing .em-teacher-btn{justify-self:start;min-height:38px;padding:7px 13px;border-radius:11px;font-size:13px;font-weight:650;line-height:1.4;background:rgba(44,33,66,.78);border:1px solid rgba(167,140,204,.34);color:#ece2f8;box-shadow:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.echo-view.is-performing .em-return:hover,.echo-view.is-performing .em-teacher-btn:hover{background:rgba(68,51,100,.88);border-color:rgba(203,180,236,.52);color:#fff}
+.echo-view.is-performing .em-progress{display:flex;flex-direction:column;align-items:flex-end;gap:5px;color:#c9b5db;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;min-width:0}
 .echo-view.is-performing .em-progress-dots{display:flex;align-items:center;gap:5px;list-style:none;margin:0;padding:0}
 .echo-view.is-performing .em-progress-dots li{width:5px;height:5px;border-radius:50%;border:1px solid #a58bb970;background:#6f527a50}
 .echo-view.is-performing .em-progress-dots li.is-done{background:#c6a1df;border-color:#c6a1df}
@@ -2251,10 +2260,10 @@ body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-air-right{vi
 .echo-view.is-performing .em-audio-note>span{flex:1;min-width:0}
 
 @media(min-width:961px) and (max-height:800px){
-  body[data-route="echo"]:has(.echo-view.is-performing) main#main-content{padding-top:calc(72px + env(safe-area-inset-top,0px));padding-bottom:calc(38px + env(safe-area-inset-bottom,0px))}
+  body[data-route="echo"]:has(.echo-view.is-performing) main#main-content{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
   .echo-view.is-performing{--em-lyric-size:54px}
-  .echo-view.is-performing .em-show-top{min-height:47px;padding-bottom:8px}
-  .echo-view.is-performing .em-return{min-height:40px;font-size:13px;padding:8px 12px}
+  .echo-view.is-performing .em-show-top{min-height:40px;padding-bottom:10px}
+  .echo-view.is-performing .em-return,.echo-view.is-performing .em-teacher-btn{min-height:35px;font-size:12px;padding:6px 11px}
   .echo-view.is-performing .em-show-heading{gap:2px}
   .echo-view.is-performing .em-show-heading h1{font-size:20px;line-height:1.2}
   .echo-view.is-performing .em-eyebrow{font-size:10px;line-height:1.3}
@@ -2281,15 +2290,15 @@ body[data-route="echo"]:has(.echo-view.is-performing) .lesson-scene-air-right{vi
   .echo-view.is-performing .em-lyric-zone{padding:30px 22px}
 }
 @media(max-width:640px){
-  body[data-route="echo"]:has(.echo-view.is-performing) main#main-content{padding:calc(76px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
-  body[data-route="echo"]:has(.echo-view.is-performing) .scene-controls{top:calc(16px + env(safe-area-inset-top,0px));bottom:auto}
+  body[data-route="echo"]:has(.echo-view.is-performing) main#main-content{padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
   .echo-view.is-performing{--em-lyric-size:32px}
-  .echo-view.is-performing .em-show-top{grid-template-columns:1fr auto;gap:10px;padding:0 2px 15px;min-height:0}
-  .echo-view.is-performing .em-show-heading{grid-column:1/-1;grid-row:1;gap:4px}
-  .echo-view.is-performing .em-show-heading h1{font-size:22px}
+  .echo-view.is-performing .em-show-top{grid-template-columns:1fr;gap:8px;padding:0 0 12px;min-height:0}
+  .echo-view.is-performing .em-show-heading{grid-column:1;grid-row:1;gap:4px}
+  .echo-view.is-performing .em-show-nav,.echo-view.is-performing .em-show-right{justify-self:stretch;justify-content:space-between}
+  .echo-view.is-performing .em-show-heading h1{font-size:20px}
   .echo-view.is-performing .em-eyebrow{font-size:10px}
-  .echo-view.is-performing .em-return{min-height:42px;font-size:13px;padding:9px 12px}
-  .echo-view.is-performing .em-progress{min-width:0;font-size:13px;gap:5px}
+  .echo-view.is-performing .em-return,.echo-view.is-performing .em-teacher-btn{min-height:36px;font-size:12px;padding:6px 10px}
+  .echo-view.is-performing .em-progress{min-width:0;font-size:12px;gap:4px;align-items:flex-start}
   .echo-view.is-performing .em-stage{border-radius:20px}
   .echo-view.is-performing .em-lyric-zone{padding:48px 15px 25px}
   .echo-view.is-performing .em-lyric{line-height:1.48;letter-spacing:-.025em}
@@ -5536,19 +5545,20 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
 .cmp-arranger [data-kind="action"] {width:min(100%,460px)}
 .cmp-performance .ms-actions {
   display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch;
-  width:min(100%,840px); gap:clamp(5px,1.2vw,16px); padding:18px 10px 0;
+  width:min(100%,840px); gap:clamp(8px,1.2vw,16px); padding:14px 10px 0;
 }
 .cmp-performance .ms-action {
-  display:flex; flex-direction:column;
-  max-width:none; border:2px solid #bca7bf; border-radius:16px; padding:6px;
+  position:relative; display:flex; flex-direction:column; justify-content:center;
+  max-width:none; border:2px solid #bca7bf; border-radius:16px; padding:10px 8px;
   background:#f8f0f8; color:#49364f; transition:transform .2s ease,background .2s,border-color .2s;
 }
 .ms-slot-number {
+  position:absolute; top:8px; left:8px; z-index:2;
   display:grid; place-items:center; width:24px; height:24px; border-radius:50%;
-  background:#e9ddea; color:#695373; font-size:.85rem; font-weight:800;
+  background:#e9ddea; color:#695373; font-size:.82rem; font-weight:800;
 }
 .ms-action[aria-current="step"] .ms-slot-number {background:#744115;color:white}
-.cmp-performance .ms-action-art {height:clamp(52px,10vw,136px); align-items:center}
+.cmp-performance .ms-action-art {height:clamp(56px,10vw,136px); align-items:center}
 .cmp-performance .ms-action-art :is(img,svg,.ms-art) {height:100%; max-width:100%; object-fit:contain}
 .cmp-performance .ms-action:not([data-action]) .ms-action-art svg {width:28%;color:#977b9a}
 .ms-action b {font-size:clamp(12px,1.4vw,18px);overflow-wrap:anywhere}
@@ -5556,10 +5566,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   background:#fff0b4; border-color:#e59a2e; color:#493016; box-shadow:0 0 0 3px #ffc65a; transform:translateY(-5px);
 }
 .cmp-performance[data-quiet="true"] .ms-action {transition:none;transform:none}
-.cmp-performance .ms-action[data-action] .ms-action-art {flex:1; height:clamp(68px,12vw,160px); padding:6px 0 10px}
-.cmp-show-progress {display:grid; grid-template-columns:minmax(48px,auto) minmax(0,1fr) minmax(48px,auto); align-items:center; gap:12px; padding:12px 6px 2px}
-.cmp-show-time {font-size:13px; font-weight:650; color:#604b73; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap}
-.cmp-show-seek {width:100%; margin:0; accent-color:#7053c1; cursor:pointer; height:6px}
+.cmp-performance .ms-action[data-action] .ms-action-art {flex:1; height:clamp(74px,11.5vw,152px); padding:8px 6px}
 @media(prefers-reduced-motion:reduce) {
   .cmp-performance .ms-action,.cmp-performance .ms-action[aria-current="step"] {transition:none;transform:none}
 }
@@ -8190,30 +8197,38 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var cur = Math.min(total, Math.max(0, timed ? progressTime : (playing || paused ? progressTime : activeLine)));
     var nowLabel = timed ? formatClock(cur) : ('第 ' + (activeLine + 1) + ' 句');
     var totalLabel = timed ? formatClock(total) : ('共 ' + lines().length + ' 句');
+    var showMap = !(S.journey && S.journey.count === 1);
     return '<div class="cmp cmp-performance' + (playing ? ' is-playing' : '') + '" data-cmp-shell data-playing="' + playing +
       '" data-lighting="' + (!paused && !quiet) + '" data-quiet="' + quiet + '" data-motion-opt-in="' + (stageQuietPreference === false) + '" style="--ms-motion-rate:' + (1 / speed).toFixed(4) + '">' +
-      '<div class="cmp-show-top"><button type="button" class="button secondary" data-cmp="edit">' + icon('arrow-left', 18) + ' 返回编排</button>' +
-      '<div class="cmp-show-heading"><strong lang="en">' + e(S.data.title) + '</strong></div>' +
-      '<span class="cmp-show-counter">第 ' + (activeLine + 1) + ' / ' + lines().length + ' 句</span></div>' +
+      '<div class="cmp-show-top">' +
+      '<div class="cmp-show-nav">' +
+      (showMap ? '<button type="button" class="button secondary cmp-nav-btn" data-cmp="map">' + icon('arrow-left', 16) + '<span>返回地图</span></button>' : '') +
+      '<button type="button" class="button secondary cmp-nav-btn" data-cmp="edit">' + icon('arrow-left', 16) + '<span>返回编排</span></button>' +
+      '</div>' +
+      '<div class="cmp-show-heading"><strong lang="en">' + e(S.data.title) + '</strong><span class="cmp-show-counter">第 ' + (activeLine + 1) + ' / ' + lines().length + ' 句</span></div>' +
+      '<div class="cmp-show-right">' +
+      '<button type="button" class="button secondary cmp-nav-btn" data-cmp="teacher">' + icon('settings', 16) + '<span>教师工具</span></button>' +
+      '<button type="button" class="button secondary cmp-complete-btn" data-cmp="complete">' + icon('check', 16) + '<span>完成本关</span></button>' +
+      '</div></div>' +
       '<div class="ms-theater"><div class="ms-lyrics">' +
       '<h2 class="ms-lyric" lang="en">' + stageLyric(line.text) + '</h2></div>' +
       '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + '</div>' +
       '<div class="ms-next-line"><span class="ms-next-line-label">' + (next ? '下一句' : '最后一句') + '</span>' +
       '<span' + (next ? ' lang="en"' : '') + '>' + (next ? e(next.text) : '一起完成这段表演！') + '</span></div></div>' +
-      '<div class="cmp-show-progress"><span class="cmp-show-time" data-cmp-time-now>' + nowLabel + '</span>' +
+      '<div class="cmp-show-dock"><div class="cmp-show-progress"><span class="cmp-show-time" data-cmp-time-now>' + nowLabel + '</span>' +
       '<input type="range" class="cmp-show-seek" min="0" max="' + total + '" step="0.1" value="' + cur + '" data-cmp-seek aria-label="表演进度">' +
       '<span class="cmp-show-time" data-cmp-time-total>' + totalLabel + '</span></div>' +
       '<div class="cmp-show-controls"><div class="cmp-show-transport"><button type="button" class="button secondary" data-cmp="previous"' + (!activeLine ? ' disabled' : '') + ' aria-label="上一句">' + icon('chevron-left', 18) + '<span>上一句</span></button>' +
       '<button type="button" class="button primary cmp-show-play" data-cmp="play" aria-pressed="' + playing + '">' + icon(playing ? 'pause' : 'play', 19) + ' ' + (playing ? '暂停表演' : paused ? '继续表演' : '开始表演') + '</button>' +
       '<button type="button" class="button secondary" data-cmp="next"' + (activeLine >= lines().length - 1 ? ' disabled' : '') + ' aria-label="下一句"><span>下一句</span>' + icon('chevron-right', 18) + '</button>' +
-      '<button type="button" class="button ghost" data-cmp="replay">' + icon('rotate-ccw', 17) + ' 重读本句</button>' +
-      '<button type="button" class="button secondary" data-cmp="restart">' + icon('rotate-ccw', 17) + '<span>重新播放</span></button></div>' +
+      '<span class="cmp-transport-sep" aria-hidden="true"></span>' +
+      '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="replay">' + icon('rotate-ccw', 16) + '<span>重读本句</span></button>' +
+      '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="restart">' + icon('rotate-ccw', 16) + '<span>重新播放</span></button></div>' +
       '<div class="cmp-show-settings"><label>播放方式<select data-cmp-change="pacing"><option value="auto"' + (pacing === 'auto' ? ' selected' : '') + '>逐句连续</option><option value="teacher"' + (pacing === 'teacher' ? ' selected' : '') + '>教师控场</option></select></label>' +
       '<label>速度<select data-cmp-change="speed">' + [0.5, 0.75, 1, 1.25, 1.5].map(function (value) { return '<option value="' + value + '"' + (value === speed ? ' selected' : '') + '>' + value + '×</option>'; }).join('') + '</select></label>' +
       '<label class="cmp-volume">' + icon('volume-2', 17) + '<input type="range" min="0" max="1" step=".05" value="' + volume + '" data-cmp-change="volume" aria-label="朗读音量"></label>' +
-      '<label class="ms-quiet-control"><input type="checkbox" data-cmp-change="quiet"' + (quiet ? ' checked' : '') + (globalQuiet ? ' disabled' : '') + '><span>静态画面</span></label></div></div>' +
-      '<div class="cmp-performance-footer"><span data-cmp-live role="status" aria-live="polite">' + (lineAudio(activeLine) ? '跟随音乐和高亮动作位表演。' : '当前为领读示范，跟随高亮动作位表演。') + '</span>' +
-      '<button type="button" class="button ghost" data-cmp="complete">' + icon('check', 17) + ' 完成本关</button></div></div>';
+      '<label class="ms-quiet-control"><input type="checkbox" data-cmp-change="quiet"' + (quiet ? ' checked' : '') + (globalQuiet ? ' disabled' : '') + '><span>静态画面</span></label></div></div></div>' +
+      '<span class="sr-only" data-cmp-live role="status" aria-live="polite">' + (lineAudio(activeLine) ? '跟随音乐和高亮动作位表演。' : '当前为领读示范，跟随高亮动作位表演。') + '</span></div>';
   }
   function updatePerformancePlayback() {
     var shell = host && host.querySelector('.cmp-performance');
@@ -8463,6 +8478,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     }
     if (action === 'performance') { stop(); performance = true; activeLine = 0; progressTime = hasTimedSong() ? (timedRow(0)?.start || 0) : 0; seeking = false; paintAll(); return; }
     if (action === 'edit') { stop(); performance = false; seeking = false; paintAll(); return; }
+    if (action === 'map') { stop(); if (typeof S.navigate === 'function') S.navigate('map'); return; }
+    if (action === 'teacher') { document.getElementById('open-teacher')?.click(); return; }
     if (action === 'play') { togglePlay(); return; }
     if (action === 'previous') { changeLine(activeLine - 1, playing); return; }
     if (action === 'next') { changeLine(activeLine + 1, playing); return; }
@@ -8907,10 +8924,11 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     const nextLine = lines()[e.current + 1];
     const globalQuiet = S.state.settings && S.state.settings.motion === false;
     const scene = S.echoMagicArt && typeof S.echoMagicArt.scene === 'function' ? S.echoMagicArt.scene() : '';
+    const showMap = !(S.journey && S.journey.count === 1);
     return `<header class="em-show-top">
-      <button type="button" class="button secondary em-return" data-echo-action="prepare" data-focus="mode-prepare">${icon('arrow-left', 18)}返回备唱</button>
+      <div class="em-show-nav">${showMap ? `<button type="button" class="button secondary em-return" data-echo-action="map" data-focus="mode-map">${icon('arrow-left', 16)}返回地图</button>` : ''}<button type="button" class="button secondary em-return" data-echo-action="prepare" data-focus="mode-prepare">${icon('arrow-left', 16)}返回备唱</button></div>
       <div class="em-show-heading"><span class="em-eyebrow">魔法跟唱 · 演唱模式</span><h1 lang="en">${S.escapeHTML(S.data.title)}</h1></div>
-      <div class="em-progress" aria-label="第 ${e.current + 1} 句，共 ${lines().length} 句"><span>第 ${e.current + 1} / ${lines().length} 句</span><ol class="em-progress-dots" aria-hidden="true">${lines().map((_, index) => `<li class="${index === e.current ? 'is-current' : index < e.current ? 'is-done' : ''}"></li>`).join('')}</ol></div>
+      <div class="em-show-right"><div class="em-progress" aria-label="第 ${e.current + 1} 句，共 ${lines().length} 句"><span>第 ${e.current + 1} / ${lines().length} 句</span><ol class="em-progress-dots" aria-hidden="true">${lines().map((_, index) => `<li class="${index === e.current ? 'is-current' : index < e.current ? 'is-done' : ''}"></li>`).join('')}</ol></div><button type="button" class="button secondary em-teacher-btn" data-echo-action="teacher" data-focus="teacher">${icon('settings', 16)}教师工具</button></div>
     </header>
     <section class="echo-performance em-stage" aria-label="魔法跟唱舞台">
       ${scene}
@@ -9094,6 +9112,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       if (e.mode !== name) { stopSpeech(); e.mode = name; message = ''; clearSpellReveals(); save(); }
       draw('mode-prepare');
     }
+    if (name === 'map') { stopSpeech(); if (typeof S.navigate === 'function') S.navigate('map'); }
+    if (name === 'teacher') { document.getElementById('open-teacher')?.click(); }
     if (name === 'previous') selectLine(e.current - 1);
     if (name === 'next') selectLine(e.current + 1);
     if (name === 'play') togglePlayback();
