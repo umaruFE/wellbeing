@@ -5531,13 +5531,15 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
 .cmp-action-slot {display:grid; grid-template-rows:auto 1fr; gap:4px; min-width:0; width:min(var(--cmp-tile-width),100%)}
 .cmp-slot-number {font-size:12px; font-weight:750; color:#745975; text-align:center}
 .cmp-arranger .cmp-action-slot :is(.cmp-group-add,.cmp-item-tile) {width:100%; min-width:0; min-height:88px; height:100%}
-.cmp-arranger .cmp-action-slot .cmp-item-art {height:58px; flex-basis:58px}
+.cmp-arranger .cmp-action-slot .cmp-item-tile {justify-content:center}
+.cmp-arranger .cmp-action-slot .cmp-item-art {height:72px; flex-basis:72px}
 .cmp-arranger [data-kind="action"] {width:min(100%,460px)}
 .cmp-performance .ms-actions {
   display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch;
   width:min(100%,840px); gap:clamp(5px,1.2vw,16px); padding:18px 10px 0;
 }
 .cmp-performance .ms-action {
+  display:flex; flex-direction:column;
   max-width:none; border:2px solid #bca7bf; border-radius:16px; padding:6px;
   background:#f8f0f8; color:#49364f; transition:transform .2s ease,background .2s,border-color .2s;
 }
@@ -5554,6 +5556,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   background:#fff0b4; border-color:#e59a2e; color:#493016; box-shadow:0 0 0 3px #ffc65a; transform:translateY(-5px);
 }
 .cmp-performance[data-quiet="true"] .ms-action {transition:none;transform:none}
+.cmp-performance .ms-action[data-action] .ms-action-art {flex:1; height:clamp(68px,12vw,160px); padding:6px 0 10px}
+.cmp-show-progress {display:grid; grid-template-columns:minmax(48px,auto) minmax(0,1fr) minmax(48px,auto); align-items:center; gap:12px; padding:12px 6px 2px}
+.cmp-show-time {font-size:13px; font-weight:650; color:#604b73; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap}
+.cmp-show-seek {width:100%; margin:0; accent-color:#7053c1; cursor:pointer; height:6px}
 @media(prefers-reduced-motion:reduce) {
   .cmp-performance .ms-action,.cmp-performance .ms-action[aria-current="step"] {transition:none;transform:none}
 }
@@ -7685,6 +7691,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   var speechHandle = null;
   var token = 0;
   var cueIndex = -1;
+  var progressTime = 0;
+  var seeking = false;
   var dragPayload = null;
   var speed = 1;
   var volume = 0.85;
@@ -7758,6 +7766,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     selected = null;
     pendingPlacement = null;
     activeLine = 0;
+    progressTime = 0;
+    seeking = false;
     libraryType = 'action';
     libraryScroll = { action: 0, instrument: 0 };
     var grid = host && host.querySelector('.cmp-material-grid');
@@ -7814,17 +7824,37 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var composer = state();
     previousArrangement = composer.lines;
     var arrangement = {...composer.lines};
-    const first = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    const second = pool[Math.floor(Math.random() * pool.length)];
-    const slots = [first, second, first, second];
-    for (var line of lyricLines) {
+    var prev = null, prevFirst = '', prevSecond = '';
+    for (var row = 0; row < lyricLines.length; row++) {
+      var line = lyricLines[row], first, second;
+      if (pool.length >= 4) {
+        var candidates = pool.filter(function (id) { return !prev || !prev.has(id); });
+        first = candidates.splice(Math.floor(Math.random() * candidates.length), 1)[0];
+        second = candidates[Math.floor(Math.random() * candidates.length)];
+      } else if (pool.length === 3) {
+        var fresh = pool.filter(function (id) { return !prev || !prev.has(id); });
+        first = fresh[Math.floor(Math.random() * fresh.length)];
+        var rest = pool.filter(function (id) { return id !== first; });
+        second = rest[Math.floor(Math.random() * rest.length)];
+      } else if (row === 0) {
+        var copy = pool.slice();
+        first = copy.splice(Math.floor(Math.random() * copy.length), 1)[0];
+        second = copy[0];
+      } else {
+        first = prevSecond;
+        second = prevFirst;
+      }
+      var slots = [first, second, first, second];
       var actions = slots.map((id, slot) => ({uid:uid(), type:'action', id, slot}));
       var instruments = (composer.lines[line.id] || []).filter(item => item.type !== 'action');
       arrangement[line.id] = actions.concat(instruments);
+      prev = new Set([first, second]);
+      prevFirst = first;
+      prevSecond = second;
     }
     composer.lines = arrangement;
     saveAndPaint(true);
-    announce('已为 ' + lyricLines.length + ' 句歌词按 A、B、A、B 编排动作。');
+    announce('已为 ' + lyricLines.length + ' 句歌词按 A、B、A、B 编排动作，相邻两句动作不重复。');
   }
   function undoArrangement() {
     if (!previousArrangement) return;
@@ -7925,7 +7955,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     return '<div class="cmp-item-tile" draggable="true" data-drag-type="' + e(item.type) + '" data-drag-id="' + e(item.id) +
       '" data-drag-uid="' + e(item.uid) + '" data-drag-line="' + e(lineId) + '" data-drop-item="' + sourceIndex + '" title="' + e(m.label) + ' · 可拖动排序">' +
       '<div class="cmp-item-art" aria-hidden="true">' + artwork(item.type, item.id, item.type === 'action' ? 78 : 64) + '</div>' +
-      '<span class="cmp-item-name">' + e(m.label) + '</span>' +
+      (item.type === 'action' ? '' : '<span class="cmp-item-name">' + e(m.label) + '</span>') +
       '<button type="button" class="cmp-item-remove" data-cmp="remove"' + attributes + ' aria-label="移除' + e(m.label) + '">' + icon('x', 13) + '</button>' +
       '<div class="cmp-item-order"><button type="button" data-cmp="move-left"' + attributes + (index === 0 ? ' disabled' : '') +
       ' aria-label="' + e(m.label) + '向前移动">' + icon('chevron-left', 13) + '</button>' +
@@ -7954,7 +7984,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     var unavailable = !lines().length ? '请先添加歌词' : available < 2 ? '至少需要两个动作' : '';
     return '<header class="cmp-score-heading"><div class="cmp-score-heading-copy"><h2>歌词</h2><span class="cmp-score-count">' +
       lines().length + ' 句歌词 · 已编排 ' + arranged + ' 句</span></div><div class="cmp-score-tools">' +
-      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '整首歌曲使用同一对动作，每句按 A、B、A、B 排列') + '"' +
+      '<button type="button" class="button primary" data-cmp="auto-arrange" title="' + (unavailable || '为每句按 A、B、A、B 编排动作，相邻两句动作不重复') + '"' +
       (unavailable ? ' disabled' : '') + '>一键添加动作</button>' +
       (previousArrangement ? '<button type="button" class="button secondary" data-cmp="undo-arrangement">撤销编排</button>' : '') + '</div></header>' +
       '<div class="cmp-score-lines" role="list">' + (lines().length ? lines().map(function (line, index) {
@@ -8098,10 +8128,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     const cards = actionSlots(current().id).map((item, slot) => {
       const label = item ? material('action', item.id).label : '自由动作';
       return '<li class="ms-action" data-song-beat="' + slot + '"' +
-        (item ? ' data-action="' + e(item.id) + '"' : '') + '>' +
+        (item ? ' data-action="' + e(item.id) + '"' : '') + ' aria-label="' + e(label) + '">' +
         '<span class="ms-slot-number">' + (slot + 1) + '</span>' +
         '<div class="ms-action-art" aria-hidden="true">' +
-        (item ? stageArtwork(item, 182) : icon('music', 38)) + '</div><b>' + e(label) + '</b></li>';
+        (item ? stageArtwork(item, 182) : icon('music', 38)) + '</div>' + (item ? '' : '<b>自由动作</b>') + '</li>';
     });
     return '<ol class="ms-actions" aria-label="本句四个动作位">' + cards.join('') + '</ol>' +
       '<section class="ms-band" aria-label="本句全部乐器"><div class="ms-band-heading">本句乐器</div>' +
@@ -8111,11 +8141,55 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
           '<div class="ms-instrument-art" role="img" aria-label="' + e(material('instrument', item.id).label) + '">' + stageArtwork(item, 72) + '</div></li>';
       }).join('') : '<li class="ms-empty-instruments">这一句不使用乐器</li>') + '</ul></section>';
   }
+  function formatClock(sec) {
+    var n = Math.max(0, Math.floor(Number(sec) || 0));
+    return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  }
+  function hasTimedSong() {
+    var all = lines();
+    if (!all.length) return false;
+    var first = timedRow(0), last = timedRow(all.length - 1);
+    return !!(first && Number.isFinite(first.start) && last && Number.isFinite(last.end) && last.end > 0);
+  }
+  function songTotalDuration() {
+    var all = lines();
+    if (!hasTimedSong()) return Math.max(1, all.length);
+    var lastEnd = timedRow(all.length - 1)?.end || 0;
+    return Math.max(lastEnd, Number(S.caseActivity?.duration) || 0, 1);
+  }
+  function lineIndexForTime(t) {
+    var all = lines(), match = 0;
+    for (var i = 0; i < all.length; i++) {
+      var row = timedRow(i);
+      if (row && Number.isFinite(row.start) && row.start <= t + 0.05) match = i;
+    }
+    return Math.min(Math.max(match, 0), Math.max(all.length - 1, 0));
+  }
+  function updateProgressUi(nowVal, totalVal) {
+    var shell = host && host.querySelector('.cmp-performance');
+    if (!shell) return;
+    var timed = hasTimedSong();
+    var total = Number.isFinite(totalVal) && totalVal > 0 ? totalVal : songTotalDuration();
+    var cur = Math.min(total, Math.max(0, Number(nowVal) || 0));
+    var seek = shell.querySelector('[data-cmp-seek]');
+    if (seek && !seeking) {
+      seek.max = String(total);
+      seek.value = String(cur);
+    }
+    var nowEl = shell.querySelector('[data-cmp-time-now]');
+    if (nowEl) nowEl.textContent = timed ? formatClock(cur) : ('第 ' + (Math.min(lines().length - 1, Math.floor(cur)) + 1) + ' 句');
+    var totalEl = shell.querySelector('[data-cmp-time-total]');
+    if (totalEl) totalEl.textContent = timed ? formatClock(total) : ('共 ' + lines().length + ' 句');
+  }
   function performanceMarkup() {
     var line = current();
     if (!line) return '<div class="cmp-no-lines">还没有可表演的歌词。</div>';
     var next = lines()[activeLine + 1], list = items(line.id);
     var quiet = stageIsQuiet(), globalQuiet = S.state.settings && S.state.settings.motion === false;
+    var timed = hasTimedSong(), total = songTotalDuration();
+    var cur = Math.min(total, Math.max(0, timed ? progressTime : (playing || paused ? progressTime : activeLine)));
+    var nowLabel = timed ? formatClock(cur) : ('第 ' + (activeLine + 1) + ' 句');
+    var totalLabel = timed ? formatClock(total) : ('共 ' + lines().length + ' 句');
     return '<div class="cmp cmp-performance' + (playing ? ' is-playing' : '') + '" data-cmp-shell data-playing="' + playing +
       '" data-lighting="' + (!paused && !quiet) + '" data-quiet="' + quiet + '" data-motion-opt-in="' + (stageQuietPreference === false) + '" style="--ms-motion-rate:' + (1 / speed).toFixed(4) + '">' +
       '<div class="cmp-show-top"><button type="button" class="button secondary" data-cmp="edit">' + icon('arrow-left', 18) + ' 返回编排</button>' +
@@ -8126,10 +8200,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + '</div>' +
       '<div class="ms-next-line"><span class="ms-next-line-label">' + (next ? '下一句' : '最后一句') + '</span>' +
       '<span' + (next ? ' lang="en"' : '') + '>' + (next ? e(next.text) : '一起完成这段表演！') + '</span></div></div>' +
+      '<div class="cmp-show-progress"><span class="cmp-show-time" data-cmp-time-now>' + nowLabel + '</span>' +
+      '<input type="range" class="cmp-show-seek" min="0" max="' + total + '" step="0.1" value="' + cur + '" data-cmp-seek aria-label="表演进度">' +
+      '<span class="cmp-show-time" data-cmp-time-total>' + totalLabel + '</span></div>' +
       '<div class="cmp-show-controls"><div class="cmp-show-transport"><button type="button" class="button secondary" data-cmp="previous"' + (!activeLine ? ' disabled' : '') + ' aria-label="上一句">' + icon('chevron-left', 18) + '<span>上一句</span></button>' +
       '<button type="button" class="button primary cmp-show-play" data-cmp="play" aria-pressed="' + playing + '">' + icon(playing ? 'pause' : 'play', 19) + ' ' + (playing ? '暂停表演' : paused ? '继续表演' : '开始表演') + '</button>' +
       '<button type="button" class="button secondary" data-cmp="next"' + (activeLine >= lines().length - 1 ? ' disabled' : '') + ' aria-label="下一句"><span>下一句</span>' + icon('chevron-right', 18) + '</button>' +
-      '<button type="button" class="button ghost" data-cmp="replay">' + icon('rotate-ccw', 17) + ' 重读本句</button></div>' +
+      '<button type="button" class="button ghost" data-cmp="replay">' + icon('rotate-ccw', 17) + ' 重读本句</button>' +
+      '<button type="button" class="button secondary" data-cmp="restart">' + icon('rotate-ccw', 17) + '<span>重新播放</span></button></div>' +
       '<div class="cmp-show-settings"><label>播放方式<select data-cmp-change="pacing"><option value="auto"' + (pacing === 'auto' ? ' selected' : '') + '>逐句连续</option><option value="teacher"' + (pacing === 'teacher' ? ' selected' : '') + '>教师控场</option></select></label>' +
       '<label>速度<select data-cmp-change="speed">' + [0.5, 0.75, 1, 1.25, 1.5].map(function (value) { return '<option value="' + value + '"' + (value === speed ? ' selected' : '') + '>' + value + '×</option>'; }).join('') + '</select></label>' +
       '<label class="cmp-volume">' + icon('volume-2', 17) + '<input type="range" min="0" max="1" step=".05" value="' + volume + '" data-cmp-change="volume" aria-label="朗读音量"></label>' +
@@ -8206,10 +8284,12 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       else node.removeAttribute('aria-current');
     });
   }
-  function playLine(continueAfter) {
+  function playLine(continueAfter, startAt) {
     stop();
     const run = token;
     playing = true;
+    if (Number.isFinite(startAt)) progressTime = startAt;
+    else progressTime = hasTimedSong() ? (timedRow(activeLine)?.start || 0) : activeLine;
     paintAll();
     let segment = lineAudio(activeLine);
     const audio = segment ? new Audio(segment.src) : null;
@@ -8222,7 +8302,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     function finish() {
       if (run !== token || !playing) return;
       if (continues()) { activeLine++; playLine(true); }
-      else { stop(); paintAll(); announce('本段表演已结束。'); }
+      else { stop(); progressTime = songTotalDuration(); paintAll(); announce('本段表演已结束。'); }
     }
     function tick() {
       if (run !== token || !playing) return;
@@ -8238,6 +8318,10 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       }
       const start = segment?.start ?? 0;
       const end = audio ? (segment.end ?? audio.duration) : duration;
+      const now = hasTimedSong() ? (audio ? time : ((timedRow(activeLine)?.start || 0) + clockTime())) : (activeLine + Math.min(1, clockTime() / Math.max(0.5, duration)));
+      progressTime = now;
+      const totalDur = audio && segment.fullSong && Number.isFinite(audio.duration) ? Math.max(songTotalDuration(), audio.duration) : songTotalDuration();
+      updateProgressUi(now, totalDur);
       if (time >= end) { finish(); return; }
       const slot = time >= start && Number.isFinite(end) && end > start ? Math.floor(slotCount * (time-start)/(end-start)) : -1;
       focusSlot(slot);
@@ -8281,7 +8365,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     };
     if (audio) {
       audio.onended = finish; audio.onerror = fail;
-      audio.playbackRate = speed; audio.volume = volume; audio.currentTime = segment.start;
+      audio.playbackRate = speed; audio.volume = volume; audio.currentTime = Number.isFinite(startAt) ? Math.max(0, startAt) : segment.start;
       resume();
     } else if (performance) {
       voice = S.speak?.(current().text, {rate:speed, volume});
@@ -8315,7 +8399,8 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   function changeLine(index, autoplay) {
     stop();
     activeLine = Math.min(Math.max(index, 0), Math.max(lines().length - 1, 0));
-    if (autoplay) playLine(performance);
+    progressTime = hasTimedSong() ? (timedRow(activeLine)?.start || 0) : activeLine;
+    if (autoplay) playLine(performance, hasTimedSong() ? progressTime : undefined);
     else paintAll();
   }
   function confirmComplete() {
@@ -8376,15 +8461,35 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       else { activeLine = lineIndex; playLine(false); }
       return;
     }
-    if (action === 'performance') { stop(); performance = true; activeLine = 0; paintAll(); return; }
-    if (action === 'edit') { stop(); performance = false; paintAll(); return; }
+    if (action === 'performance') { stop(); performance = true; activeLine = 0; progressTime = hasTimedSong() ? (timedRow(0)?.start || 0) : 0; seeking = false; paintAll(); return; }
+    if (action === 'edit') { stop(); performance = false; seeking = false; paintAll(); return; }
     if (action === 'play') { togglePlay(); return; }
     if (action === 'previous') { changeLine(activeLine - 1, playing); return; }
     if (action === 'next') { changeLine(activeLine + 1, playing); return; }
-    if (action === 'replay') { playLine(performance); return; }
+    if (action === 'replay') { progressTime = hasTimedSong() ? (timedRow(activeLine)?.start || 0) : activeLine; playLine(performance, hasTimedSong() ? progressTime : undefined); return; }
+    if (action === 'restart') { activeLine = 0; progressTime = hasTimedSong() ? (timedRow(0)?.start || 0) : 0; playLine(true, hasTimedSong() ? progressTime : undefined); return; }
     if (action === 'complete') confirmComplete();
   }
+  function handleInput(event) {
+    var control = event.target;
+    if (!control || !control.matches || !control.matches('[data-cmp-seek]')) return;
+    seeking = true;
+    var val = Number(control.value) || 0;
+    var nowEl = host && host.querySelector('[data-cmp-time-now]');
+    if (nowEl) nowEl.textContent = hasTimedSong() ? formatClock(val) : ('第 ' + (Math.min(lines().length - 1, Math.max(0, Math.floor(val))) + 1) + ' 句');
+  }
   function change(event) {
+    var seek = event.target && event.target.matches && event.target.matches('[data-cmp-seek]') ? event.target : null;
+    if (seek) {
+      seeking = false;
+      var val = Number(seek.value) || 0;
+      var wasPlaying = playing;
+      activeLine = hasTimedSong() ? lineIndexForTime(val) : Math.min(Math.max(0, Math.floor(val)), Math.max(lines().length - 1, 0));
+      progressTime = val;
+      if (wasPlaying) playLine(true, hasTimedSong() ? val : undefined);
+      else { stop(); progressTime = val; paintAll(); }
+      return;
+    }
     var control = event.target.closest('[data-cmp-change]');
     if (!control) return;
     if (control.dataset.cmpChange === 'pacing') pacing = control.value;
@@ -8465,6 +8570,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     if (motionQuery && motionQuery.removeEventListener) motionQuery.removeEventListener('change', motionPreferenceChanged);
     if (host) {
       host.removeEventListener('click', click);
+      host.removeEventListener('input', handleInput);
       host.removeEventListener('change', change);
       host.removeEventListener('dragstart', dragStart);
       host.removeEventListener('dragover', dragOver);
@@ -8483,6 +8589,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     initializeSlots();
     paintAll();
     host.addEventListener('click', click);
+    host.addEventListener('input', handleInput);
     host.addEventListener('change', change);
     host.addEventListener('dragstart', dragStart);
     host.addEventListener('dragover', dragOver);

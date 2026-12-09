@@ -648,7 +648,7 @@ function MMRetryHint(){
   ],{duration:520,easing:'ease-out'});
   return ()=>animation?.cancel();
  },[]);
- return MM35_EL('span',{ref:label,className:'mm-tray-retry',role:'status'},'✕ 不对，再试一次');
+ return MM35_EL('span',{ref:label,className:'mm-tray-retry',role:'status'},'✕ Oops, try again.');
 }
 function MMFloorPose({category,seated}){
   return (0,h.jsx)('div',{className:'reference-floor-pose',role:'img',
@@ -1300,7 +1300,7 @@ function MM35Game({lesson,onLesson}){
   if(correct)sound.play('correct');
   else sound.play('incorrect');
   gameRef.current=next;setGame(next);setTimedOut(expired);
-  setHint(expired?'时间到，已归入正确分类。':correct?'':'不对，再试一次！');
+  setHint(expired?'时间到，已归入正确分类。':correct?'':'Oops, try again.');
   return next.outcome==='success';
  };
  const submit=categoryId=>{

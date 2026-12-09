@@ -23,7 +23,29 @@
   function arrangeSongActions(draft, random=Math.random) {
     const pool = arrangementActionIds(draft);
     if (pool.length < 2) return;
-    const first = pool.splice(Math.floor(random() * pool.length), 1)[0];
-    const second = pool[Math.floor(random() * pool.length)];
-    draft.lines.forEach((_, row) => writeBeatSlots(draft, row, [first, second, first, second]));
+    let prev = null, prevFirst = '', prevSecond = '';
+    draft.lines.forEach((_, row) => {
+      let first, second;
+      if (pool.length >= 4) {
+        const candidates = pool.filter(id => !prev?.has(id));
+        first = candidates.splice(Math.floor(random() * candidates.length), 1)[0];
+        second = candidates[Math.floor(random() * candidates.length)];
+      } else if (pool.length === 3) {
+        const fresh = pool.filter(id => !prev?.has(id));
+        first = fresh[Math.floor(random() * fresh.length)];
+        const rest = pool.filter(id => id !== first);
+        second = rest[Math.floor(random() * rest.length)];
+      } else if (row === 0) {
+        const copy = pool.slice();
+        first = copy.splice(Math.floor(random() * copy.length), 1)[0];
+        second = copy[0];
+      } else {
+        first = prevSecond;
+        second = prevFirst;
+      }
+      writeBeatSlots(draft, row, [first, second, first, second]);
+      prev = new Set([first, second]);
+      prevFirst = first;
+      prevSecond = second;
+    });
   }

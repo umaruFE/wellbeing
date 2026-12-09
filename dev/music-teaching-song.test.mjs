@@ -50,11 +50,30 @@ for (const [i, age] of ['3–6 岁','7–9 岁','10–12 岁','13–15 岁'].ent
     assert.notEqual(pair[0],pair[1]);
     timed.forEach((_,i)=>{
       const slots=Array.from(model.beatSlots(activity,i));
-      assert.deepEqual(slots,[...pair,...pair]);
+      assert.deepEqual(slots,i%2?[pair[1],pair[0],pair[1],pair[0]]:[...pair,...pair]);
       assert.ok(slots.every(Boolean));
       assert.equal(activity.placements[i].instruments[0],'铃鼓');
     });
     assert.deepEqual(model.classroomProgress(activity).moverPlacements[2].beatActions, activity.placements[2].beatActions);
+
+    const rich = model.createDraft();
+    rich.lines = timed;
+    rich.placements = timed.map(() => ({ instruments: ['铃鼓'] }));
+    rich.moverLibrary = { actions: ['Clap', 'Wave', 'Jump', 'Kick', 'Hop', 'Spin'], instruments: ['铃鼓'] };
+    model.arrangeSongActions(rich);
+    let prevPair = null;
+    timed.forEach((_, idx) => {
+      const slots = Array.from(model.beatSlots(rich, idx));
+      assert.equal(slots[0], slots[2]);
+      assert.equal(slots[1], slots[3]);
+      assert.notEqual(slots[0], slots[1]);
+      if (prevPair) {
+        assert.ok(!prevPair.has(slots[0]));
+        assert.ok(!prevPair.has(slots[1]));
+      }
+      prevPair = new Set([slots[0], slots[1]]);
+      assert.equal(rich.placements[idx].instruments[0], '铃鼓');
+    });
   });
 }
 test('word alignment uses measured line boundaries and reports unrecognized lyrics before timestamp errors', () => {
@@ -252,4 +271,72 @@ test('changing characters restores Poppy’s slots, preserves instruments and re
   const version=scope.WBVersions.publish(d);
   model.setMoverLibrary(version,'actions',Array.from(model.moverLibrary(version).actions).filter(id=>id!=='Squat'));
   assert.equal(scope.WBVersions.hasChanges(version),true);
+});
+
+test('applyLyricCorrection supports deleting, inserting/splitting lines and editing decimal timestamps while remapping activity data', () => {
+  const d = model.createDraft('sunny');
+  d.media = { duration: 40, vocal: { kind: 'song-vocal', src: '/full.flac' } };
+  d.beatCount = d.lines.length * 4;
+  d.bpm = 110;
+  d.lines = [
+    { text: 'Line zero alpha', time: 0, end: 4, audio: { kind: 'song-vocal', src: '/l0.flac' } },
+    { text: 'Line one beta', time: 4, end: 8, audio: { kind: 'song-vocal', src: '/l1.flac' } },
+    { text: 'Line two gamma delta', time: 8, end: 14, audio: { kind: 'song-vocal', src: '/l2.flac' } },
+    { text: 'Line three epsilon', time: 14, end: 20, audio: { kind: 'song-vocal', src: '/l3.flac' } },
+  ];
+  d.placements = d.lines.map((_, i) => ({ actions: i === 2 ? ['Clap'] : [], instruments: [], beatActions: ['', '', '', ''] }));
+  d.groups = [['poppy'], ['edi'], ['rolly'], ['milo']];
+  d.masks = ['1:2', '2:1', '3:1'];
+  d.questions = [
+    { id: 'q-del', type: 'blank', line: 1, word: 2, options: [{ id: 'a', text: 'beta' }], correct: 'a' },
+    { id: 'q-keep', type: 'listen', line: 3, lyricSource: 'Line three epsilon', audio: { kind: 'song-vocal', line: 3 }, options: [{ id: 'a', text: 'epsilon' }], correct: 'a' },
+  ];
+
+  // Delete line 1 and split line 2 into two lines with decimal times
+  const edited = [
+    { text: 'Line zero alpha', time: 0, _sourceIndex: 0 },
+    { text: 'Line two gamma', time: 6.5, _sourceIndex: 2 },
+    { text: 'Line two delta', time: 10.25, _sourceIndex: null },
+    { text: 'Line three epsilon', time: 14, _sourceIndex: 3 },
+  ];
+  const updated = model.applyLyricCorrection(d, edited);
+  assert.equal(updated.lines.length, 4);
+  assert.equal(updated.lines[1].time, 6.5);
+  assert.equal(updated.lines[2].time, 10.25);
+  assert.equal(updated.lines[1].audio, undefined);
+  assert.equal(updated.lines[1].end, undefined);
+  assert.equal(updated.beatCount, 16);
+  assert.deepEqual(Array.from(updated.placements[1].actions), ['Clap']);
+  assert.deepEqual(Array.from(updated.placements[2].actions), []);
+  assert.deepEqual(Array.from(updated.groups[3]), ['milo']);
+  // Mask '1:2' dropped (line 1 deleted), '2:1' remapped to '1:1', '3:1' remapped to '3:1'
+  assert.deepEqual(Array.from(updated.masks), ['1:1', '3:1']);
+  // Question on deleted line 1 reassigned safely & cleared word
+  const qDel = updated.questions.find(q => q.id === 'q-del');
+  assert.equal(qDel.line, 1);
+  assert.equal(qDel.word, null);
+  assert.equal(qDel.options[0].text, '');
+  assert.ok(qDel.lyricReview);
+  // Question on kept line 3 preserved
+  const qKeep = updated.questions.find(q => q.id === 'q-keep');
+  assert.equal(qKeep.line, 3);
+  assert.equal(qKeep.audio.line, 3);
+
+  // Deleting a line so total count shrinks works cleanly
+  const shrunk = model.applyLyricCorrection(updated, [
+    { text: 'Line zero alpha', time: 0, _sourceIndex: 0 },
+    { text: 'Line three epsilon', time: 14, _sourceIndex: 3 },
+  ]);
+  assert.equal(shrunk.lines.length, 2);
+  assert.equal(shrunk.beatCount, 8);
+  assert.equal(shrunk.questions.find(q => q.id === 'q-keep').line, 1);
+
+  // Validation errors
+  assert.throws(() => model.applyLyricCorrection(updated, []), /至少保留一行/);
+  assert.throws(() => model.applyLyricCorrection(updated, [{ text: '   ', time: 0, _sourceIndex: 0 }]), /不能为空/);
+  assert.throws(() => model.applyLyricCorrection(updated, [
+    { text: 'A', time: 5, _sourceIndex: 0 },
+    { text: 'B', time: 5, _sourceIndex: 1 },
+  ]), /递增/);
+  assert.throws(() => model.applyLyricCorrection(updated, [{ text: 'A', time: 40, _sourceIndex: 0 }]), /递增/);
 });
