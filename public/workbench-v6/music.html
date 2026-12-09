@@ -6044,7 +6044,7 @@ function updateCreationWaitingUI(update){
   const fillEl=dialog.querySelector('[data-gen-fill]');
   if(fillEl)fillEl.style.width=`${creationState.percent}%`;
 
-  const stageOrder={lyrics:0,composing:1,uploading_vocal:2,transcribing:2,uploading_segments:2,reconnecting:2,backing:3};
+  const stageOrder={lyrics:0,composing:1,uploading_vocal:1,aligning:2,transcribing:2,uploading_segments:2,backing:3};
   const activeIdx=stageOrder[creationState.stage]??0;
   dialog.querySelectorAll('.gen-step[data-step]').forEach(stepEl=>{
     const key=stepEl.dataset.step;
