@@ -492,7 +492,12 @@
     const settings = {age: conditions.age, languageGoals: model.goalItems(conditions)};
     const parameters = {age: settings.age, goals: settings.languageGoals.join('\n'),
       musicRules: 'age-bars-v1', workbenchMusicCandidate: true};
-    onProgress?.(lyricDraft ? '正在准备按原词重新演唱…' : '正在根据年龄和语言目标创作歌名与歌词…');
+    const emitProgress = info => onProgress?.(info);
+    emitProgress({
+      stage: lyricDraft ? 'composing' : 'lyrics',
+      message: lyricDraft ? '正在准备按原词重新演唱…' : '正在根据年龄和语言目标创作歌名与歌词…',
+      ...(lyricDraft ? { lyricsData: { title: lyricDraft.title, lines: list(lyricDraft.song?.lyrics), targetPatterns: list(lyricDraft.song?.targetPatterns) } } : {}),
+    });
     const { data: work } = await api.request('/api/creative-works', { method: 'POST', timeout: 30000,
       body: { moduleId: musicModule, moduleName: '星光录音棚', title: '歌曲生成候选', parameters } });
     const id = validRemoteId(work?.id);
@@ -504,19 +509,43 @@
       if (song) await api.request(path, { method:'PUT', signal, body:{title:song.title, song:song.song} });
       else ({data: song} = await api.request(path + '/song', {method:'POST', signal, body:{keepAlive:true}, timeout:905000}));
       if (!song?.title || !song?.song?.lyrics?.length) throw Error('未收到完整的歌名和歌词。');
+      emitProgress({
+        stage: 'composing',
+        message: '歌名与歌词已生成，AI 正在谱曲并合成原曲示唱…',
+        lyricsData: { title: song.title, lines: list(song.song.lyrics), targetPatterns: list(song.song.targetPatterns) },
+      });
       for (let attempt = 0; attempt < 3; attempt++) {
-        onProgress?.(attempt ? 'AI 演唱音频未通过节拍或时长校验，正在重新演唱…' : '正在生成原唱、伴奏并核对每行四拍…');
+        emitProgress({
+          stage: 'composing', attempt,
+          message: attempt ? '上一版音频未通过节拍校验，正在重新演唱…' : '歌名与歌词已生成，AI 正在谱曲并合成原曲示唱…',
+        });
         await api.request(path + '/music', {method:'POST', signal, timeout:55000});
         const deadline = Date.now() + 15 * 60 * 1000;
         for (;;) {
           if (Date.now() > deadline) throw Error('整曲音频生成超时，请稍后重试。');
-          await new Promise(resolve => setTimeout(resolve, 3000));
+          await new Promise(resolve => setTimeout(resolve, 2500));
           signal?.throwIfAborted();
           const {data: audio} = await api.request(path + '/music?review=1', {signal, timeout:45000});
           if (audio?.status === 'rejected' && attempt < 2) break;
           if (audio?.status === 'error' || audio?.status === 'rejected') throw Error(audio.error);
           const review = audio?.status === 'needs_review' && audio.review;
-          if (!review && audio?.status !== 'completed') continue;
+          if (!review && audio?.status !== 'completed') {
+            const phase = audio?.phase || 'composing';
+            const backingStarted = !!audio?.backingStarted;
+            const backingPhase = audio?.backingPhase || '';
+            const phaseMessage = phase === 'uploading_vocal' ? '原曲示唱已合成，正在准备抢先试听…'
+              : phase === 'transcribing' ? (backingStarted ? '原曲示唱已可抢先试听 · 正在并行识别逐句时间轴与提取纯伴奏…' : '正在识别实唱歌词与逐句时间轴…')
+                : phase === 'uploading_segments' ? (backingStarted ? '正在整理逐句音频，纯伴奏也在并行提取中…' : '正在上传逐句试听音频…')
+                  : phase === 'backing' ? (backingPhase === 'downloading' ? '逐句已对齐，正在读取整曲准备分离伴奏…' : backingPhase === 'uploading' ? '纯伴奏已提取，正在上传收尾…' : '逐句已对齐，正在提取纯伴奏音轨…')
+                    : phase === 'reconnecting' ? '正在重新连接任务状态，后台仍在继续处理…'
+                      : 'AI 正在谱曲并合成原曲示唱…';
+            emitProgress({
+              stage: phase, attempt, message: phaseMessage,
+              previewVocalUrl: resourceUrl(audio?.previewVocalUrl),
+              backingPhase, backingStarted,
+            });
+            continue;
+          }
           const lines = review ? audio.lyrics : audio.teachingLyrics;
           if (!lines?.length || !audio.bpm) throw Error('缺少可供试听的逐句歌词。');
           const candidate = musicDraft(model, draft, draft.activityId || id, song.title, lines, audio);

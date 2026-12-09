@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=0667bfa6574c71db"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261209f"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -199,7 +199,7 @@ body.unified {
 /* Song result review and activity checks. */
 .result-layout{grid-template-columns:minmax(0,1.85fr) minmax(230px,1fr)}
 .creation-result>.badge{justify-self:start}
-.result-player{padding:18px;background:#f5f1fa;border:1px solid #d9cce8;border-radius:12px}.result-player-tracks{display:grid;gap:12px}.result-track-row{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:12px;margin:0;font-size:14px;font-weight:500}.result-track-row audio{width:100%;max-width:420px;display:block}.correct-dialog{max-width:860px;width:min(860px,calc(100vw - 24px))}.correct-player{margin:10px 0 12px;padding:10px 14px;background:#f7f6fa;border:1px solid #e5e0ec;border-radius:12px;display:grid;gap:10px}.correct-player audio{width:100%;display:block}.correct-sync-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.correct-sync-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.correct-clock{font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;color:#5b4578;background:#ede7f7;border-radius:8px;padding:4px 10px;min-width:62px;text-align:center}.correct-rate-btn.is-active{background:#ede7f7;border-color:#9e82c4;color:#4c356b}.correct-tap-btn{min-height:34px;padding:4px 12px;font-size:13px}.correct-head,.correct-row{display:grid;grid-template-columns:58px 178px minmax(0,1fr) 98px;gap:8px;align-items:center}.correct-head{font-size:12px;color:var(--muted);padding:0 6px 6px;border-bottom:1px solid #e5e0ec}.correct-rows{display:grid;gap:6px;margin-top:8px;max-height:46vh;overflow:auto;padding-right:2px}.correct-row{padding:4px 6px;border-radius:10px;border:1px solid transparent;transition:background-color .15s,border-color .15s}.correct-row.is-playing{background:#f1eafb;border-color:#c7b4e4}.correct-row.is-target{border-color:#8f6ec0;box-shadow:0 0 0 2px rgba(143,110,192,.14)}.correct-row.is-invalid{background:#fff4f4;border-color:#e28b8b}.correct-row.is-invalid input{border-color:#d9534f}.correct-lead{display:flex;align-items:center;gap:4px}.correct-num{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:18px;text-align:right;cursor:pointer;user-select:none}.correct-time-group{display:grid;grid-template-columns:26px minmax(0,1fr) 26px 32px;gap:4px;align-items:center}.correct-time-group input{min-height:34px;padding:4px 6px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}.correct-time-group button{min-height:32px;min-width:26px;padding:0 4px;font-size:12px}.correct-row input[type=text]{min-height:34px;padding:6px 10px;font-size:14px}.correct-row-actions{display:flex;gap:4px;justify-content:flex-end}.correct-row-actions button,.correct-play-btn{min-height:32px;min-width:28px;padding:0 5px;font-size:13px}.correct-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}.correct-toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}@media(max-width:640px){.correct-head{display:none}.correct-row{grid-template-columns:54px minmax(0,1fr)}}.seek-label{font-size:12px;color:var(--muted);margin:14px 0 6px}.seek-label input[type=range]{display:block;padding:0;border:0;margin:10px 0;accent-color:#81659d;cursor:pointer}.result-lyrics{display:grid;gap:6px;max-height:340px;overflow:auto;padding:3px;scroll-padding:5px;overscroll-behavior:contain}.result-lyric{display:grid;grid-template-columns:42px minmax(0,1fr) 16px;align-items:center;gap:10px;padding:12px;text-align:left;border-color:transparent;font-size:15px;font-weight:400;line-height:1.7;background:#f8f7f5}.result-lyric .time{font-size:12px;color:var(--muted)}.result-lyric.current{background:#eee6fa;border-color:#a28bbb}.result-lyric mark{color:inherit;background:#f8e8aa;border-radius:3px;padding:0 2px}.lyric-play-icon{font-size:11px;color:#81659d}.target-review{display:grid;gap:9px;margin-top:16px}.target-item{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.6;padding:9px 10px;border-radius:10px;border:1px solid #e5e0ec;background:#ffffff}.target-item>span{overflow-wrap:anywhere;min-width:0}.target-item small{white-space:nowrap;color:#1f7a4d}.target-item.matched{background:#f0f9f4;border-color:#cdebd9}.target-item.matched small{color:#1f7a4d}.target-item.missing{background:#fffaf0;border-color:#f3dfb8}.target-item.missing small{color:#9a6518}.pending-song{padding:16px 20px;margin-bottom:20px;background:#fff4d9;border:1px solid #e8d8ab;border-radius:12px}.clip-player{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px}.clip-player [data-clip-status]{color:var(--muted);font-variant-numeric:tabular-nums}.clip-player .field-error{width:100%;margin-top:0}.creation-dialog .dialogfoot{flex-wrap:wrap}.classroom .clip-player [data-clip-status]{color:#c8bedc}.classroom .clip-player .field-error{color:#ffd8ad}
+.result-player{padding:18px;background:#f5f1fa;border:1px solid #d9cce8;border-radius:12px}.result-player-tracks{display:grid;gap:12px}.result-track-row{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:12px;margin:0;font-size:14px;font-weight:500}.result-track-row audio{width:100%;max-width:420px;display:block}.correct-dialog{max-width:860px;width:min(860px,calc(100vw - 24px))}.correct-player{margin:10px 0 12px;padding:10px 14px;background:#f7f6fa;border:1px solid #e5e0ec;border-radius:12px;display:grid;gap:10px}.correct-player audio{width:100%;display:block}.correct-sync-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.correct-sync-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.correct-clock{font-variant-numeric:tabular-nums;font-size:13px;font-weight:600;color:#5b4578;background:#ede7f7;border-radius:8px;padding:4px 10px;min-width:62px;text-align:center}.correct-rate-btn.is-active{background:#ede7f7;border-color:#9e82c4;color:#4c356b}.correct-tap-btn{min-height:34px;padding:4px 12px;font-size:13px}.correct-head,.correct-row{display:grid;grid-template-columns:58px 178px minmax(0,1fr) 98px;gap:8px;align-items:center}.correct-head{font-size:12px;color:var(--muted);padding:0 6px 6px;border-bottom:1px solid #e5e0ec}.correct-rows{display:grid;gap:6px;margin-top:8px;max-height:46vh;overflow:auto;padding-right:2px}.correct-row{padding:4px 6px;border-radius:10px;border:1px solid transparent;transition:background-color .15s,border-color .15s}.correct-row.is-playing{background:#f1eafb;border-color:#c7b4e4}.correct-row.is-target{border-color:#8f6ec0;box-shadow:0 0 0 2px rgba(143,110,192,.14)}.correct-row.is-invalid{background:#fff4f4;border-color:#e28b8b}.correct-row.is-invalid input{border-color:#d9534f}.correct-lead{display:flex;align-items:center;gap:4px}.correct-num{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:18px;text-align:right;cursor:pointer;user-select:none}.correct-time-group{display:grid;grid-template-columns:26px minmax(0,1fr) 26px 32px;gap:4px;align-items:center}.correct-time-group input{min-height:34px;padding:4px 6px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}.correct-time-group button{min-height:32px;min-width:26px;padding:0 4px;font-size:12px}.correct-row input[type=text]{min-height:34px;padding:6px 10px;font-size:14px}.correct-row-actions{display:flex;gap:4px;justify-content:flex-end}.correct-row-actions button,.correct-play-btn{min-height:32px;min-width:28px;padding:0 5px;font-size:13px}.correct-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}.correct-toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}@media(max-width:640px){.correct-head{display:none}.correct-row{grid-template-columns:54px minmax(0,1fr)}}.seek-label{font-size:12px;color:var(--muted);margin:14px 0 6px}.seek-label input[type=range]{display:block;padding:0;border:0;margin:10px 0;accent-color:#81659d;cursor:pointer}.result-lyrics{display:grid;gap:6px;max-height:340px;overflow:auto;padding:3px;scroll-padding:5px;overscroll-behavior:contain}.result-lyric{display:grid;grid-template-columns:42px minmax(0,1fr) 16px;align-items:center;gap:10px;padding:12px;text-align:left;border-color:transparent;font-size:15px;font-weight:400;line-height:1.7;background:#f8f7f5}.result-lyric .time{font-size:12px;color:var(--muted)}.result-lyric.current{background:#eee6fa;border-color:#a28bbb}.result-lyric mark{color:inherit;background:#f8e8aa;border-radius:3px;padding:0 2px}.lyric-play-icon{font-size:11px;color:#81659d}.target-review{display:grid;gap:9px;margin-top:16px}.target-item{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.6;padding:9px 10px;border-radius:10px;border:1px solid #e5e0ec;background:#ffffff}.target-item>span{overflow-wrap:anywhere;min-width:0}.target-item small{white-space:nowrap;color:#1f7a4d}.target-item.matched{background:#f0f9f4;border-color:#cdebd9}.target-item.matched small{color:#1f7a4d}.target-item.missing{background:#fffaf0;border-color:#f3dfb8}.target-item.missing small{color:#9a6518}.pending-song{padding:16px 20px;margin-bottom:20px;background:#fff4d9;border:1px solid #e8d8ab;border-radius:12px}.gen-progress-panel{padding:14px 16px;background:#f7f5fb;border:1px solid #e2daef;border-radius:14px;display:grid;gap:12px;margin-bottom:14px}.gen-progress-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.gen-status-wrap{display:flex;align-items:center;gap:10px;min-width:0}.gen-status-wrap strong{font-size:14px;color:#302b3b}.gen-spinner{width:18px;height:18px;border:2.5px solid #d9cce8;border-top-color:#7053c1;border-radius:50%;animation:generation-spin .85s linear infinite;flex:none}.gen-elapsed{font-size:12px;font-weight:600;color:#6b5b82;font-variant-numeric:tabular-nums;background:#eee8f8;padding:3px 10px;border-radius:999px;white-space:nowrap}.gen-progress-track{height:7px;border-radius:999px;background:#e8e1f2;overflow:hidden}.gen-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#8b6cd6,#c168c9);transition:width .45s ease}.gen-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.gen-step{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;border:1px solid #e6e0ef;background:#ffffff;font-size:12px;color:#6d647c}.gen-step.is-active{border-color:#9e82d8;background:#f2ecfc;color:#442c72;font-weight:600}.gen-step.is-done{border-color:#bde4cc;background:#eef9f2;color:#1f6f46;font-weight:600}.gen-step small{margin-left:auto;font-size:11px;opacity:.85;white-space:nowrap}.gen-preview-audio{padding:12px 14px;border-radius:12px;background:#f2ebfb;border:1px solid #d5c4ee;display:grid;gap:8px;margin-bottom:14px}.gen-preview-audio-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#4b3375}.gen-preview-audio audio{width:100%;display:block}.gen-live-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);gap:14px;align-items:start}.gen-live-lyrics-card{padding:14px;border-radius:12px;border:1px solid #e7e2ef;background:#ffffff}.gen-live-lyrics{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;max-height:260px;overflow:auto;font-size:14px;line-height:1.65;color:#2b2536}.gen-live-lyrics mark{background:#f8e8aa;color:inherit;border-radius:3px;padding:0 2px}.gen-live-targets{padding:14px;border-radius:12px;border:1px solid #e7e2ef;background:#faf9fc}@media(max-width:760px){.gen-live-grid{grid-template-columns:1fr}}@media(max-width:640px){.gen-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}.clip-player{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px}.clip-player [data-clip-status]{color:var(--muted);font-variant-numeric:tabular-nums}.clip-player .field-error{width:100%;margin-top:0}.creation-dialog .dialogfoot{flex-wrap:wrap}.classroom .clip-player [data-clip-status]{color:#c8bedc}.classroom .clip-player .field-error{color:#ffd8ad}
 @media(max-width:900px){.result-layout{grid-template-columns:1fr}.result-layout .creation-aside{position:static}.result-lyrics{max-height:300px}}
 .two-col>.panel+.panel,.arranger>.panel+.panel{margin-top:0}
 .review-actions button{white-space:nowrap}
@@ -1538,6 +1538,29 @@ body.music-studio.stroke-system #dialog .target-item.matched {background:#f0f9f4
 body.music-studio.stroke-system #dialog .target-item.matched small {color:#1f7a4d;}
 body.music-studio.stroke-system #dialog .target-item.missing {background:#fffaf0;border-color:#f3dfb8;}
 body.music-studio.stroke-system #dialog .target-item.missing small {color:#9a6518;}
+body.music-studio.stroke-system #dialog .gen-progress-panel {padding:14px 16px;background:#f7f5fb;border:1px solid #e2daef;border-radius:14px;display:grid;gap:12px;margin-bottom:14px;}
+body.music-studio.stroke-system #dialog .gen-progress-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+body.music-studio.stroke-system #dialog .gen-status-wrap {display:flex;align-items:center;gap:10px;min-width:0;}
+body.music-studio.stroke-system #dialog .gen-status-wrap strong {font-size:14px;color:#302b3b;}
+body.music-studio.stroke-system #dialog .gen-spinner {width:18px;height:18px;border:2.5px solid #d9cce8;border-top-color:#7053c1;border-radius:50%;animation:generation-spin .85s linear infinite;flex:none;}
+body.music-studio.stroke-system #dialog .gen-elapsed {font-size:12px;font-weight:600;color:#6b5b82;font-variant-numeric:tabular-nums;background:#eee8f8;padding:3px 10px;border-radius:999px;white-space:nowrap;}
+body.music-studio.stroke-system #dialog .gen-progress-track {height:7px;border-radius:999px;background:#e8e1f2;overflow:hidden;}
+body.music-studio.stroke-system #dialog .gen-progress-fill {height:100%;border-radius:999px;background:linear-gradient(90deg,#8b6cd6,#c168c9);transition:width .45s ease;}
+body.music-studio.stroke-system #dialog .gen-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+body.music-studio.stroke-system #dialog .gen-step {display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;border:1px solid #e6e0ef;background:#ffffff;font-size:12px;color:#6d647c;}
+body.music-studio.stroke-system #dialog .gen-step.is-active {border-color:#9e82d8;background:#f2ecfc;color:#442c72;font-weight:600;}
+body.music-studio.stroke-system #dialog .gen-step.is-done {border-color:#bde4cc;background:#eef9f2;color:#1f6f46;font-weight:600;}
+body.music-studio.stroke-system #dialog .gen-step small {margin-left:auto;font-size:11px;opacity:.85;white-space:nowrap;}
+body.music-studio.stroke-system #dialog .gen-preview-audio {padding:12px 14px;border-radius:12px;background:#f2ebfb;border:1px solid #d5c4ee;display:grid;gap:8px;margin-bottom:14px;}
+body.music-studio.stroke-system #dialog .gen-preview-audio-head {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#4b3375;}
+body.music-studio.stroke-system #dialog .gen-preview-audio audio {width:100%;display:block;}
+body.music-studio.stroke-system #dialog .gen-live-grid {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);gap:14px;align-items:start;}
+body.music-studio.stroke-system #dialog .gen-live-lyrics-card {padding:14px;border-radius:12px;border:1px solid #e7e2ef;background:#ffffff;}
+body.music-studio.stroke-system #dialog .gen-live-lyrics {margin:8px 0 0;padding-left:20px;display:grid;gap:6px;max-height:260px;overflow:auto;font-size:14px;line-height:1.65;color:#2b2536;}
+body.music-studio.stroke-system #dialog .gen-live-lyrics mark {background:#f8e8aa;color:inherit;border-radius:3px;padding:0 2px;}
+body.music-studio.stroke-system #dialog .gen-live-targets {padding:14px;border-radius:12px;border:1px solid #e7e2ef;background:#faf9fc;}
+@media(max-width:760px){body.music-studio.stroke-system #dialog .gen-live-grid{grid-template-columns:1fr;}}
+@media(max-width:640px){body.music-studio.stroke-system #dialog .gen-steps{grid-template-columns:repeat(2,minmax(0,1fr));}}
 body.music-studio.stroke-system #dialog .creation-warning {background:#fff0c0;border:0;border-radius:12px;}
 body.music-studio.stroke-system #dialog .image-card {border:2px solid transparent;background:#f0eee7;border-radius:12px;}
 body.music-studio.stroke-system #dialog .image-card.selected {border-color:var(--ink);background:var(--selection-fill);}
@@ -5516,7 +5539,7 @@ let baseline=clone(works.items.find(x=>x.activityId===d.activityId)||null),saveS
 let view='library',stage=d.stage,qIndex=0,filter='all',query='',selectedRow=0,resourceType='action',dirty=false,chosenSong=!!d.song;
 let picked=null,ordered=[],feedback='',answerRevealed=false,revealed=false,magic=false,complete=false,track='vocal',playing=false,playSeconds=0;
 let recMode='audio',recState='idle',recSeconds=0,count=3,recTimer=null,recPlayback=false,failSave=false;
-let pendingCreation=null,creationRun=0,correctionRows=[];
+let pendingCreation=null,creationRun=0,creationTimer=null,creationState=null,correctionRows=[];
 let correctionUndoStack=[],correctionCursor=0,correctionAuditionIndex=null,correctionAuditionEnd=null,correctionRafId=0,correctionRate=1,correctionLastFocus=null;
 let performanceView='focus',moverLibraryPicker=null,moverLibraryOpen=false,moverClassView='score',moverClassRow=0,moverClassType='action',previousMoverLibrary=null,moverScoreFollow=true;
 let reviewReturn=null,classSession=null,pendingClassLaunch=null,sessionSaveError='',stagePositions={},classAnswers={};
@@ -5977,29 +6000,149 @@ function showUnrecordedLyrics() {
   modal('歌词已生成，演唱音频未完成',`<h2>${E(draft.title)}</h2><p role="alert">${E(preview.recordingError)}</p><ol>${draft.song.lyrics.map(line=>`<li>${E(line.text)}</li>`).join('')}</ol>`,
     B('返回创作条件','ai')+B('保留歌词，重新演唱','ai-retry-recording','primary'),'creation-dialog');
 }
+function stopCreationTimer(){
+  if(creationTimer){clearInterval(creationTimer);creationTimer=null;}
+}
+function creationProgressPercent(state){
+  const stageSec=Math.max(0,(Date.now()-(state.stageStartedAt||state.startedAt))/1000);
+  const s=state.stage;
+  let raw=state.percent||6;
+  if(s==='lyrics')raw=Math.min(24,8+Math.floor(stageSec*0.45));
+  else if(s==='composing')raw=Math.min(54,28+Math.floor(stageSec*0.9));
+  else if(s==='uploading_vocal')raw=56;
+  else if(s==='transcribing')raw=Math.min(78,60+Math.floor(stageSec*0.45));
+  else if(s==='uploading_segments')raw=Math.min(86,80+Math.floor(stageSec*0.6));
+  else if(s==='backing')raw=Math.min(97,88+Math.floor(stageSec*0.25));
+  return Math.max(state.percent||6,Math.min(97,raw));
+}
+function updateCreationWaitingUI(update){
+  if(!dialog.open||dialog.dataset.creationPhase!=='generating'||!creationState)return;
+  if(update&&typeof update==='object'){
+    const nextAttempt=Number.isInteger(update.attempt)?update.attempt:creationState.attempt;
+    if(nextAttempt!==creationState.attempt){
+      creationState.attempt=nextAttempt;
+      creationState.stage=update.stage||'composing';
+      creationState.stageStartedAt=Date.now();
+      creationState.percent=28;
+      creationState.mountedVocalUrl='';
+    }else if(update.stage&&update.stage!==creationState.stage&&update.stage!=='reconnecting'){
+      creationState.stage=update.stage;
+      creationState.stageStartedAt=Date.now();
+    }
+    if(update.message)creationState.message=update.message;
+    if(update.lyricsData)creationState.lyricsData=update.lyricsData;
+    if(update.previewVocalUrl)creationState.previewVocalUrl=update.previewVocalUrl;
+    if(update.backingPhase!==undefined)creationState.backingPhase=update.backingPhase;
+    if(update.backingStarted!==undefined)creationState.backingStarted=!!update.backingStarted;
+  }
+  creationState.percent=creationProgressPercent(creationState);
+  const elapsedSec=Math.max(0,Math.floor((Date.now()-creationState.startedAt)/1000));
+  const statusEl=dialog.querySelector('[data-remote-song-status]');
+  if(statusEl)statusEl.textContent=creationState.message;
+  const elapsedEl=dialog.querySelector('[data-gen-elapsed]');
+  if(elapsedEl)elapsedEl.textContent=`已用时 ${time(elapsedSec)}`;
+  const fillEl=dialog.querySelector('[data-gen-fill]');
+  if(fillEl)fillEl.style.width=`${creationState.percent}%`;
+
+  const stageOrder={lyrics:0,composing:1,uploading_vocal:2,transcribing:2,uploading_segments:2,reconnecting:2,backing:3};
+  const activeIdx=stageOrder[creationState.stage]??0;
+  dialog.querySelectorAll('.gen-step[data-step]').forEach(stepEl=>{
+    const key=stepEl.dataset.step;
+    const stepIdx=stageOrder[key]??0;
+    const isDone=stepIdx<activeIdx||(key==='backing'&&creationState.backingPhase==='ready');
+    const isActive=!isDone&&(stepIdx===activeIdx||(key==='backing'&&creationState.backingStarted));
+    stepEl.classList.toggle('is-done',isDone);
+    stepEl.classList.toggle('is-active',isActive);
+    const small=stepEl.querySelector('small');
+    if(small){
+      small.textContent=isDone?'已完成'
+        :(key==='backing'&&creationState.backingStarted&&activeIdx<3)?'并行中'
+          :isActive?'进行中':'等待中';
+    }
+  });
+
+  if(creationState.lyricsData?.lines?.length){
+    const ld=creationState.lyricsData;
+    const lyricsKey=JSON.stringify([ld.title,ld.lines.length,ld.lines[0]?.text]);
+    if(creationState.renderedLyricsKey!==lyricsKey){
+      creationState.renderedLyricsKey=lyricsKey;
+      const slot=dialog.querySelector('[data-gen-lyrics-slot]');
+      if(slot){
+        const coverage=M.targetCoverage(ld.lines,ld.targetPatterns?.length?{languageGoals:ld.targetPatterns}:creationState.conditions);
+        const matched=coverage.filter(x=>x.matched).length;
+        slot.innerHTML=`<div class="gen-live-grid">
+          <div class="gen-live-lyrics-card">
+            <div class="row between"><strong>${E(ld.title||'新创歌词')}</strong><span class="badge">歌词已生成 · ${ld.lines.length} 句</span></div>
+            <ol class="gen-live-lyrics">${ld.lines.map(l=>`<li>${highlightedLyric(String(l.text||''),coverage)}</li>`).join('')}</ol>
+          </div>
+          <aside class="gen-live-targets">
+            <div class="row between"><strong>教学目标核对</strong><small>${matched} / ${coverage.length}</small></div>
+            <div class="target-review">${coverage.map(t=>`<div class="target-item ${t.matched?'matched':'missing'}"><span>${E(t.text)}</span><small>${t.matched?'已出现':t.kind==='goal'?'待教师核对':'未匹配'}</small></div>`).join('')}</div>
+          </aside>
+        </div>`;
+      }
+    }
+  }
+
+  if(creationState.previewVocalUrl&&creationState.mountedVocalUrl!==creationState.previewVocalUrl){
+    creationState.mountedVocalUrl=creationState.previewVocalUrl;
+    const audioSlot=dialog.querySelector('[data-gen-audio-slot]');
+    if(audioSlot){
+      audioSlot.hidden=false;
+      audioSlot.innerHTML=`<div class="gen-preview-audio">
+        <div class="gen-preview-audio-head">
+          <span>原曲示唱已出炉 · 可边听边等切句与伴奏完成</span>
+          <span class="badge">抢先试听</span>
+        </div>
+        <audio controls preload="metadata" src="${E(creationState.previewVocalUrl)}"></audio>
+      </div>`;
+    }
+  }
+}
 async function generateSong(repeat=false,retryRecording=false) {
   if(!musicBackend){toast('请登录并连接后台后生成歌曲。');return;}
   const conditions=repeat?M.creationConditions(d.generatedPreview.conditions):collectCreation(),errors=M.validateCreation(conditions);
   if(!repeat)showCreationErrors(errors);if(Object.keys(errors).length)return;
   d.creationDraft=clone(conditions);mark();
   const run=++creationRun;
-  modal('正在生成歌曲',`<p role="status">正在根据学生年龄和语言目标创作歌曲…</p><div class="divider"></div>${creationSummary(conditions)}<p class="notice" data-remote-song-status>${musicBackend?'正在调用后台歌曲生成服务…':'生成过程演示'}</p>`,B('取消生成','close'));
+  stopCreationTimer();
+  const now=Date.now();
+  creationState={startedAt:now,stageStartedAt:now,stage:retryRecording?'composing':'lyrics',attempt:0,percent:8,message:musicBackend?(retryRecording?'正在准备按原词重新演唱…':'正在根据年龄和语言目标创作歌名与歌词…'):'生成过程演示',conditions,lyricsData:null,renderedLyricsKey:'',previewVocalUrl:'',mountedVocalUrl:'',backingPhase:'',backingStarted:false};
+  modal('正在生成歌曲',`<div class="gen-progress-panel">
+      <div class="gen-progress-head">
+        <div class="gen-status-wrap"><span class="gen-spinner" aria-hidden="true"></span><strong role="status" data-remote-song-status>${E(creationState.message)}</strong></div>
+        <span class="gen-elapsed" data-gen-elapsed>已用时 00:00</span>
+      </div>
+      <div class="gen-progress-track" aria-hidden="true"><div class="gen-progress-fill" data-gen-fill style="width:8%"></div></div>
+      <div class="gen-steps">
+        <div class="gen-step is-active" data-step="lyrics"><span>1. 创作歌词</span><small>进行中</small></div>
+        <div class="gen-step" data-step="composing"><span>2. 谱曲示唱</span><small>等待中</small></div>
+        <div class="gen-step" data-step="aligning"><span>3. 识别对齐</span><small>等待中</small></div>
+        <div class="gen-step" data-step="backing"><span>4. 提取伴奏</span><small>等待中</small></div>
+      </div>
+    </div>
+    <div data-gen-audio-slot hidden></div>
+    <div data-gen-lyrics-slot>${creationSummary(conditions)}<p class="notice">歌词与原曲生成后会在这里实时出现，可以先试听和核对教学目标。</p></div>`,B('取消生成','close'),'creation-dialog');
   dialog.dataset.creationPhase='generating';
+  updateCreationWaitingUI();
+  creationTimer=setInterval(()=>{if(run!==creationRun||!dialog.open||dialog.dataset.creationPhase!=='generating'){stopCreationTimer();return;}updateCreationWaitingUI();},1000);
   if(musicBackend){
     const controller=new AbortController();remoteSongJob?.abort();remoteSongJob=controller;
     try{
-      const song=await musicServices.createMusicCandidate(M,d,conditions,{lyricDraft:retryRecording?d.generatedPreview.lyricDraft:undefined,signal:controller.signal,onProgress:message=>{
-        if(run===creationRun)dialog.querySelector('[data-remote-song-status]')?.replaceChildren(message);
+      const song=await musicServices.createMusicCandidate(M,d,conditions,{lyricDraft:retryRecording?d.generatedPreview.lyricDraft:undefined,signal:controller.signal,onProgress:info=>{
+        if(run===creationRun)updateCreationWaitingUI(typeof info==='string'?{message:info}:info);
       }});
       if(run!==creationRun||!dialog.open)return;
+      stopCreationTimer();
       d.generatedPreview={conditions:clone(conditions),song};mark();render();showCreationResult();
     }catch(e){if(run!==creationRun||!dialog.open)return;
+      stopCreationTimer();
       if(e.lyricDraft){d.generatedPreview={conditions:clone(conditions),lyricDraft:e.lyricDraft,recordingError:e.message};mark();render();showUnrecordedLyrics();}
       else modal('歌曲生成未完成',`<p role="alert">${E(e.message)}</p>`,B('返回创作条件','ai','primary'));}
-    finally{if(remoteSongJob===controller)remoteSongJob=null;}
+    finally{stopCreationTimer();if(remoteSongJob===controller)remoteSongJob=null;}
     return;
   }
-  setTimeout(()=>{if(run!==creationRun||!dialog.open||dialog.dataset.creationPhase!=='generating')return;d.generatedPreview={conditions:clone(conditions)};mark();render();showCreationResult();},1000);
+  setTimeout(()=>{if(run!==creationRun||!dialog.open||dialog.dataset.creationPhase!=='generating')return;stopCreationTimer();d.generatedPreview={conditions:clone(conditions)};mark();render();showCreationResult();},1000);
 }
 function saveLabel(){return saveState==='conflict'?'保存冲突 · 当前修改仍保留':saveState==='error'?'保存失败 · 当前修改仍保留':dirty?'保存中…':musicBackend?.error?'后台同步失败':musicBackend?.pending?'正在同步后台…':musicBackend?'已同步后台':'已保存';}
 function syncSaveState(){document.querySelectorAll('[data-version-status]').forEach(el=>{const status=V.summary(d);el.textContent=status;el.hidden=!status;});document.querySelectorAll('[data-save-status]').forEach(el=>{el.textContent=saveLabel();});const msg=document.querySelector('[data-save-message]');if(msg)msg.textContent=libraryError||musicBackend?.error||'';const retry=document.querySelector('[data-action="retry-save"]');if(retry)retry.hidden=saveState!=='error'&&!musicBackend?.error;const conflict=document.querySelector('[data-action="save-conflict"]');if(conflict)conflict.hidden=saveState!=='conflict';}
@@ -7235,7 +7378,7 @@ function handle(e){const el=e.target.closest('[data-action]');if(!el||el.disable
 
 
 case 'close-review':closeMusicReview();break;
-case 'close':{openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
+case 'close':{openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
 case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 制作同款 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿会自动保存。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
 case 'notes':notesDialog();break;
 case 'save-notes':try{localStorage.setItem(NOTE,JSON.stringify(notes));dialog.close();toast('讨论记录已保存在当前浏览器',true);}catch{toast('无法保存本地记录');}break;
@@ -7605,7 +7748,7 @@ dialog.addEventListener('keydown',e=>{
 dialog.addEventListener('change',e=>{if(e.target.matches('[data-creation]'))updateCreationDraft();});
 dialog.addEventListener('input',e=>{if(e.target.matches('[data-result-seek]')){resultPlayback.seconds=Number(e.target.value);if(resultPlayback.seconds>=48)resultPlayback.playing=false;updateResultPlayback(true);}});
 dialog.addEventListener('close',()=>{stopCorrectionAudio();requestAnimationFrame(()=>{if(!dialog.open){restoreMusicFocus(musicDialogOrigin);}});});
-dialog.addEventListener('cancel',e=>{stopCorrectionAudio();if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){e.preventDefault();closeMusicReview();return;}if(view==='preview'){e.preventDefault();dialog.close();render();return;}hintPickerSession=null;if(dialog.dataset.creationPhase==='form')collectCreation();questionRun++;questionCandidate=null;resultPlayback.playing=false;if(dialog.dataset.creationPhase==='generating'){creationRun++;remoteSongJob?.abort();}remoteQuestionJob?.abort();if(dialog.dataset.questionRun)render();});
+dialog.addEventListener('cancel',e=>{stopCorrectionAudio();if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){e.preventDefault();closeMusicReview();return;}if(view==='preview'){e.preventDefault();dialog.close();render();return;}hintPickerSession=null;if(dialog.dataset.creationPhase==='form')collectCreation();questionRun++;questionCandidate=null;resultPlayback.playing=false;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();if(dialog.dataset.questionRun)render();});
 // Registered before module-bridge.js so transport stops before its capture handler opens the iframe.
 moverPrepDrag=window.WBMoverPrepDrag?.install({app,isEnabled:()=>!classroom&&view==='edit'&&stage==='mover'&&!dialog.open,isDuplicate:(row,type,value)=>type==='instrument' && M.moverPlacements(d)[row]?.instruments.includes(value),onDrop:dropMoverPlacement})||null;
 hunterOrderDrag=window.WBHunterOrderDrag?.install({app,getState:hunterOrderState,onDrop:(next,word)=>{const expected=hunterOrderState();return withWriteLock(()=>applyHunterOrderDrop(next,word,expected));}})||null;

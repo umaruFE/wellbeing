@@ -5,7 +5,7 @@ import { authenticate } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { createHash } from 'crypto';
-import { playableMusicManifest, musicPublicOrigin } from '@/lib/musicPlayback';
+import { playableMusicManifest, musicPublicOrigin, musicPlaybackUrl, validMusicFile } from '@/lib/musicPlayback';
 import { isMusicCdnUrl } from '@/lib/musicAudioUrls';
 
 export const runtime = 'nodejs';
@@ -105,7 +105,35 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
         const failure = execution.data?.resultData?.error;
         return NextResponse.json({ data: { status: 'error', executionId: task.executionId, error: `整曲流程失败：${failure?.node?.name || 'n8n'} — ${failure?.description || failure?.message || '请查看执行记录'}` } });
       }
-      if (execution.status !== 'success') return NextResponse.json({ data: { status: 'pending', executionId: task.executionId } });
+      if (execution.status !== 'success') {
+        const rd = execution.data?.resultData?.runData || {};
+        const lastJson = (name: string) => {
+          const runs = rd[name];
+          return runs?.[runs.length - 1]?.data?.main?.[0]?.[0]?.json;
+        };
+        const phase = (rd['上传句片段到FTP']?.length || rd['筛选FLAC上传资源']?.length) ? 'uploading_segments'
+          : (rd['提交歌词转写任务']?.length || rd['构建已有歌曲转写图']?.length) ? 'transcribing'
+            : (rd['准备整曲FTP上传']?.length || rd['保存到n8n本地资源目录']?.length || rd['校验歌曲文件']?.length) ? 'uploading_vocal'
+              : 'composing';
+        const vocalNode = lastJson('组装通用资源地址') || lastJson('上传整曲到FTP');
+        if (vocalNode?.url && vocalNode?.filename && isMusicCdnUrl(vocalNode.url) && validMusicFile(vocalNode.filename)) {
+          const previewVocalUrl = musicPlaybackUrl(vocalNode.url, vocalNode.filename, musicPublicOrigin(request));
+          let backingPhase: string | undefined;
+          let backingStarted = false;
+          try {
+            const backingJob = await ensureMusicBacking(vocalNode.filename);
+            backingStarted = backingJob?.status === 'processing' || backingJob?.status === 'ready';
+            backingPhase = backingJob?.status === 'ready' ? 'ready' : (backingJob?.phase || 'starting');
+          } catch { /* Non-fatal during n8n polling; retried cleanly when n8n completes. */ }
+          return NextResponse.json({
+            data: {
+              status: 'pending', phase, executionId: task.executionId, previewVocalUrl,
+              ...(backingStarted ? { backingStarted: true, backingPhase } : {}),
+            },
+          });
+        }
+        return NextResponse.json({ data: { status: 'pending', phase, executionId: task.executionId } });
+      }
       const runs = execution.data?.resultData?.runData?.['执行结束返回字段'];
       output = runs?.[runs.length - 1]?.data?.main?.[0]?.[0]?.json;
     }
@@ -140,7 +168,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       if (backingJob.status === 'error') return NextResponse.json({ data: { status: 'error', phase: 'backing', executionId: task.executionId, error: backingJob.error + '；点击重新生成可重试伴奏' } });
       if (backingJob.status !== 'ready') {
         if (!task.completedManifest) await withAuthorWorkWrite(client => client.query("UPDATE creative_works SET result=jsonb_set(result,'{audio,generationTask}',$1::jsonb) WHERE id=$2 AND result#>>'{audio,generationTask,executionId}'=$3 AND result->'lyrics'=$4::jsonb AND user_id=$5 AND result#>>'{audio,generationTask,status}'=$6", [JSON.stringify({ ...task, backingSourceFilename: source, completedManifest: output }), work.id, task.executionId, JSON.stringify(work.result.lyrics), work.user_id, task.status]));
-        return NextResponse.json({ data: { status: 'pending', phase: 'backing', executionId: task.executionId } });
+        return NextResponse.json({ data: { status: 'pending', phase: 'backing', backingPhase: backingJob.phase || 'separating', backingStarted: true, previewVocalUrl: manifest.url, executionId: task.executionId } });
       }
       if (Math.abs(backingJob.backing.actualDuration - manifest.actualDuration) > 0.01) throw new Error('伴奏与整曲时长不一致');
       manifest = playableMusicManifest({ ...manifest, backing: backingJob.backing }, musicPublicOrigin(request));

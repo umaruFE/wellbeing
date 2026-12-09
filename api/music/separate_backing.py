@@ -14,7 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('source')
 parser.add_argument('output')
 args = parser.parse_args()
-torch.set_num_threads(min(4, os.cpu_count() or 1))
+torch.set_num_threads(min(6, max(1, (os.cpu_count() or 1) - 1)))
 data, rate = sf.read(args.source, dtype='float32', always_2d=True)
 if not 0 < len(data) / rate <= 121 or data.shape[1] not in (1, 2):
     raise ValueError('Expected a mono/stereo song of at most 120 seconds')
@@ -29,7 +29,7 @@ reference = wave.mean(0)
 mean, std = reference.mean(), reference.std().clamp_min(1e-8)
 with torch.inference_mode():
     stems = apply_model(model, ((wave - mean) / std)[None], device='cpu',
-                        shifts=0, split=True, overlap=0.25, progress=True)[0]
+                        shifts=0, split=True, overlap=0.15, progress=True)[0]
     stems = stems * std + mean
     # Sum the non-vocal stems, as in Demucs' two-stems/add mode.
     indices = [i for i, name in enumerate(model.sources) if name != 'vocals']
