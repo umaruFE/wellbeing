@@ -10,6 +10,10 @@
     const previous = draft.placements[row] || {};
     draft.placements[row] = {...previous, actions:[...new Set(slots.filter(Boolean))], beatActions:slots};
     delete draft.placements[row].action;
+    if (draft.lyricReview?.placements && Object.prototype.hasOwnProperty.call(draft.lyricReview.placements, String(row))) {
+      delete draft.lyricReview.placements[String(row)];
+      if (Object.values(draft.lyricReview).every(items => !Object.keys(items).length)) delete draft.lyricReview;
+    }
   }
   function arrangementActionIds(draft) {
     const pool = moverLibrary(draft).actions.slice();

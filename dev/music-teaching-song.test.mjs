@@ -340,3 +340,56 @@ test('applyLyricCorrection supports deleting, inserting/splitting lines and edit
   ]), /递增/);
   assert.throws(() => model.applyLyricCorrection(updated, [{ text: 'A', time: 40, _sourceIndex: 0 }]), /递增/);
 });
+
+test('lyric review auto-clears on edit, supports bulk acknowledge, repairs invalid mover placements, and fixes editor locators', () => {
+  const d = model.createDraft();
+  d.mode = 'full';
+  d.selectedStages = ['hunter', 'mover', 'echo', 'studio'];
+  d.placements[0] = { actions: ['Wave'], beatActions: ['Wave', '', '', ''], instruments: ['铃鼓'] };
+  d.placements[1] = { actions: ['Clap'], beatActions: ['Clap', '', '', ''], instruments: [] };
+  d.masks = ['0:0', '1:1'];
+  d.plans = { mover: 'Step 1', echo: 'Step 2' };
+  const rows = d.lines.map((l, i) => ({
+    text: i === 0 ? 'Edited line zero alpha' : i === 1 ? 'Edited line one beta' : l.text,
+    time: l.time,
+    _sourceIndex: i,
+  }));
+  const corrected = model.applyLyricCorrection(d, rows);
+  assert.ok(corrected.lyricReview?.placements?.['0']);
+  assert.ok(corrected.lyricReview?.placements?.['1']);
+  assert.ok(corrected.lyricReview?.masks?.['0']);
+
+  // Editing beat slots or instruments on a row clears its pending placement review flag.
+  model.writeBeatSlots(corrected, 0, ['Clap', 'Wave', 'Clap', 'Wave']);
+  assert.equal(corrected.lyricReview?.placements?.['0'], undefined);
+  model.assign(corrected, 1, 'instrument', '铃鼓');
+  assert.equal(corrected.lyricReview?.placements?.['1'], undefined);
+
+  // Toggling masks on a line with valid masks clears its mask review flag.
+  model.toggleMask(corrected, '0:1');
+  assert.equal(corrected.lyricReview?.masks?.['0'], undefined);
+
+  // Invalid mover placement reports an actionable error and repairMoverPlacement cleans it.
+  corrected.placements[2] = { actions: ['MissingAction', 'Wave'], beatActions: ['MissingAction', 'Wave', '', ''], instruments: ['UnknownDrum', '铃鼓'] };
+  assert.match(model.moverPlacementError(corrected, 2), /第 3 句/);
+  model.repairMoverPlacement(corrected, 2);
+  assert.equal(model.moverPlacementError(corrected, 2), '');
+  assert.deepEqual(Array.from(corrected.placements[2].actions), ['Wave']);
+  assert.deepEqual(Array.from(corrected.placements[2].instruments), ['铃鼓']);
+
+  // acknowledgeAllLyricReviews clears valid pending items while skipping genuinely broken blanks.
+  const qBlank = corrected.questions.find(q => q.type === 'blank');
+  qBlank.word = 99; // invalid index
+  qBlank.lyricReview = { line: qBlank.line, before: 'old', after: 'new' };
+  const bulkResult = model.acknowledgeAllLyricReviews(corrected);
+  assert.ok(bulkResult.acknowledged >= 1);
+  assert.equal(bulkResult.skipped.length, 1);
+  assert.equal(bulkResult.skipped[0].item.key, qBlank.id);
+
+  // Static regressions: openMusicReview uses app.querySelector after closing modal, locateMusicIssue maps placement.
+  const openReviewBody = html.match(/function openMusicReview\([\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(openReviewBody.includes("move('edit')"));
+  assert.doesNotMatch(openReviewBody, /move\('edit'\)[\s\S]*dialog\.querySelector\(/);
+  assert.doesNotMatch(openReviewBody, /enterClass\([\s\S]*dialog\.querySelector\(/);
+  assert.match(html, /placement:`\[data-mover-row="\$\{selectedRow\}"\]`/);
+});
