@@ -3313,16 +3313,16 @@ body:has(#main-content .module-page) main#main-content {
   display:flex;align-items:flex-end;justify-content:space-between;
   gap:24px;min-height:0;margin:0 0 24px;padding:0;
 }
-.module-header-copy {display:grid;gap:8px;flex:1;min-width:0}
+.module-header-copy {display:grid;gap:4px;flex:1;min-width:0}
 .module-page .module-kicker {
-  display:block;margin:0;padding:0;color:#dda6cf;
-  font-size:var(--module-type-kicker);font-weight:800;line-height:1.5;
-  letter-spacing:.16em;text-transform:uppercase;
+  display:block;margin:0;padding:0;color:#fff5ff;
+  font-size:var(--module-type-title);font-weight:850;line-height:1.2;
+  letter-spacing:.04em;text-transform:uppercase;
 }
 .module-page h1.module-title {
-  display:block;margin:0;padding:0;color:#fff5ff;
-  font-size:var(--module-type-title);font-weight:850;line-height:1.25;
-  letter-spacing:-.025em;
+  display:block;margin:0;padding:0;color:#d7c3e6;
+  font-size:14px;font-weight:600;line-height:1.4;
+  letter-spacing:.04em;
 }
 .module-header-actions {
   display:flex;align-items:center;justify-content:flex-end;
@@ -8141,12 +8141,11 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
         (item ? stageArtwork(item, 182) : icon('music', 38)) + '</div>' + (item ? '' : '<b>自由动作</b>') + '</li>';
     });
     return '<ol class="ms-actions" aria-label="本句四个动作位">' + cards.join('') + '</ol>' +
-      '<section class="ms-band" aria-label="本句全部乐器"><div class="ms-band-heading">本句乐器</div>' +
-      '<ul class="ms-instruments" data-count="' + instruments.length + '">' +
-      (instruments.length ? instruments.map(function (item) {
+      (instruments.length ? '<section class="ms-band" aria-label="本句全部乐器"><ul class="ms-instruments" data-count="' + instruments.length + '">' +
+      instruments.map(function (item) {
         return '<li class="ms-instrument" data-instrument="' + e(item.id) + '" data-stage-uid="' + e(item.uid || '') + '">' +
           '<div class="ms-instrument-art" role="img" aria-label="' + e(material('instrument', item.id).label) + '">' + stageArtwork(item, 72) + '</div></li>';
-      }).join('') : '<li class="ms-empty-instruments">这一句不使用乐器</li>') + '</ul></section>';
+      }).join('') + '</ul></section>' : '');
   }
   function formatClock(sec) {
     var n = Math.max(0, Math.floor(Number(sec) || 0));
@@ -8213,8 +8212,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<div class="ms-theater"><div class="ms-lyrics">' +
       '<h2 class="ms-lyric" lang="en">' + stageLyric(line.text) + '</h2></div>' +
       '<div class="ms-scene">' + (S.composerStage && S.composerStage.scenery ? S.composerStage.scenery() : '') + stageCast(list) + '</div>' +
-      '<div class="ms-next-line"><span class="ms-next-line-label">' + (next ? '下一句' : '最后一句') + '</span>' +
-      '<span' + (next ? ' lang="en"' : '') + '>' + (next ? e(next.text) : '一起完成这段表演！') + '</span></div></div>' +
+      (next ? '<div class="ms-next-line"><span class="ms-next-line-label">下一句</span><span lang="en">' + e(next.text) + '</span></div>' : '') + '</div>' +
       '<div class="cmp-show-dock"><div class="cmp-show-progress"><span class="cmp-show-time" data-cmp-time-now>' + nowLabel + '</span>' +
       '<input type="range" class="cmp-show-seek" min="0" max="' + total + '" step="0.1" value="' + cur + '" data-cmp-seek aria-label="表演进度">' +
       '<span class="cmp-show-time" data-cmp-time-total>' + totalLabel + '</span></div>' +
@@ -8222,7 +8220,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       '<button type="button" class="button primary cmp-show-play" data-cmp="play" aria-pressed="' + playing + '">' + icon(playing ? 'pause' : 'play', 19) + ' ' + (playing ? '暂停表演' : paused ? '继续表演' : '开始表演') + '</button>' +
       '<button type="button" class="button secondary" data-cmp="next"' + (activeLine >= lines().length - 1 ? ' disabled' : '') + ' aria-label="下一句"><span>下一句</span>' + icon('chevron-right', 18) + '</button>' +
       '<span class="cmp-transport-sep" aria-hidden="true"></span>' +
-      '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="replay">' + icon('rotate-ccw', 16) + '<span>重读本句</span></button>' +
+      '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="replay">' + icon('rotate-ccw', 16) + '<span>重唱本句</span></button>' +
       '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="restart">' + icon('rotate-ccw', 16) + '<span>重新播放</span></button></div>' +
       '<div class="cmp-show-settings"><label>播放方式<select data-cmp-change="pacing"><option value="auto"' + (pacing === 'auto' ? ' selected' : '') + '>逐句连续</option><option value="teacher"' + (pacing === 'teacher' ? ' selected' : '') + '>教师控场</option></select></label>' +
       '<label>速度<select data-cmp-change="speed">' + [0.5, 0.75, 1, 1.25, 1.5].map(function (value) { return '<option value="' + value + '"' + (value === speed ? ' selected' : '') + '>' + value + '×</option>'; }).join('') + '</select></label>' +

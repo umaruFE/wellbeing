@@ -290,7 +290,7 @@ export function IntegratedModuleHost() {
           <iframe
             key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
-            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261210c' : id === 'doodle' ? '&v=a6e26d877b85' : ''}${workLaunches[id]?.search || ''}`}
+            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261210d' : id === 'doodle' ? '&v=a6e26d877b85' : ''}${workLaunches[id]?.search || ''}`}
             title={moduleTitle(id)}
             allow={id === 'move-match' ? "camera; fullscreen 'none'" : id === 'speak' ? "microphone; fullscreen 'none'" : "fullscreen 'none'"}
             onLoad={() => loaded(id)}

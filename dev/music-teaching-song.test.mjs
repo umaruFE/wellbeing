@@ -454,4 +454,8 @@ test('applyLyricCorrection supports optional empty trailing row as instrumental 
   assert.match(starlightHtml, /action === 'restart'\)\s*\{[^}]*progressTime = 0; playLine\(true, hasTimedSong\(\) \? 0 : undefined\);/);
   assert.match(starlightHtml, /if \(performance && hasTimedSong\(\)\) \{[\s\S]*playLine\(true, progressTime\);/);
   assert.match(starlightHtml, /const playsFullOutro = !!\(audio && segment\.fullSong && continueAfter && pacing === 'auto' && activeLine === lines\(\)\.length - 1\);/);
+  assert.doesNotMatch(starlightHtml, /本句乐器|这一句不使用乐器|一起完成这段表演|重读本句/);
+  assert.match(starlightHtml, /<span>重唱本句<\/span>/);
+  assert.match(starlightHtml, /\.module-page \.module-kicker \{[^}]*font-size:var\(--module-type-title\)/);
+  assert.match(starlightHtml, /\.module-page h1\.module-title \{[^}]*font-size:14px/);
 });
