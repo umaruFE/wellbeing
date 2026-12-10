@@ -459,3 +459,67 @@ test('applyLyricCorrection supports optional empty trailing row as instrumental 
   assert.match(starlightHtml, /\.module-page \.module-kicker \{[^}]*font-size:var\(--module-type-title\)/);
   assert.match(starlightHtml, /\.module-page h1\.module-title \{[^}]*font-size:14px/);
 });
+
+test('Different Us demo mode hides original template, generates blank placements candidate, and is cleanly reversible via ?demo=0', () => {
+  assert.match(html, /const DEMO_DIFFERENT_US_DEFAULT=true;/);
+  assert.match(html, /if\s*\(demoTpl\?\.\s*best\?\.\s*placements\?\.\s*length\)/);
+  assert.match(html, /M\.arrangeSongActions\(d\);/);
+
+  const appCode = scripts.get('app.js');
+  const start = appCode.indexOf('const DEMO_DIFFERENT_US_DEFAULT=true;');
+  const end = appCode.indexOf('let navigationExpanded=false');
+  const demoBlock = appCode.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+
+  const original = model.createDraft();
+  original.activityId = 'orig-23';
+  original.activityName = 'Different Us';
+  original.title = 'Different Us';
+  original.lines = [
+    { text: 'We are different', time: 2 },
+    { text: 'Different us today', time: 6, end: 11 },
+  ];
+  original.media = { duration: 15, vocal: { src: '/v.flac' }, backing: { src: '/b.flac' } };
+  original.placements = [
+    { actions: ['Wave'], beatActions: ['Wave', 'Clap', 'Wave', 'Clap'], instruments: ['铃鼓'] },
+    { actions: ['Jump'], beatActions: ['Jump', 'Jump', 'Wave', 'Wave'], instruments: [] },
+  ];
+
+  const makeCtx = search => vm.createContext({
+    location: { search },
+    URLSearchParams,
+    M: model,
+    crypto: { randomUUID: () => 'new-demo-id' },
+    clone: v => JSON.parse(JSON.stringify(v)),
+    musicBackend: { serverId: id => id === 'orig-23' ? '23' : '99' },
+    works: { items: [original] },
+  });
+
+  const demoCtx = makeCtx('');
+  vm.runInContext(demoBlock, demoCtx);
+  assert.equal(demoCtx.isDifferentUsDemoMode(), true);
+  assert.equal(demoCtx.visiblePersonalWorks().length, 0);
+
+  const tpl = demoCtx.findDifferentUsTemplate();
+  assert.ok(tpl);
+  const candidate = demoCtx.buildDifferentUsDemoCandidate(tpl, { age: '7–9 岁', languageGoals: ['different'] }, 'new-demo-id');
+  assert.equal(candidate.activityName, 'Different Us');
+  assert.equal(candidate.title, 'Different Us');
+  assert.equal(candidate.lines.length, 2);
+  assert.equal(candidate.lines[1].end, 11);
+  assert.equal(candidate._demoGenerated, true);
+  assert.deepEqual(Array.from(candidate.placements[0].beatActions), ['', '', '', '']);
+  assert.deepEqual(Array.from(candidate.placements[0].actions), []);
+  // Original source remains untouched and newly generated copy stays visible.
+  assert.deepEqual(Array.from(original.placements[0].beatActions), ['Wave', 'Clap', 'Wave', 'Clap']);
+  demoCtx.works.items.push(candidate);
+  assert.equal(demoCtx.visiblePersonalWorks().length, 1);
+  assert.equal(demoCtx.visiblePersonalWorks()[0].activityId, 'new-demo-id');
+
+  // Passing ?demo=0 immediately disables demo filtering and restores full list.
+  const normalCtx = makeCtx('?demo=0');
+  vm.runInContext(demoBlock, normalCtx);
+  assert.equal(normalCtx.isDifferentUsDemoMode(), false);
+  assert.equal(normalCtx.visiblePersonalWorks().length, 1);
+  assert.equal(normalCtx.visiblePersonalWorks()[0].activityId, 'orig-23');
+});
