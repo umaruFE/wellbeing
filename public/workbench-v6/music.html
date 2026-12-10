@@ -1565,6 +1565,10 @@ body.music-studio.stroke-system #dialog .creation-warning {background:#fff0c0;bo
 body.music-studio.stroke-system #dialog .image-card {border:2px solid transparent;background:#f0eee7;border-radius:12px;}
 body.music-studio.stroke-system #dialog .image-card.selected {border-color:var(--ink);background:var(--selection-fill);}
 body.music-studio.stroke-system #dialog .dialogfoot .danger {color:#9c5145;}
+body.unified.music-studio #app .mover-prep-palette .resource-library-card {min-height:68px;padding:6px 4px;gap:4px;}
+body.unified.music-studio #app .mover-prep-palette .resource-library-card :is(img,.ip-portrait) {width:44px;height:44px;}
+body.unified.music-studio #app .song-preparation .lyriclist {max-height:none;overflow:visible;}
+body.unified.music-studio #app .hunter-workbench>.question-list {max-height:none;overflow:visible;overscroll-behavior:auto;scrollbar-gutter:auto;}
 
 /* Student display: large content, calm paper stage, controls along the perimeter. */
 body.music-studio.stroke-system #app :is(.activity-preview,.classroom) {
@@ -2366,7 +2370,7 @@ body.unified.music-studio.stroke-system #app .unified-prep-main .question-edit-p
 
 /* The page scrolls through editing fields. Only long navigation/resource lists
    get their own bounded scroll region, with a reserved scrollbar and focus ring. */
-body.unified #app .unified-prep-main :is(.page-nav,.hunter-workbench>.question-list,.resource-scroll) {max-height:clamp(240px,calc(100dvh - var(--prep-footer-height,72px) - 300px),520px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:8px}
+body.unified #app .unified-prep-main :is(.page-nav,.resource-scroll) {max-height:clamp(240px,calc(100dvh - var(--prep-footer-height,72px) - 300px),520px);overflow:auto;overscroll-behavior:auto;scroll-padding-block:8px}
 body.unified #app .unified-prep-main :is(.page-nav,.hunter-workbench>.question-list) {position:sticky;top:16px;min-height:0;padding-right:6px}
 body.unified #app .unified-prep-main :is(.resource-panel,.singer-palette,.preview-column) {top:16px}
 body.unified #app .unified-prep-main :is(.content-column,.preview-column,.question-edit-panel,.student-effect-panel,.singer-score) {min-width:0}
@@ -2503,17 +2507,17 @@ body.unified.music-studio #app .mover-workspace {min-width:0;overflow-anchor:non
 body.unified.music-studio #app .mover-character-panel {padding:var(--space-1) 0 var(--space-3);scroll-margin-block:var(--space-5);}
 body.unified.music-studio #app .mover-character-summary {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;}
 body.unified.music-studio #app .mover-character-panel .character-strip {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin:var(--space-2) 0 0;}
-body.unified.music-studio #app .mover-prep-layout {display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,30%,380px);gap:var(--space-4);min-width:0;align-items:stretch;height:clamp(420px,calc(100dvh - 112px),760px);margin-top:var(--space-3);scroll-margin-block:var(--space-4);}
+body.unified.music-studio #app .mover-prep-layout {display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,30%,380px);gap:var(--space-4);min-width:0;align-items:start;height:auto;margin-top:var(--space-3);scroll-margin-block:var(--space-4);}
 body.unified.music-studio #app :is(.mover-lyrics-reference,.mover-prep-palette) {min-width:0;min-height:0;margin:0;background:var(--color-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);overflow:hidden;}
 body.unified.music-studio #app .mover-lyrics-reference {display:flex;flex-direction:column;scroll-margin-block:var(--space-4);}
-body.unified.music-studio #app .mover-lyrics-reference ol {flex:1;min-height:0;margin:0;padding:0;list-style:none;color:var(--color-text);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+body.unified.music-studio #app .mover-lyrics-reference ol {flex:1;min-height:0;margin:0;padding:0;list-style:none;color:var(--color-text);overflow:visible;overscroll-behavior:auto;scrollbar-gutter:auto;}
 body.unified.music-studio #app .mover-prep-line-head {display:flex;align-items:center;gap:var(--space-2);min-width:0;}
 body.unified.music-studio #app .mover-prep-slots {display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-3) var(--space-6);}
 body.unified.music-studio #app .mover-prep-cell {display:flex;align-items:flex-start;gap:var(--space-2);min-width:0;max-width:100%;border:1px solid transparent;border-radius:var(--radius-sm);padding:2px;}
 body.unified.music-studio #app .mover-cell-label {flex:none;padding-top:18px;font:var(--type-caption);color:var(--color-text-secondary);}
 body.unified.music-studio #app .mover-prep-items {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0;min-height:56px;}
-body.unified.music-studio #app .mover-prep-palette {display:flex;flex-direction:column;}
-body.unified.music-studio #app .mover-palette-body {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:var(--space-2) var(--space-3) var(--space-3);}
+body.unified.music-studio #app .mover-prep-palette {display:flex;flex-direction:column;position:sticky;top:16px;max-height:calc(100dvh - var(--prep-footer-height,72px) - 32px);}
+body.unified.music-studio #app .mover-palette-body {min-height:0;flex:1;overflow:auto;overscroll-behavior:auto;padding:var(--space-2) var(--space-3) var(--space-3);}
 body.unified.music-studio #app .mover-palette-section {margin:0;padding:0;scroll-margin-block:var(--space-2);}
 body.unified.music-studio #app .mover-palette-header {flex:none;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3);border-bottom:1px solid var(--color-border-subtle);}
 body.unified.music-studio #app .mover-palette-tabs {flex:1;min-width:0;}
@@ -2533,7 +2537,7 @@ body.unified.music-studio #app .mover-library-heading h2>span {font:var(--type-c
 body.unified.music-studio #app .mover-library-body {position:relative;height:clamp(180px,32dvh,300px);}
 body.unified.music-studio #app .mover-selected-view {height:100%;}
 body.unified.music-studio #app .mover-library.adding :is(.mover-selected-view,.mover-library-footer) {visibility:hidden;}
-body.unified.music-studio #app :is(.mover-selected-list,.mover-candidate-list) {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-2);margin:0;padding:2px;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;height:100%;}
+body.unified.music-studio #app :is(.mover-selected-list,.mover-candidate-list) {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--space-2);margin:0;padding:2px;list-style:none;overflow-y:auto;overscroll-behavior:auto;scrollbar-gutter:stable;height:100%;}
 body.unified.music-studio #app .mover-library-item {min-width:0;display:flex;align-items:center;gap:var(--space-1);border:1px solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface);padding:var(--space-1);}
 body.unified.music-studio #app .mover-library-preview {min-width:0;flex:1;display:flex;align-items:center;gap:var(--space-1);min-height:44px;padding:var(--space-1);border:0;background:transparent;color:var(--color-text);text-align:left;justify-content:flex-start;}
 body.unified.music-studio #app .mover-library-preview:hover {background:var(--color-hover);}
@@ -2556,8 +2560,8 @@ body.unified.music-studio #dialog .mover-asset-large>img {width:min(100%,480px);
 }
 @media(max-width:900px){
  body.unified.music-studio #app .mover-prep-layout {grid-template-columns:minmax(0,1fr);height:auto;}
- body.unified.music-studio #app .mover-lyrics-reference {height:clamp(320px,55dvh,500px);}
- body.unified.music-studio #app .mover-prep-palette {height:clamp(360px,65dvh,580px);scroll-margin-block:var(--space-4);}
+ body.unified.music-studio #app .mover-lyrics-reference {height:auto;}
+ body.unified.music-studio #app .mover-prep-palette {height:auto;max-height:none;position:static;scroll-margin-block:var(--space-4);}
 }
 @media(max-width:600px){
  body.unified.music-studio #app .mover-library-body {height:200px;}
