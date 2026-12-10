@@ -393,3 +393,65 @@ test('lyric review auto-clears on edit, supports bulk acknowledge, repairs inval
   assert.doesNotMatch(openReviewBody, /enterClass\([\s\S]*dialog\.querySelector\(/);
   assert.match(html, /placement:`\[data-mover-row="\$\{selectedRow\}"\]`/);
 });
+
+test('applyLyricCorrection supports optional empty trailing row as instrumental outro marker and starlight preview starts at 0s', () => {
+  const d = model.createDraft();
+  d.duration = 48;
+  d.lines = [
+    { text: 'Intro line one', time: 3 },
+    { text: 'Chorus line two', time: 10 },
+    { text: 'Ending lyric line', time: 20 },
+  ];
+  d.placements = d.lines.map(() => ({ actions: ['Wave'], beatActions: ['Wave', '', '', ''], instruments: ['铃鼓'] }));
+  d.groups = d.lines.map(() => ['all']);
+  d.questions = [{ id: 'q-1', type: 'order', line: 2 }];
+
+  // 1. Trailing empty row marks last line's end without creating an empty 4th lyric line.
+  const withOutro = model.applyLyricCorrection(d, [
+    { text: 'Intro line one', time: 3, _sourceIndex: 0 },
+    { text: 'Chorus line two', time: 10, _sourceIndex: 1 },
+    { text: 'Ending lyric line', time: 20, _sourceIndex: 2 },
+    { text: '', time: 32.5, _sourceIndex: null },
+  ]);
+  assert.equal(withOutro.lines.length, 3);
+  assert.equal(withOutro.lines[2].end, 32.5);
+  assert.equal(withOutro.placements.length, 3);
+  assert.equal(withOutro.groups.length, 3);
+
+  // 2. Removing trailing empty row restores full-to-end duration (clears explicit end).
+  const withoutOutro = model.applyLyricCorrection(withOutro, [
+    { text: 'Intro line one', time: 3, _sourceIndex: 0 },
+    { text: 'Chorus line two', time: 10, _sourceIndex: 1 },
+    { text: 'Ending lyric line', time: 20, _sourceIndex: 2 },
+  ]);
+  assert.equal(withoutOutro.lines[2].end, undefined);
+
+  // 3. Rejects invalid outro times, empty interior rows, and empty single-row lyrics.
+  assert.throws(() => model.applyLyricCorrection(d, [
+    { text: 'Intro line one', time: 3, _sourceIndex: 0 },
+    { text: 'Chorus line two', time: 10, _sourceIndex: 1 },
+    { text: 'Ending lyric line', time: 20, _sourceIndex: 2 },
+    { text: '', time: 19.5, _sourceIndex: null },
+  ]), /尾奏起点/);
+  assert.throws(() => model.applyLyricCorrection(d, [
+    { text: 'Intro line one', time: 3, _sourceIndex: 0 },
+    { text: 'Chorus line two', time: 10, _sourceIndex: 1 },
+    { text: 'Ending lyric line', time: 20, _sourceIndex: 2 },
+    { text: '', time: 55, _sourceIndex: null },
+  ]), /尾奏起点/);
+  assert.throws(() => model.applyLyricCorrection(d, [
+    { text: 'Intro line one', time: 3, _sourceIndex: 0 },
+    { text: '   ', time: 10, _sourceIndex: 1 },
+    { text: 'Ending lyric line', time: 20, _sourceIndex: 2 },
+  ]), /不能为空/);
+  assert.throws(() => model.applyLyricCorrection(d, [
+    { text: '   ', time: 3, _sourceIndex: 0 },
+  ]), /第 1 句歌词不能为空/);
+
+  // 4. Static regressions on starlight-preview.html: start from 0s & outro continuation.
+  const starlightHtml = readFileSync(new URL('../public/workbench-v6/starlight-preview.html', import.meta.url), 'utf8');
+  assert.match(starlightHtml, /action === 'performance'\)\s*\{[^}]*progressTime = 0;/);
+  assert.match(starlightHtml, /action === 'restart'\)\s*\{[^}]*progressTime = 0; playLine\(true, hasTimedSong\(\) \? 0 : undefined\);/);
+  assert.match(starlightHtml, /if \(performance && hasTimedSong\(\)\) \{[\s\S]*playLine\(true, progressTime\);/);
+  assert.match(starlightHtml, /const playsFullOutro = !!\(audio && segment\.fullSong && continueAfter && pacing === 'auto' && activeLine === lines\(\)\.length - 1\);/);
+});

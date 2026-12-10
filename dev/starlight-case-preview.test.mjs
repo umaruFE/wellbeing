@@ -72,6 +72,14 @@ test('the designed stage uses each saved song and its own questions, masks, timi
       assert.equal(preview.clips[0].src, draft.media.vocal.src);
       assert.equal(preview.clips[0].start, draft.lines[0].time);
     }
+    assert.equal(preview.duration, scope.M.songDuration(draft));
     assert.equal(JSON.stringify(draft), before);
   }
+  const outroDraft = JSON.parse(JSON.stringify(cases[0].draft));
+  outroDraft.duration = 60;
+  if (outroDraft.media) outroDraft.media.duration = 60;
+  outroDraft.lines.at(-1).end = 44.5;
+  const outroPreview = scope.starlightCasePreview(outroDraft);
+  assert.equal(outroPreview.duration, 60);
+  assert.equal(outroPreview.beatScore.rows.at(-1).end, 44.5);
 });

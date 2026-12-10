@@ -8332,13 +8332,23 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
         paintAll();
       }
       const start = segment?.start ?? 0;
-      const end = audio ? (segment.end ?? audio.duration) : duration;
+      const beatEnd = audio ? (segment.end ?? audio.duration) : duration;
       const now = hasTimedSong() ? (audio ? time : ((timedRow(activeLine)?.start || 0) + clockTime())) : (activeLine + Math.min(1, clockTime() / Math.max(0.5, duration)));
       progressTime = now;
       const totalDur = audio && segment.fullSong && Number.isFinite(audio.duration) ? Math.max(songTotalDuration(), audio.duration) : songTotalDuration();
+      const playsFullOutro = !!(audio && segment.fullSong && continueAfter && pacing === 'auto' && activeLine === lines().length - 1);
       updateProgressUi(now, totalDur);
-      if (time >= end) { finish(); return; }
-      const slot = time >= start && Number.isFinite(end) && end > start ? Math.floor(slotCount * (time-start)/(end-start)) : -1;
+      if (time >= beatEnd) {
+        if (playsFullOutro && beatEnd < totalDur - 0.15) {
+          focusSlot(-1);
+          if (audio.ended || time >= totalDur - 0.05) { finish(); return; }
+          frame = window.requestAnimationFrame(tick);
+          return;
+        }
+        finish();
+        return;
+      }
+      const slot = time >= start && time < beatEnd && Number.isFinite(beatEnd) && beatEnd > start ? Math.floor(slotCount * (time-start)/(beatEnd-start)) : -1;
       focusSlot(slot);
       frame = window.requestAnimationFrame(tick);
     }
@@ -8409,6 +8419,14 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       else paintAll();
       return;
     }
+    if (performance && hasTimedSong()) {
+      if (progressTime >= songTotalDuration() - 0.15) {
+        activeLine = 0;
+        progressTime = 0;
+      }
+      playLine(true, progressTime);
+      return;
+    }
     playLine(performance);
   }
   function changeLine(index, autoplay) {
@@ -8476,7 +8494,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       else { activeLine = lineIndex; playLine(false); }
       return;
     }
-    if (action === 'performance') { stop(); performance = true; activeLine = 0; progressTime = hasTimedSong() ? (timedRow(0)?.start || 0) : 0; seeking = false; paintAll(); return; }
+    if (action === 'performance') { stop(); performance = true; activeLine = 0; progressTime = 0; seeking = false; paintAll(); return; }
     if (action === 'edit') { stop(); performance = false; seeking = false; paintAll(); return; }
     if (action === 'map') { stop(); if (typeof S.navigate === 'function') S.navigate('map'); return; }
     if (action === 'teacher') { document.getElementById('open-teacher')?.click(); return; }
@@ -8484,7 +8502,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     if (action === 'previous') { changeLine(activeLine - 1, playing); return; }
     if (action === 'next') { changeLine(activeLine + 1, playing); return; }
     if (action === 'replay') { progressTime = hasTimedSong() ? (timedRow(activeLine)?.start || 0) : activeLine; playLine(performance, hasTimedSong() ? progressTime : undefined); return; }
-    if (action === 'restart') { activeLine = 0; progressTime = hasTimedSong() ? (timedRow(0)?.start || 0) : 0; playLine(true, hasTimedSong() ? progressTime : undefined); return; }
+    if (action === 'restart') { activeLine = 0; progressTime = 0; playLine(true, hasTimedSong() ? 0 : undefined); return; }
     if (action === 'complete') confirmComplete();
   }
   function handleInput(event) {

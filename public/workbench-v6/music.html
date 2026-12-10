@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261209f"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261210c"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -3466,6 +3466,10 @@ body.unified.music-studio .is-located{animation:wbLocatedPulse 2.4s ease-out 1;b
 .mover-line-issue{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 4px;padding:6px 10px;border-radius:8px;font-size:12.5px;line-height:1.4}
 .mover-line-issue.is-pending{background:#fff8ea;border:1px solid #f1cf92;color:#7a4b06}
 .mover-line-issue.is-error{background:#fff1f1;border:1px solid #f3b5b5;color:#9b1c1c}
+body.music-studio.stroke-system #dialog .correct-head,body.music-studio.stroke-system #dialog .correct-row{grid-template-columns:64px 178px minmax(0,1fr) 98px}
+.correct-row.is-outro-row{background:#f7f4fc;border-color:#d8cceb}
+.correct-row.is-outro-row .correct-num{font-size:11px;min-width:24px;color:#6c4fa1;font-weight:600}
+.lyricrow-outro{background:#f6f3fb!important;border-style:dashed!important;border-color:#d5c8ea!important;color:#6d6180}
 </style></head>
 <body data-unified-module="music" class="stroke-system music-studio">
   <div id="app"></div>
@@ -4036,14 +4040,20 @@ return {song,yoga,music,render,open};
     const emptyIdx=d.lines.findIndex(l=>!l.text.trim());
     if(emptyIdx>=0)return `第 ${emptyIdx+1} 句歌词不能为空，请在「校正歌词」中补充或删除该行。`;
     for(let i=0;i<d.lines.length;i++)if(!Number.isFinite(d.lines[i].time)||d.lines[i].time<0||d.lines[i].time>=songDuration(d)||(i&&d.lines[i].time<=d.lines[i-1].time))return `第 ${i+1} 句歌词时间点有误（需在 0–${songDuration(d)} 秒内递增），请在「校正歌词」中调整。`;
+    const last=d.lines[d.lines.length-1];
+    if(last.end!==undefined&&(!Number.isFinite(last.end)||last.end<=last.time||last.end>songDuration(d)))return `最后一句歌词的结束时间有误（需大于其起播时间且不超过 ${songDuration(d)} 秒），请在「校正歌词」中调整。`;
     return '';
   }
   function applyLyricCorrection(d,lines){
     const oldLines=d.lines||[],raw=Array.isArray(lines)?lines:[];
-    const hasExplicitSources=raw.some(item=>item&&Object.prototype.hasOwnProperty.call(item,'_sourceIndex'));
-    const sources=raw.map((item,i)=>hasExplicitSources?(Number.isInteger(item?._sourceIndex)&&item._sourceIndex>=0&&item._sourceIndex<oldLines.length?item._sourceIndex:null):(i<oldLines.length?i:null));
+    const hasOutroMarker=raw.length>=2&&!String(raw[raw.length-1]?.text||'').trim();
+    const outroRaw=hasOutroMarker?raw[raw.length-1]:null;
+    const lyricRaw=hasOutroMarker?raw.slice(0,-1):raw;
+    const outroTime=outroRaw?((outroRaw.time===''||outroRaw.time===null||outroRaw.time===undefined)?NaN:(Number.isFinite(Number(outroRaw.time))?Math.round(Number(outroRaw.time)*100)/100:NaN)):null;
+    const hasExplicitSources=lyricRaw.some(item=>item&&Object.prototype.hasOwnProperty.call(item,'_sourceIndex'));
+    const sources=lyricRaw.map((item,i)=>hasExplicitSources?(Number.isInteger(item?._sourceIndex)&&item._sourceIndex>=0&&item._sourceIndex<oldLines.length?item._sourceIndex:null):(i<oldLines.length?i:null));
     const next=JSON.parse(JSON.stringify(d));
-    next.lines=raw.map(item=>{
+    next.lines=lyricRaw.map(item=>{
       const copy=JSON.parse(JSON.stringify(item||{}));
       delete copy._sourceIndex;
       copy.text=String(copy.text||'');
@@ -4051,12 +4061,24 @@ return {song,yoga,music,render,open};
       return copy;
     });
     const error=lyricError(next);if(error)throw Error(error);
+    const dur=songDuration(next),lastIdx=next.lines.length-1;
+    if(hasOutroMarker&&(!Number.isFinite(outroTime)||outroTime<=next.lines[lastIdx].time||outroTime>dur)){
+      throw Error(`尾奏起点（最后一行时间）需大于最后一句歌词的起播时间，且不超过 ${dur} 秒。`);
+    }
+    const oldLastEnd=oldLines[oldLines.length-1]?.end;
     const countChanged=next.lines.length!==oldLines.length;
     for(let i=0;i<next.lines.length;i++){
       const src=sources[i];
       if(countChanged||src===null||!oldLines[src]||oldLines[src].time!==next.lines[i].time||(oldLines[src+1]?.time!==next.lines[i+1]?.time)){
         delete next.lines[i].audio;delete next.lines[i].end;
       }
+    }
+    if(hasOutroMarker&&outroTime<dur-0.05){
+      next.lines[lastIdx].end=outroTime;
+      if(oldLastEnd!==outroTime)delete next.lines[lastIdx].audio;
+    }else{
+      delete next.lines[lastIdx].end;
+      if(oldLastEnd!==undefined)delete next.lines[lastIdx].audio;
     }
     const oldToNew=new Map();
     sources.forEach((src,i)=>{if(src!==null&&!oldToNew.has(src))oldToNew.set(src,i);});
@@ -4104,7 +4126,7 @@ return {song,yoga,music,render,open};
       const beforeText=src!==null?(oldLines[src]?.text||''):'';
       if(beforeText.trim()!==next.lines[i].text.trim())changed.push(i);
     }
-    const timeChanged=countChanged||sources.some((src,i)=>src===null||oldLines[src]?.time!==next.lines[i].time);
+    const timeChanged=countChanged||sources.some((src,i)=>src===null||oldLines[src]?.time!==next.lines[i].time)||(oldLastEnd??null)!==(next.lines[lastIdx]?.end??null);
     if(!changed.length&&!timeChanged)return next;
     const existingReview=next.lyricReview||{};
     const review={placements:{},masks:{},plans:JSON.parse(JSON.stringify(existingReview.plans||{}))};
@@ -5835,9 +5857,12 @@ function syncCorrectionDraftFromDom(){
   dialog.querySelectorAll('[data-correct-line]').forEach(x=>{const idx=Number(x.dataset.correctLine);if(correctionRows[idx])correctionRows[idx].text=x.value;});
   dialog.querySelectorAll('[data-correct-time]').forEach(x=>{const idx=Number(x.dataset.correctTime),raw=x.value.trim();if(correctionRows[idx])correctionRows[idx].time=raw===''?NaN:Number(raw);});
 }
-function roundCorrectionTime(v,dur){
-  const max=Math.max(0,Number((dur-0.1).toFixed(1)));
+function roundCorrectionTime(v,dur,allowEnd=false){
+  const max=allowEnd?Math.max(0,Number(dur.toFixed(1))):Math.max(0,Number((dur-0.1).toFixed(1)));
   return Math.max(0,Math.min(max,Math.round(Number(v)*10)/10));
+}
+function isCorrectionOutroIndex(i){
+  return i===correctionRows.length-1&&correctionRows.length>1&&!String(correctionRows[i]?.text||'').trim();
 }
 function pushCorrectionUndo(){
   correctionUndoStack.push(clone(correctionRows));
@@ -5881,25 +5906,34 @@ function updateCorrectionSyncUI(){
 }
 function updateCorrectionValidation(){
   const dur=Number(M.songDuration(d).toFixed(1));
-  let outOfOrder=false;
+  let outOfOrder=false,hasOutro=false,lyricTotal=correctionRows.length;
   for(let i=0;i<correctionRows.length;i++){
     const r=correctionRows[i],prev=i>0?correctionRows[i-1]:null;
     const t=Number(r?.time),pt=prev?Number(prev.time):NaN;
     const orderBad=i>0&&Number.isFinite(t)&&Number.isFinite(pt)&&t<=pt;
     if(orderBad)outOfOrder=true;
-    const invalid=!String(r?.text||'').trim()||!Number.isFinite(t)||t<0||t>=dur||orderBad;
+    const outroRow=isCorrectionOutroIndex(i);
+    if(outroRow){hasOutro=true;lyricTotal=correctionRows.length-1;}
+    const invalid=outroRow?(!Number.isFinite(t)||t<=0||t>dur||orderBad):(!String(r?.text||'').trim()||!Number.isFinite(t)||t<0||t>=dur||orderBad);
     const rowEl=dialog.querySelector(`.correct-row[data-row-index="${i}"]`);
-    if(rowEl)rowEl.classList.toggle('is-invalid',invalid);
+    if(rowEl){
+      rowEl.classList.toggle('is-invalid',invalid);
+      rowEl.classList.toggle('is-outro-row',outroRow);
+      const numEl=rowEl.querySelector('.correct-num');
+      if(numEl)numEl.textContent=outroRow?'尾奏':String(i+1).padStart(2,'0');
+    }
   }
   const sortBtn=dialog.querySelector('[data-action="correct-sort"]');
   if(sortBtn){
     sortBtn.disabled=correctionRows.length<2;
     sortBtn.classList.toggle('is-active',outOfOrder);
   }
+  const outroBtn=dialog.querySelector('[data-action="correct-append-outro"]');
+  if(outroBtn)outroBtn.disabled=hasOutro;
   const undoBtn=dialog.querySelector('[data-action="correct-undo"]');
   if(undoBtn)undoBtn.disabled=!correctionUndoStack.length;
   const countEl=dialog.querySelector('[data-correct-count]');
-  if(countEl)countEl.textContent=`共 ${correctionRows.length} 行 · 整曲 ${dur} 秒 · 歌词框按 Enter 可在光标处拆分`;
+  if(countEl)countEl.textContent=`共 ${lyricTotal} 句歌词${hasOutro?' · 含尾奏终点':''} · 整曲 ${dur} 秒 · 歌词框按 Enter 可在光标处拆分`;
 }
 function tickCorrectionAudio(){
   if(!dialog.open||!dialog.classList.contains('correct-dialog')){correctionRafId=0;return;}
@@ -5957,20 +5991,24 @@ function mergeCorrectionRowUp(idx){
 function renderCorrectionRows(focusIndex,caretPos){
   const list=dialog.querySelector('[data-correct-rows]');if(!list)return;
   const dur=Number(M.songDuration(d).toFixed(1)),hasAudio=!!d.media?.vocal?.src,onlyOne=correctionRows.length<=1;
-  list.innerHTML=correctionRows.map((r,i)=>`<div class="correct-row" data-row-index="${i}">
+  list.innerHTML=correctionRows.map((r,i)=>{
+    const outroRow=isCorrectionOutroIndex(i),isLast=i===correctionRows.length-1&&correctionRows.length>1;
+    const placeholder=isLast?'留空表示上一句在此结束（后方为尾奏，无需填歌词）':'输入英文歌词';
+    return `<div class="correct-row${outroRow?' is-outro-row':''}" data-row-index="${i}">
     <div class="correct-lead">
-      <span class="correct-num" data-action="correct-select" data-index="${i}" title="设为打点目标行">${String(i+1).padStart(2,'0')}</span>
-      ${B('▶','correct-play','quiet small correct-play-btn',`data-index="${i}" title="试听本句片段" aria-label="试听第 ${i+1} 行"${hasAudio?'':' disabled'}`)}
+      <span class="correct-num" data-action="correct-select" data-index="${i}" title="设为打点目标行">${outroRow?'尾奏':String(i+1).padStart(2,'0')}</span>
+      ${B('▶','correct-play','quiet small correct-play-btn',`data-index="${i}" title="试听本句片段" aria-label="试听${outroRow?'尾奏部分':`第 ${i+1} 行`}"${hasAudio?'':' disabled'}`)}
     </div>
     <div class="correct-time-group">
-      ${B('−','correct-nudge','quiet small',`data-index="${i}" data-delta="-0.2" title="提前 0.2 秒" aria-label="第 ${i+1} 行提前 0.2 秒"`)}
-      <input type="number" step="0.1" min="0" max="${dur}" value="${Number.isFinite(r.time)?r.time:''}" data-correct-time="${i}" aria-label="第 ${i+1} 行起播秒数">
-      ${B('+','correct-nudge','quiet small',`data-index="${i}" data-delta="0.2" title="延后 0.2 秒" aria-label="第 ${i+1} 行延后 0.2 秒"`)}
-      ${B('⏱','correct-stamp','quiet small',`data-index="${i}" title="设为当前播放时间" aria-label="将第 ${i+1} 行设为当前播放时间"${hasAudio?'':' disabled'}`)}
+      ${B('−','correct-nudge','quiet small',`data-index="${i}" data-delta="-0.2" title="提前 0.2 秒" aria-label="${outroRow?'尾奏起点':'第 '+(i+1)+' 行'}提前 0.2 秒"`)}
+      <input type="number" step="0.1" min="0" max="${dur}" value="${Number.isFinite(r.time)?r.time:''}" data-correct-time="${i}" aria-label="${outroRow?'尾奏起点秒数':`第 ${i+1} 行起播秒数`}">
+      ${B('+','correct-nudge','quiet small',`data-index="${i}" data-delta="0.2" title="延后 0.2 秒" aria-label="${outroRow?'尾奏起点':'第 '+(i+1)+' 行'}延后 0.2 秒"`)}
+      ${B('⏱','correct-stamp','quiet small',`data-index="${i}" title="设为当前播放时间" aria-label="将${outroRow?'尾奏起点':`第 ${i+1} 行`}设为当前播放时间"${hasAudio?'':' disabled'}`)}
     </div>
-    <input type="text" value="${E(r.text)}" data-correct-line="${i}" placeholder="输入英文歌词" aria-label="第 ${i+1} 行歌词">
+    <input type="text" value="${E(r.text)}" data-correct-line="${i}" placeholder="${placeholder}" aria-label="${outroRow?'尾奏说明（可留空）':`第 ${i+1} 行歌词`}">
     <div class="correct-row-actions">${B('⤴','correct-merge-up','quiet small',`data-index="${i}" title="合并到上一行" aria-label="将第 ${i+1} 行合并到上一行"${i===0?' disabled':''}`)}${B('+','correct-insert','quiet small',`data-index="${i}" title="在光标处拆分或下方插行" aria-label="拆分第 ${i+1} 行或在下方插行"`)}${B('×','correct-remove','quiet small',`data-index="${i}" title="删除此行" aria-label="删除第 ${i+1} 行"${onlyOne?' disabled':''}`)}</div>
-  </div>`).join('');
+  </div>`;
+  }).join('');
   updateCorrectionValidation();
   updateCorrectionSyncUI();
   if(Number.isInteger(focusIndex)){
@@ -5986,9 +6024,13 @@ function renderCorrectionRows(focusIndex,caretPos){
 }
 function openLyricCorrection(){
   correctionRows=d.lines.map((l,i)=>({...clone(l),_sourceIndex:i}));
+  const last=d.lines[d.lines.length-1],dur=M.songDuration(d);
+  if(last&&Number.isFinite(last.end)&&last.end>last.time&&last.end<dur-0.05){
+    correctionRows.push({text:'',time:Number(last.end.toFixed(2)),_sourceIndex:null});
+  }
   correctionUndoStack=[];correctionCursor=0;correctionAuditionIndex=null;correctionAuditionEnd=null;correctionRate=1;correctionLastFocus=null;
   const audioSrc=d.media?.vocal?.src;
-  modal('校正歌词与时间轴',`<p class="notice">播放时可点 <strong>打点</strong> 一键对齐起播时间；在歌词框按 <strong>Enter</strong> 可在光标处拆分，行首按 <strong>Backspace</strong> 或点 <strong>⤴</strong> 可合并到上一行。</p>${audioSrc?`<div class="correct-player"><audio controls preload="metadata" data-correct-audio src="${E(audioSrc)}"></audio><div class="correct-sync-bar"><div class="correct-sync-left"><span class="correct-clock" data-correct-clock>0.0s</span>${B('1.0x','correct-rate','quiet small correct-rate-btn','title="切换 0.75 倍慢速试听"')}</div>${B('⏱ 打点第 1 行','correct-tap-next','primary small correct-tap-btn','title="将当前播放时间填入目标行并自动跳下一行（聚焦后可按空格连续打点）"')}</div></div>`:''}<div class="correct-head"><span>试听</span><span>起播时间(秒)</span><span>歌词（Enter 拆分）</span><span>操作</span></div><div class="correct-rows" data-correct-rows></div><div class="correct-toolbar"><div class="correct-toolbar-actions">${B('+ 添加一行','correct-append','quiet small')}${B('按时间排序','correct-sort','quiet small','title="按时间从早到晚排列并自动错开重叠时间点"')}${B('撤销','correct-undo','quiet small','disabled')}</div><small data-correct-count></small></div><p class="field-error" data-correct-error hidden role="alert"></p>`,B('取消','close')+B('应用校正','apply-correction','primary'),'correct-dialog');
+  modal('校正歌词与时间轴',`<p class="notice">播放时可点 <strong>打点</strong> 一键对齐起播时间；在歌词框按 <strong>Enter</strong> 可在光标处拆分，行首按 <strong>Backspace</strong> 或点 <strong>⤴</strong> 可合并到上一行。最后一行留空可作为最后一句歌词的结束点（后方为纯音乐尾奏），无需填写歌词。</p>${audioSrc?`<div class="correct-player"><audio controls preload="metadata" data-correct-audio src="${E(audioSrc)}"></audio><div class="correct-sync-bar"><div class="correct-sync-left"><span class="correct-clock" data-correct-clock>0.0s</span>${B('1.0x','correct-rate','quiet small correct-rate-btn','title="切换 0.75 倍慢速试听"')}</div>${B('⏱ 打点第 1 行','correct-tap-next','primary small correct-tap-btn','title="将当前播放时间填入目标行并自动跳下一行（聚焦后可按空格连续打点）"')}</div></div>`:''}<div class="correct-head"><span>试听</span><span>起播时间(秒)</span><span>歌词（最后一行可留空表尾奏）</span><span>操作</span></div><div class="correct-rows" data-correct-rows></div><div class="correct-toolbar"><div class="correct-toolbar-actions">${B('+ 添加一行','correct-append','quiet small')}${B('+ 添加尾奏终点','correct-append-outro','quiet small','title="在末尾增加一个空时间点，用来标记最后一句歌词结束、之后为纯音乐尾奏"')}${B('按时间排序','correct-sort','quiet small','title="按时间从早到晚排列并自动错开重叠时间点"')}${B('撤销','correct-undo','quiet small','disabled')}</div><small data-correct-count></small></div><p class="field-error" data-correct-error hidden role="alert"></p>`,B('取消','close')+B('应用校正','apply-correction','primary'),'correct-dialog');
   renderCorrectionRows();
   const audio=dialog.querySelector('[data-correct-audio]');
   if(audio){
@@ -6483,7 +6525,7 @@ function questionReview(q){return M.questionNeedsRefresh(d,q)?`<section class="g
 function openPlan(planStage){const conditions=M.creationConditions(d.creationConditions);window.WBLessonPlan.open(window.WBLessonPlan.music(d,{stages:M.selectedStageIds(d).map(S),goals:M.goalItems(conditions),age:conditions.age}),{section:planStage});}
 function generationNotice(q){return M.questionNeedsRefresh(d,q)?'<p class="generation-state stale" role="status">歌词已校正，请重新核对选项与答案。</p>':q.generation?`<p class="generation-state" role="status">第 ${q.generation.revision} 版选项 · 演示，可继续编辑</p>`:'';}
 
-function song(){return preparationHead('歌曲准备','')+steps('song')+lyricReviewPanel()+songReplacementUndo()+pendingSongCard()+`<div class="two-col song-preparation"><section class="panel">${songPreparation()}</section><section class="panel"><div class="sectionhead"><h2>歌词与时间轴</h2>${chosenSong?B('校正歌词','correct','small'):''}</div>${chosenSong?player()+`<div class="lyriclist">${d.lines.map((l,i)=>`<div class="lyricrow" data-lyric="${i}"><span class="time">${time(l.time)}</span><span class="text">${E(l.text)}</span>${B('▶','line-play','small flat',`data-line="${i}" aria-label="演示第 ${i+1} 行播放"`)}</div>`).join('')}</div>`:'<div class="empty">从曲库选歌，或用 AI 创作新歌后，<br>在这里核对歌词与播放时间。</div>'}</section></div>`; }
+function song(){const lastLine=d.lines[d.lines.length-1],hasOutro=lastLine&&Number.isFinite(lastLine.end)&&lastLine.end<M.songDuration(d)-0.05;return preparationHead('歌曲准备','')+steps('song')+lyricReviewPanel()+songReplacementUndo()+pendingSongCard()+`<div class="two-col song-preparation"><section class="panel">${songPreparation()}</section><section class="panel"><div class="sectionhead"><h2>歌词与时间轴</h2>${chosenSong?B('校正歌词','correct','small'):''}</div>${chosenSong?player()+`<div class="lyriclist">${d.lines.map((l,i)=>`<div class="lyricrow" data-lyric="${i}"><span class="time">${time(l.time)}</span><span class="text">${E(l.text)}</span>${B('▶','line-play','small flat',`data-line="${i}" aria-label="演示第 ${i+1} 行播放"`)}</div>`).join('')}${hasOutro?`<div class="lyricrow lyricrow-outro"><span class="time">${time(lastLine.end)}</span><span class="text">纯音乐尾奏（无歌词 · 至 ${time(M.songDuration(d))}）</span></div>`:''}</div>`:'<div class="empty">从曲库选歌，或用 AI 创作新歌后，<br>在这里核对歌词与播放时间。</div>'}</section></div>`; }
 function typePage(){
   const selected=M.selectedStageIds(d),subtitles={hunter:'听词与组句',mover:'动作与节拍',echo:'遮词补唱',studio:'分组演唱'};
   return preparationHead('选择活动','')+steps('type')+`<section class="panel activity-selection-panel" aria-labelledby="activity-selection-title"><div class="sectionhead"><div><h2 id="activity-selection-title">选择本课活动</h2></div><div class="row"><span class="activity-selection-count" role="status">已选 ${selected.length} 项</span>${B(selected.length===M.stages.length?'取消全选':'全选','select-all-activities','small flat')}</div></div><fieldset class="activity-selection-list"><legend class="sr-only">本课活动，可多选</legend>${M.stages.map(s=>`<article class="activity-option ${selected.includes(s.id)?'is-selected':''}"><header class="activity-option-heading"><div><h3 id="activity-name-${s.id}">${s.name}</h3><span class="activity-subtitle">${subtitles[s.id]}</span></div><label class="activity-include"><input type="checkbox" data-change="activity-selection" value="${s.id}" ${selected.includes(s.id)?'checked':''} aria-labelledby="activity-name-${s.id}" aria-describedby="activity-intro-${s.id}"><span>加入本课</span></label></header><button type="button" class="activity-scene-trigger" data-action="activity-demo" data-stage="${s.id}" aria-label="播放${s.name}演示">${window.WBActivityDemo.thumbnail(s.id,{character:M.moverCharacter(d)})}</button><p class="activity-intro" id="activity-intro-${s.id}">${s.purpose}</p></article>`).join('')}</fieldset><div class="activity-selection-summary" role="status">${selected.length?`<strong>本课顺序</strong><ol aria-label="本课活动顺序">${selected.map(id=>`<li>${E(S(id).name)}</li>`).join('')}</ol>`:'<p class="field-error">请选择至少一个活动，再进入编辑。</p>'}</div></section>`;
@@ -7232,7 +7274,7 @@ function starlightCasePreview(draft) {
   const clips = draft.lines.map((line, i) => line.audio?.src && line.audio.kind === 'song-vocal'
     ? {src:line.audio.src, start:0, end:null} : window.WBLyricAudio.excerpt(draft, {line:i}));
   return {
-    title:draft.title, name:draft.activityName || draft.title, lines, questions, actions, instruments, tracks, clips,
+    title:draft.title, name:draft.activityName || draft.title, duration:M.songDuration(draft), lines, questions, actions, instruments, tracks, clips,
     beatScore:{count:draft.beatCount,bpm:draft.bpm,rows:draft.lines.map((line,i)=>({start:line.time,end:line.end??draft.lines[i+1]?.time??M.songDuration(draft),slots:M.beatSlots(draft,i)}))},
     state:{composer, echo:{masks, firstLetter:true, mode:'prepare', current:0}, star:{roles, assignments, current:0, mirror:true, source:'teacher'}},
     playLine(row, callbacks) {
@@ -7335,7 +7377,7 @@ function openStarlightPreview(data){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
     if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
     const route=frame.starlightCase?.resumeState?.lastRoute||(selected.length===1?gameRoutes[selected[0]]:'map');
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','20261209e');
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','20261210c');
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
@@ -7577,7 +7619,7 @@ case 'correct-nudge':{
   const idx=Number(el.dataset.index),delta=Number(el.dataset.delta),dur=M.songDuration(d);
   if(!correctionRows[idx])break;
   const cur=Number.isFinite(Number(correctionRows[idx].time))?Number(correctionRows[idx].time):0;
-  const nextVal=roundCorrectionTime(cur+delta,dur);
+  const nextVal=roundCorrectionTime(cur+delta,dur,isCorrectionOutroIndex(idx));
   correctionRows[idx].time=nextVal;correctionCursor=idx;
   const input=dialog.querySelector(`[data-correct-time="${idx}"]`);
   if(input)input.value=String(nextVal);
@@ -7588,7 +7630,7 @@ case 'correct-stamp':{
   syncCorrectionDraftFromDom();pushCorrectionUndo();
   const idx=Number(el.dataset.index),audio=dialog.querySelector('[data-correct-audio]'),dur=M.songDuration(d);
   if(!correctionRows[idx]||!audio)break;
-  const t=roundCorrectionTime(audio.currentTime||0,dur);
+  const t=roundCorrectionTime(audio.currentTime||0,dur,isCorrectionOutroIndex(idx));
   correctionRows[idx].time=t;correctionCursor=idx;
   const input=dialog.querySelector(`[data-correct-time="${idx}"]`);
   if(input)input.value=String(t);
@@ -7600,7 +7642,7 @@ case 'correct-tap-next':{
   const audio=dialog.querySelector('[data-correct-audio]'),dur=M.songDuration(d);
   if(!audio||!correctionRows.length)break;
   const idx=Math.max(0,Math.min(correctionCursor,correctionRows.length-1));
-  const t=roundCorrectionTime(audio.currentTime||0,dur);
+  const t=roundCorrectionTime(audio.currentTime||0,dur,isCorrectionOutroIndex(idx));
   correctionRows[idx].time=t;
   const input=dialog.querySelector(`[data-correct-time="${idx}"]`);
   if(input)input.value=String(t);
@@ -7624,6 +7666,23 @@ case 'correct-append':{
   renderCorrectionRows(correctionRows.length-1);
   break;
 }
+case 'correct-append-outro':{
+  syncCorrectionDraftFromDom();
+  const lastIdx=correctionRows.length-1;
+  if(isCorrectionOutroIndex(lastIdx)){
+    correctionCursor=lastIdx;
+    dialog.querySelector(`[data-correct-time="${lastIdx}"]`)?.focus();
+    updateCorrectionSyncUI();
+    break;
+  }
+  pushCorrectionUndo();
+  const lastT=Number(correctionRows.at(-1)?.time)||0,dur=M.songDuration(d),nextT=roundCorrectionTime((lastT+dur)/2,dur,true);
+  correctionRows.push({text:'',time:nextT,_sourceIndex:null});
+  correctionCursor=correctionRows.length-1;
+  renderCorrectionRows();
+  dialog.querySelector(`[data-correct-time="${correctionCursor}"]`)?.focus();
+  break;
+}
 case 'correct-remove':{
   if(correctionRows.length<=1)break;
   syncCorrectionDraftFromDom();pushCorrectionUndo();
@@ -7635,7 +7694,7 @@ case 'correct-remove':{
 case 'correct-sort':{
   if(correctionRows.length<2)break;
   syncCorrectionDraftFromDom();pushCorrectionUndo();
-  const dur=M.songDuration(d),maxT=Math.max(0,Number((dur-0.1).toFixed(1)));
+  const dur=M.songDuration(d),maxT=Math.max(0,Number((dur-0.1).toFixed(1))),endMax=Math.max(0,Number(dur.toFixed(1)));
   correctionRows.sort((a,b)=>{
     const ta=Number(a?.time),tb=Number(b?.time);
     const fa=Number.isFinite(ta),fb=Number.isFinite(tb);
@@ -7646,9 +7705,10 @@ case 'correct-sort':{
   });
   let prev=-0.1;
   for(let i=0;i<correctionRows.length;i++){
+    const allowEnd=isCorrectionOutroIndex(i),rowMax=allowEnd?endMax:maxT;
     const raw=Number(correctionRows[i]?.time);
-    const base=Number.isFinite(raw)?roundCorrectionTime(raw,dur):roundCorrectionTime(prev+0.5,dur);
-    const next=Math.min(maxT,Math.max(base,Math.round((prev+0.1)*10)/10));
+    const base=Number.isFinite(raw)?roundCorrectionTime(raw,dur,allowEnd):roundCorrectionTime(prev+0.5,dur,allowEnd);
+    const next=Math.min(rowMax,Math.max(base,Math.round((prev+0.1)*10)/10));
     correctionRows[i].time=next;prev=next;
   }
   renderCorrectionRows();

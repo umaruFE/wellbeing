@@ -521,11 +521,26 @@
         });
         await api.request(path + '/music', {method:'POST', signal, timeout:55000});
         const deadline = Date.now() + 15 * 60 * 1000;
+        let transientPollErrors = 0;
         for (;;) {
           if (Date.now() > deadline) throw Error('整曲音频生成超时，请稍后重试。');
           await new Promise(resolve => setTimeout(resolve, 2500));
           signal?.throwIfAborted();
-          const {data: audio} = await api.request(path + '/music?review=1', {signal, timeout:45000});
+          let audio;
+          try {
+            ({data: audio} = await api.request(path + '/music?review=1', {signal, timeout:45000}));
+            transientPollErrors = 0;
+          } catch (pollError) {
+            if (signal?.aborted) throw pollError;
+            const statusText = String(pollError?.status || pollError?.message || '');
+            const fatal = /\b(400|401|403|404|409)\b/.test(statusText);
+            if (!fatal && ++transientPollErrors <= 6) {
+              emitProgress({ stage: 'reconnecting', attempt, message: '网络短暂波动，正在重新连接后台生成任务…' });
+              await new Promise(resolve => setTimeout(resolve, 3000));
+              continue;
+            }
+            throw pollError;
+          }
           if (audio?.status === 'rejected' && attempt < 2) break;
           if (audio?.status === 'error' || audio?.status === 'rejected') throw Error(audio.error);
           const review = audio?.status === 'needs_review' && audio.review;
