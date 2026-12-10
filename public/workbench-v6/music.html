@@ -6276,14 +6276,14 @@ async function generateSong(repeat=false,retryRecording=false) {
     const demoLines=(demoTpl.best.lines||[]).map(l=>({text:l.text}));
     const demoTargets=Array.isArray(demoTpl.best.teachingTargets)&&demoTpl.best.teachingTargets.length?demoTpl.best.teachingTargets:M.goalItems(conditions);
     const vocalSrc=demoTpl.best.media?.vocal?.src||demoTpl.best.backendAudio?.vocal||'';
-    await wait(1400);
+    await wait(22000);
     if(!alive())return;
     updateCreationWaitingUI({
       stage:'composing',
       message:'歌名与歌词已生成，AI 正在谱曲并合成原曲示唱…',
       lyricsData:{title:'Different Us',lines:demoLines,targetPatterns:demoTargets},
     });
-    await wait(2000);
+    await wait(38000);
     if(!alive())return;
     updateCreationWaitingUI({
       stage:'transcribing',
@@ -6292,7 +6292,7 @@ async function generateSong(repeat=false,retryRecording=false) {
       backingStarted:true,
       backingPhase:'separating',
     });
-    await wait(1800);
+    await wait(32000);
     if(!alive())return;
     updateCreationWaitingUI({
       stage:'backing',
@@ -6300,7 +6300,7 @@ async function generateSong(repeat=false,retryRecording=false) {
       backingStarted:true,
       backingPhase:'uploading',
     });
-    await wait(1400);
+    await wait(20000);
     if(!alive())return;
     stopCreationTimer();
     const candidate=buildDifferentUsDemoCandidate(demoTpl,conditions,d.activityId);
