@@ -522,4 +522,9 @@ test('Different Us demo mode hides original template, generates blank placements
   assert.equal(normalCtx.isDifferentUsDemoMode(), false);
   assert.equal(normalCtx.visiblePersonalWorks().length, 1);
   assert.equal(normalCtx.visiblePersonalWorks()[0].activityId, 'orig-23');
+
+  // Startup loads run in parallel and activity covers use session cache.
+  assert.match(appCode, /const casePromise=caseLibrary\?\.load\(\);\s*try\{\s*const next=await musicBackend\.load/);
+  const workbenchApi = readFileSync(new URL('../public/workbench-v6/workbench-api.js', import.meta.url), 'utf8');
+  assert.match(workbenchApi, /wb-activity-cover-cache-v1/);
 });

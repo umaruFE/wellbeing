@@ -174,6 +174,35 @@
     throw new Error('配图生成尚未完成，请稍后重试。');
   }
 
+  const coverCacheKey = 'wb-activity-cover-cache-v1';
+  const coverCache = (() => {
+    const map = new Map();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(coverCacheKey) || '{}');
+      if (saved && typeof saved === 'object') {
+        for (const [k, v] of Object.entries(saved)) if (typeof v === 'string') map.set(k, v);
+      }
+    } catch { /* sessionStorage optional */ }
+    return map;
+  })();
+  function persistCoverCache() {
+    try {
+      while (coverCache.size > 200) coverCache.delete(coverCache.keys().next().value);
+      sessionStorage.setItem(coverCacheKey, JSON.stringify(Object.fromEntries(coverCache)));
+    } catch { /* sessionStorage optional */ }
+  }
+  function getCachedCover(key) { return coverCache.get(key) || ''; }
+  function setCachedCover(key, url) {
+    if (!key || !url || coverCache.get(key) === url) return;
+    coverCache.set(key, url);
+    persistCoverCache();
+  }
+  function evictCoverCache(key) {
+    if (!key || !coverCache.has(key)) return;
+    coverCache.delete(key);
+    persistCoverCache();
+  }
+
   // A card can disappear while a cover is rendering (search, tabs or navigation).
   // Bind each subscription to its element, and leave the original card usable.
   function cover(moduleId, id, scope) {
@@ -185,9 +214,17 @@
   }
   if (!offline && window.customElements && !window.customElements.get('wb-activity-cover')) {
     class ActivityCover extends HTMLElement {
+      cacheKey() {
+        return `${this.dataset.module || ''}:${this.dataset.wbCoverKind || 'work'}:${this.dataset.wbCoverId || ''}`;
+      }
       connectedCallback() {
         if (this.observer || this.controller) return;
         this.style.display = 'contents';
+        const cached = getCachedCover(this.cacheKey());
+        if (cached && mediaUrl(cached)) {
+          this.showImage(cached, null, true);
+          return;
+        }
         if (typeof IntersectionObserver === 'undefined') { this.subscribe(); return; }
         this.observer = new IntersectionObserver(entries => {
           if (entries.some(entry => entry.isIntersecting)) {
@@ -207,6 +244,8 @@
       async subscribe(retry = false) {
         this.controller?.abort();
         this.retryButton?.remove();
+        const key = this.cacheKey();
+        if (retry) evictCoverCache(key);
         const controller = this.controller = new AbortController();
         try {
           const { watchActivityCover } = await import('/activity-cover-client.mjs');
@@ -214,24 +253,41 @@
           const target = { moduleId: this.dataset.module, id: this.dataset.wbCoverId, scope: this.dataset.wbCoverKind };
           await watchActivityCover(target, result => {
             if (controller.signal.aborted) return;
-            if (result.status === 'ready' && mediaUrl(result.url)) this.showImage(result.url, controller.signal);
+            if (result.status === 'ready' && mediaUrl(result.url)) {
+              setCachedCover(key, result.url);
+              this.showImage(result.url, controller.signal, false);
+            }
             if (result.status === 'failed') this.showRetry();
           }, { request, signal: controller.signal, retry });
         } catch {
           if (!controller.signal.aborted) this.showRetry();
         }
       }
-      showImage(url, signal) {
+      showImage(url, signal, instant = false) {
+        const key = this.cacheKey();
         const image = new Image();
         image.alt = '';
         image.dataset.wbGeneratedCover = '';
-        image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;z-index:3;pointer-events:none;border-radius:inherit';
-        image.onload = () => {
-          if (signal.aborted || !this.isConnected) return;
+        image.style.cssText = `position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;z-index:3;pointer-events:none;border-radius:inherit;opacity:${instant ? 1 : 0};transition:opacity 180ms ease`;
+        if (instant) {
           if (getComputedStyle(this.parentElement).position === 'static') this.parentElement.style.position = 'relative';
           this.replaceChildren(image);
+          image.onerror = () => {
+            if (!this.isConnected) return;
+            evictCoverCache(key);
+            this.replaceChildren();
+            this.subscribe(false);
+          };
+          image.src = url;
+          return;
+        }
+        image.onload = () => {
+          if (signal?.aborted || !this.isConnected) return;
+          if (getComputedStyle(this.parentElement).position === 'static') this.parentElement.style.position = 'relative';
+          this.replaceChildren(image);
+          requestAnimationFrame(() => { image.style.opacity = '1'; });
         };
-        image.onerror = () => { if (!signal.aborted) this.showRetry(); };
+        image.onerror = () => { if (!signal?.aborted) this.showRetry(); };
         image.src = url;
       }
       showRetry() {

@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261210c"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=20261210g"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261210c"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -5564,7 +5564,7 @@ const caseEntries=()=>caseLibrary?.items??L.presets;
 const pendingMusicDraft=id=>L.load(localStorage,WORKS,KEY).items.find(item=>item.activityId===id);
 function syncMusicBackend(){return musicBackend?.flush(pendingMusicDraft)??Promise.resolve(true);}
 async function startMusicBackend(){
- await caseLibrary?.load();
+ const casePromise=caseLibrary?.load();
  try{
   const next=await musicBackend.load(works.items);
   const readOnly=musicBackend.readOnly;
@@ -5572,6 +5572,7 @@ async function startMusicBackend(){
   works=L.normalize({...works,items:next,lastId:next.some(item=>item.activityId===works.lastId)?works.lastId:next[0]?.activityId||null});
   if(!readOnly){localStorage.setItem(WORKS,JSON.stringify(works));await syncMusicBackend();}
  }catch(e){libraryError=e.message;if(musicBackend.readOnly)works=L.normalize({...works,items:[],lastId:null});}
+ await casePromise;
  render();if(!libraryError)openRequestedWork();
 }
 function openRequestedWork(){

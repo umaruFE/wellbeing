@@ -41,6 +41,8 @@ export function IntegratedModuleHost() {
     setWorkLaunches({ ...workLaunches, [active]: { key: location.key, search: '&' + target.toString() } });
   }
   const [status, setStatus] = useState({});
+  const statusRef = useRef(status);
+  statusRef.current = status;
   const [attempt, setAttempt] = useState({});
   const [notice, setNotice] = useState('');
   const [yogaLeaveTarget, setYogaLeaveTarget] = useState(null);
@@ -251,7 +253,8 @@ export function IntegratedModuleHost() {
       if (event.origin === window.location.origin && event.data?.type === 'wellbeing:request-language') {
         const id = event.data.module;
         if (Object.hasOwn(INTEGRATED_MODULES, id) && frames.current[id]?.contentWindow === event.source) {
-          loaded(id);
+          if (statusRef.current[id] === 'ready') setFrameLanguage(frames.current[id], language);
+          else loaded(id);
         }
         return;
       }
@@ -290,33 +293,25 @@ export function IntegratedModuleHost() {
           <iframe
             key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
-            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261210f' : id === 'doodle' ? '&v=a6e26d877b85' : ''}${id === 'music' && params.get('demo') !== null ? '&demo=' + encodeURIComponent(params.get('demo')) : ''}${workLaunches[id]?.search || ''}`}
+            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261210g' : id === 'doodle' ? '&v=a6e26d877b85' : ''}${id === 'music' && params.get('demo') !== null ? '&demo=' + encodeURIComponent(params.get('demo')) : ''}${workLaunches[id]?.search || ''}`}
             title={moduleTitle(id)}
             allow={id === 'move-match' ? "camera; fullscreen 'none'" : id === 'speak' ? "microphone; fullscreen 'none'" : "fullscreen 'none'"}
             onLoad={() => loaded(id)}
           />
-          {status[id] !== 'ready' && (
-            <div className="integrated-module-status" role={status[id] === 'error' ? 'alert' : undefined}>
-              {status[id] === 'error' ? (
-                <>
-                  <h2>{t('workbench.openFailed', { module: moduleTitle(id) })}</h2>
-                  <p>{t('workbench.recovery')}</p>
-                  <button type="button" data-wb-button="primary" onClick={() => retry(id)}>{t('workbench.reload')}</button>
-                </>
-              ) : (
-                <PageLoading label={t('workbench.opening', { module: moduleTitle(id) })} />
-              )}
-              <button type="button" data-wb-button="secondary" onClick={() => navigate('/')}>{t('workbench.back')}</button>
-            </div>
-          )}
         </dialog>
       ))}
-      {!scope && active && (
-        <div className="integrated-module-status" role={scopeError ? 'alert' : undefined}>
+      {active && (!scope || !ready) && (
+        <div className="integrated-module-status" role={scopeError || (scope && status[active] === 'error') ? 'alert' : undefined}>
           {scopeError ? (
             <>
               <h2>{t('workbench.storageError')}</h2>
               <p>{t('workbench.storageHelp')}</p>
+            </>
+          ) : scope && status[active] === 'error' ? (
+            <>
+              <h2>{t('workbench.openFailed', { module: moduleTitle(active) })}</h2>
+              <p>{t('workbench.recovery')}</p>
+              <button type="button" data-wb-button="primary" onClick={() => retry(active)}>{t('workbench.reload')}</button>
             </>
           ) : (
             <PageLoading label={t('workbench.opening', { module: moduleTitle(active) })} />
