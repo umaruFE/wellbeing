@@ -16,7 +16,10 @@ function useInitialLyrics(){
   return;
  }
  const next=M.setSongLines(draft,lines.map(text=>({text})));
- next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
+ const melodyTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||'';
+ if(!next.songTitle||!/[a-z]/i.test(next.songTitle)||/[\u4e00-\u9fff]/.test(next.songTitle)||(melodyTitle&&next.songTitle.trim().toLowerCase()===melodyTitle.trim().toLowerCase())){
+  next.songTitle=M.songTitle({...next,songTitle:''});
+ }
  enterSongRehearsal(next);
 }
 
@@ -27,7 +30,7 @@ function enterSongRehearsal(next){
 
 function reviewInitialLyrics(next,source,errorMessage){
  const melody=M.melodies.find(item=>item.id===draft.melodyId);
- const context=[melody?.chineseTitle,draft.settings.theme,...M.languageGoals(draft.settings)].filter(Boolean).map(E).join(' · ');
+ const context=[melody?.title,draft.settings.theme,...M.languageGoals(draft.settings)].filter(Boolean).map(E).join(' · ');
  ui.generation={draftId:draft.id,revision:draft.revision,candidate:next};
  dialog(source==='ai'?'核对 AI 生成的歌词':'核对内置填词示例',
   `${errorMessage?`<p role="alert">AI 未能生成歌词。${E(errorMessage)} 下面是可直接使用的内置示例。</p>`:''}${context?`<p class="hint">${context}</p>`:''}<h3>${E(M.songTitle(next))}</h3>${next.lines.map(line=>`<p>${E(line.text)}</p>`).join('')}<p>候选词库：${next.words.map(word=>E(word.text)).join(' / ')}</p><p class="hint">采用后可逐句修改歌词、设置填空并试唱。</p>`,

@@ -16,8 +16,8 @@
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "918a83c4c0c3bfd25546bc31d734c882942ae2e2ea0050f8110738ad3406154b",
-      "bytes": 755776,
+      "sha256": "654d4ca27d024743f7a8c5036a32244af581eb32f602f8ea00b3f03349cf63da",
+      "bytes": 756335,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -131,14 +131,14 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "ab2777c490cfcd60cda3b5cee5c60fa4cad4c4c004eb4b4cf27111cb6478e078",
-          "bytes": 29324
+          "sha256": "e963eeece8f49b626a68aead51b673ec3ac510fbfbd2e242a420f6d16571bb81",
+          "bytes": 36155
         },
         {
           "file": "workbench-api.js",
           "source": "workbench-ui/workbench-api.js",
-          "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
-          "bytes": 18108
+          "sha256": "1a6ede86bd0abc0af3997b7d67329cf07267b515fc10b4816bfa963d9cf4c598",
+          "bytes": 20262
         }
       ]
     },
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97672706,
+    "bytesExcludingManifest": 97681697,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1411,14 +1411,14 @@
     {
       "file": "song-music-backend.js",
       "source": "workbench-ui/song-music-backend.js",
-      "sha256": "0667bfa6574c71db73f38c6171d9b8cbd691fd174ea439fa8ab4676efe69364b",
-      "bytes": 29877
+      "sha256": "e963eeece8f49b626a68aead51b673ec3ac510fbfbd2e242a420f6d16571bb81",
+      "bytes": 36155
     },
     {
       "file": "workbench-api.js",
       "source": "workbench-ui/workbench-api.js",
-      "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
-      "bytes": 18108
+      "sha256": "1a6ede86bd0abc0af3997b7d67329cf07267b515fc10b4816bfa963d9cf4c598",
+      "bytes": 20262
     },
     {
       "file": "yoga-course-scene.js",

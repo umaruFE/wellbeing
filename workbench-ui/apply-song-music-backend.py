@@ -831,11 +831,50 @@ case 'undo-beat-slots':if(beatArrangementUndo?.draft===d && JSON.stringify(d.pla
     return text
 
 
+def song_english_titles_and_blanks_model(text):
+    marker = '/* workbench-song-english-titles-model */'
+    if marker in text:
+        return text
+    text = replace(text, "text = String(text).replace(/_{5,}/g, '____');", "text = String(text).replace(/_{2,}/g, '____');")
+    text = replace(text, "if (!draft?.lines?.length) return '未命名歌曲';", "if (!draft?.lines?.length) return 'Untitled Song';")
+    text = replace(text, """  function songTitle(draft) {
+    return (typeof draft?.songTitle === 'string' && draft.songTitle.trim()) || exampleSongTitle(draft);
+  }""", """  function songTitle(draft) {
+    const value = typeof draft?.songTitle === 'string' ? draft.songTitle.trim() : '';
+    if (value && /[a-z]/i.test(value) && !/[\\u4e00-\\u9fff]/.test(value)) return value;
+    return exampleSongTitle(draft);
+  }""")
+    text = replace(text, "if (value.length > 80) fail('歌曲名称最多 80 个字符。');",
+                   "if (value.length > 80) fail('歌曲名称最多 80 个字符。');\n    if (!/[a-z]/i.test(value) || /[\\u4e00-\\u9fff]/.test(value)) fail('歌曲名称请使用英文。');")
+    return marker + text
+
+
+def song_english_titles_and_blanks_app(text):
+    marker = '/* workbench-song-english-titles-app */'
+    if marker in text:
+        return text
+    text = replace(text, "<strong>${E(m?.chineseTitle||'未选歌曲')}</strong>",
+                   "<strong>${E((draft.lines?.length||draft.songTitle)?M.songTitle(draft):(m?.title||'Select a song'))}</strong>")
+    text = replace(text, "const songName=id=>M.melodies.find(item=>item.id===id)?.chineseTitle||id||'未选歌曲';",
+                   "const songName=id=>M.melodies.find(item=>item.id===id)?.title||id||'未选歌曲';")
+    text = replace(text,
+                   "const melody=M.melodies.find(m=>m.id===d.melodyId),title=melody?.[chineseTitle&&(!minimal||activityLanguage()==='zh')?'chineseTitle':'title']||U('歌曲'),duration=d.melodyId?A.duration(d.melodyId):0;",
+                   "const melody=M.melodies.find(m=>m.id===d.melodyId),title=(d.lines?.length||d.songTitle)?M.songTitle(d):(melody?.title||'Song'),duration=d.melodyId?A.duration(d.melodyId):0;")
+    text = replace(text,
+                   "const title=E(M.melodies.find(m=>m.id===d.melodyId)?.[chineseTitle?'chineseTitle':'title']||'歌曲');",
+                   "const title=E((d.lines?.length||d.songTitle)?M.songTitle(d):(M.melodies.find(m=>m.id===d.melodyId)?.title||'Song'));")
+    text = replace(text,
+                   "<div class=\"track\"><strong>${E(M.melodies.find(m=>m.id===d.melodyId)?.[chineseTitle?'chineseTitle':'title']||'歌曲')}</strong>",
+                   "<div class=\"track\"><strong>${E((d.lines?.length||d.songTitle)?M.songTitle(d):(M.melodies.find(m=>m.id===d.melodyId)?.title||'Song'))}</strong>")
+    return marker + text
+
+
 def patch(module, document):
     marker = '/* workbench-song-music-backend */'
     if module == 'song':
         if marker not in document:
             document = script(document, 'song/model.js', lambda body: replace(body, "(image.kind === 'upload' &&", "(image.kind === 'remote' && !!window.WBSongMusicBackend?.resourceUrl(image.value)) ||\n       (image.kind === 'upload' &&"))
+        document = script(document, 'song/model.js', song_english_titles_and_blanks_model)
         document = script(document, 'song/audio.js', lambda body: body.replace(
             "function duration(id){if(['sunshine'", "function duration(id){if(!id)return 0;if(['sunshine'"))
         document = document.replace("请先准备歌词模板。", "先添加至少一句歌词。可以自己填写，也可以让系统生成。")
@@ -844,7 +883,7 @@ def patch(module, document):
         if 'WBExampleSearchText' not in document:
             document = script(document, 'song/app.js', lambda body: replace(body, "list.filter(({d})=>(!query||[d.title,",
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
-        return script(document, 'song/app.js', lambda body: case_removal(module, song_activity_language(body)))
+        return script(document, 'song/app.js', lambda body: song_english_titles_and_blanks_app(case_removal(module, song_activity_language(body))))
     if module == 'music':
         document = script(document, 'mover-prep-drag.js', lambda _: '\n' + (MUSIC_UI / 'mover-prep-drag.js').read_text())
         document = script(document,'model.js',lambda body: poppy_model(beat_model(body)))

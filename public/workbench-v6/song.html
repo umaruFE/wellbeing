@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=78af599e4296236d"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=ab2777c490cfcd60"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
+<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=1a6ede86bd0abc0a"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=e963eeece8f49b62"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -3916,7 +3916,7 @@ return {song,yoga,music,render,open};
 });
 
 </script>
-<script data-build-source="song/model.js">
+<script data-build-source="song/model.js">/* workbench-song-english-titles-model */
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -3987,7 +3987,7 @@ return {song,yoga,music,render,open};
   }
   function blank(wordIds = []) { return { id: uid('blank'), wordIds: wordIds.slice() }; }
   function line(text, choices = [], assigned = []) {
-    text = String(text).replace(/_{5,}/g, '____');
+    text = String(text).replace(/_{2,}/g, '____');
     return { id: uid('line'), text, blanks: Array.from({ length: countBlanks(text) }, (_, index) => blank(choices[index] || [])), instruments: assigned.slice() };
   }
   function activityCreatedAt(draft) {
@@ -4088,7 +4088,7 @@ return {song,yoga,music,render,open};
   // Local generation example only: the eventual AI response must return a
   // composition title together with its lyrics, independent of the melody.
   function exampleSongTitle(draft) {
-    if (!draft?.lines?.length) return '未命名歌曲';
+    if (!draft?.lines?.length) return 'Untitled Song';
     const content = [...draft.lines.map(item => item.text), ...(draft.words || []).map(item => item.text)].join(' ');
     if (/\b(duck|frog|bird|rabbit|fox|cat|dog|animal)\b/i.test(content)) return 'Hello, Animal Friends';
     if (/\b(feel|happy|calm|brave|sad|excited|worried)\b/i.test(content)) return 'Feel the Feeling';
@@ -4096,12 +4096,15 @@ return {song,yoga,music,render,open};
     return word ? 'Sing About ' + word.replace(/\b[a-z]/g, letter => letter.toUpperCase()) : "Let's Sing Together";
   }
   function songTitle(draft) {
-    return (typeof draft?.songTitle === 'string' && draft.songTitle.trim()) || exampleSongTitle(draft);
+    const value = typeof draft?.songTitle === 'string' ? draft.songTitle.trim() : '';
+    if (value && /[a-z]/i.test(value) && !/[\u4e00-\u9fff]/.test(value)) return value;
+    return exampleSongTitle(draft);
   }
   function updateSongTitle(draft, title) {
     if (typeof title !== 'string' || !title.trim()) fail('请填写歌曲名称。');
     const value = title.trim().replace(/\s+/g, ' ');
     if (value.length > 80) fail('歌曲名称最多 80 个字符。');
+    if (!/[a-z]/i.test(value) || /[\u4e00-\u9fff]/.test(value)) fail('歌曲名称请使用英文。');
     if (value === songTitle(draft)) return clone(draft);
     const result = clone(draft); result.songTitle = value;
     return organizationChanged(draft, result);
@@ -5447,7 +5450,7 @@ return {text,activityTitle};
 });
 
 </script>
-<script data-build-source="song/app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
+<script data-build-source="song/app.js">/* workbench-song-english-titles-app *//* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 (function(){'use strict';
 const V=window.WBVersions;
 const T=window.SongActivityThemes,AL=window.SongActivityLanguage;
@@ -6089,7 +6092,7 @@ function wordUsageText(id){return '整首共用 · 可填入任意空位';}
 function goalSummary(){return `<div class="goal-summary"><strong>语言目标</strong>${M.languageGoals(draft.settings).map(text=>`<span class="goal-pattern">${E(text)}</span>`).join('')}${B('调整目标','step','quiet small','data-step="1"')}</div>`;}
 function lineHealth(l){return `<small>${l.blanks.length?'共用整首词库':'齐唱句'}</small>`;}
 
-function workbench(){const l=row(),m=M.melodies.find(x=>x.id===draft.melodyId);return `<div class="activity-toolbar"><div class="song-summary"><span>♫</span><strong>${E(m?.chineseTitle||'未选歌曲')}</strong>${B('更换','library-open','quiet small')}</div><div class="activity-tools"><details class="audio-disclosure" ${ui.audioOpen?'open':''} data-remember="audioOpen"><summary>试听旋律</summary>${playerHTML()}</details>${B('管理本活动词卡','words','small')}${B(ui.previewOpen?'收起学生效果':'学生效果','preview-toggle','small',`aria-expanded="${!!ui.previewOpen}" aria-controls="inline-preview"`)}</div></div>${goalSummary()}<div class="workbench ${ui.previewOpen?'':'preview-hidden'}"><aside class="line-nav" aria-label="歌词行"><h3>歌词 · ${draft.lines.length} 句</h3>${draft.lines.map((line,i)=>B(`<b>${String(i+1).padStart(2,'0')}</b><div><strong>${E(line.text)}</strong>${lineHealth(line)}</div>`,'line',i===ui.row?'active':'',`data-index="${i}" aria-label="编辑第 ${i+1} 句" aria-current="${i===ui.row?'step':'false'}"`)).join('')}</aside><section class="panel editor-panel"><div class="panelhead"><h2>第 ${ui.row+1} 句</h2></div>${lyricPicker()}${candidateSection()}<details class="section optional-section" ${ui.instrumentsOpen?'open':''} data-remember="instrumentsOpen"><summary>乐器提示 <small>已选 ${l.instruments.length} / 3</small></summary><div class="words" style="margin-top:12px">${M.instruments.filter(i=>!i.legacy).map(t=>B(`<b>${E(t.emoji)}</b>${E(t.name)}`,'instrument',`instrument ${l.instruments.includes(t.id)?'selected':''}`,`data-id="${t.id}" aria-pressed="${l.instruments.includes(t.id)}"`)).join('')}</div></details><details class="section optional-section promptbox" ${ui.promptOpen?'open':''} data-remember="promptOpen"><summary>调整歌词</summary><div class="row">${B('当前句','scope',ui.scope==='line'?'small active':'small','data-scope="line"')}${B('整首歌','scope',ui.scope==='song'?'small active':'small','data-scope="song"')}<small>规则示例</small></div><textarea id="prompt" rows="2" placeholder="例如：让这句更简短，保留填词空位">${E(ui.prompt)}</textarea><div class="suggestions">${B('更简短','suggest','','data-prompt="更简短，保留填词空位"')}${B('更简单的英语','suggest','','data-prompt="更简单的英语，保留目标词"')}</div>${B('查看修改候选','propose','small')}</details></section>${ui.previewOpen?inlinePreview():''}</div>`;}
+function workbench(){const l=row(),m=M.melodies.find(x=>x.id===draft.melodyId);return `<div class="activity-toolbar"><div class="song-summary"><span>♫</span><strong>${E((draft.lines?.length||draft.songTitle)?M.songTitle(draft):(m?.title||'Select a song'))}</strong>${B('更换','library-open','quiet small')}</div><div class="activity-tools"><details class="audio-disclosure" ${ui.audioOpen?'open':''} data-remember="audioOpen"><summary>试听旋律</summary>${playerHTML()}</details>${B('管理本活动词卡','words','small')}${B(ui.previewOpen?'收起学生效果':'学生效果','preview-toggle','small',`aria-expanded="${!!ui.previewOpen}" aria-controls="inline-preview"`)}</div></div>${goalSummary()}<div class="workbench ${ui.previewOpen?'':'preview-hidden'}"><aside class="line-nav" aria-label="歌词行"><h3>歌词 · ${draft.lines.length} 句</h3>${draft.lines.map((line,i)=>B(`<b>${String(i+1).padStart(2,'0')}</b><div><strong>${E(line.text)}</strong>${lineHealth(line)}</div>`,'line',i===ui.row?'active':'',`data-index="${i}" aria-label="编辑第 ${i+1} 句" aria-current="${i===ui.row?'step':'false'}"`)).join('')}</aside><section class="panel editor-panel"><div class="panelhead"><h2>第 ${ui.row+1} 句</h2></div>${lyricPicker()}${candidateSection()}<details class="section optional-section" ${ui.instrumentsOpen?'open':''} data-remember="instrumentsOpen"><summary>乐器提示 <small>已选 ${l.instruments.length} / 3</small></summary><div class="words" style="margin-top:12px">${M.instruments.filter(i=>!i.legacy).map(t=>B(`<b>${E(t.emoji)}</b>${E(t.name)}`,'instrument',`instrument ${l.instruments.includes(t.id)?'selected':''}`,`data-id="${t.id}" aria-pressed="${l.instruments.includes(t.id)}"`)).join('')}</div></details><details class="section optional-section promptbox" ${ui.promptOpen?'open':''} data-remember="promptOpen"><summary>调整歌词</summary><div class="row">${B('当前句','scope',ui.scope==='line'?'small active':'small','data-scope="line"')}${B('整首歌','scope',ui.scope==='song'?'small active':'small','data-scope="song"')}<small>规则示例</small></div><textarea id="prompt" rows="2" placeholder="例如：让这句更简短，保留填词空位">${E(ui.prompt)}</textarea><div class="suggestions">${B('更简短','suggest','','data-prompt="更简短，保留填词空位"')}${B('更简单的英语','suggest','','data-prompt="更简单的英语，保留目标词"')}</div>${B('查看修改候选','propose','small')}</details></section>${ui.previewOpen?inlinePreview():''}</div>`;}
 function footer(){return `<footer class="footer unified-prep-footer" aria-label="备课操作"><div><div class="row">${B(ui.step===1?'← 返回活动库':'← 歌曲与目标',ui.step===1?'home':'step','quiet',ui.step===1?'':'data-step="1"')}<small id="dirty-label" role="status">${E(saveText())}</small></div><small id="song-save-message" role="alert">${E(storageError)}</small></div><div class="row">${publicationNote()}${ui.step===1&&!draft.lines.length?B('填写歌词','initial-lyrics','secondary'):''}${B('重试保存','save','',ui.saveState==='error'?'':'hidden')}${B('处理保存冲突','save-conflict','',ui.saveState==='conflict'?'':'hidden')}${ui.reviewReturn?reviewReturnHTML():ui.step===1?B(draft.lines.length?'进入编词与排练':songBackend?'AI 生成歌词':'生成填词示例',draft.lines.length?'step':'generate','primary',draft.lines.length?'data-step="2"':''):preparationFinishActions()}</div></footer>`;}
 function aiPromptFields(){return `<div class="ai-adjustment-body"><label for="prompt">调整要求</label><textarea id="prompt" aria-label="调整要求" rows="3" placeholder="${ui.scope==='song'?'例如：整首歌用更简单的英语，保留现有填空':'例如：让这句更简短，保留填词空位'}">${E(ui.prompt)}</textarea><div class="suggestions">${['更简短，保留填词空位','更简单的英语，保留目标词','唱起来更顺口'].map(text=>B(E(text),'suggest','small',`data-prompt="${E(text)}"`)).join('')}</div></div><p class="hint">先查看候选，确认采用后才更新歌词。</p>`;}
 function aiAdjustmentHTML(){return `<section class="ai-adjustment" id="ai-adjustment" aria-label="AI 调整歌词"><div class="row between"><h3>AI 调整 · 第 ${ui.row+1} 句</h3>${B('收起 AI 调整','ai-toggle','quiet small','data-icon-only="close"')}</div>${aiPromptFields()}<div class="ai-generate-row">${B('生成调整建议','propose','primary small')}</div></section>`;}
@@ -6437,7 +6440,10 @@ function useInitialLyrics(){
   return;
  }
  const next=M.setSongLines(draft,lines.map(text=>({text})));
- next.songTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||draft.title;
+ const melodyTitle=M.melodies.find(m=>m.id===draft.melodyId)?.title||'';
+ if(!next.songTitle||!/[a-z]/i.test(next.songTitle)||/[\u4e00-\u9fff]/.test(next.songTitle)||(melodyTitle&&next.songTitle.trim().toLowerCase()===melodyTitle.trim().toLowerCase())){
+  next.songTitle=M.songTitle({...next,songTitle:''});
+ }
  enterSongRehearsal(next);
 }
 
@@ -6448,7 +6454,7 @@ function enterSongRehearsal(next){
 
 function reviewInitialLyrics(next,source,errorMessage){
  const melody=M.melodies.find(item=>item.id===draft.melodyId);
- const context=[melody?.chineseTitle,draft.settings.theme,...M.languageGoals(draft.settings)].filter(Boolean).map(E).join(' · ');
+ const context=[melody?.title,draft.settings.theme,...M.languageGoals(draft.settings)].filter(Boolean).map(E).join(' · ');
  ui.generation={draftId:draft.id,revision:draft.revision,candidate:next};
  dialog(source==='ai'?'核对 AI 生成的歌词':'核对内置填词示例',
   `${errorMessage?`<p role="alert">AI 未能生成歌词。${E(errorMessage)} 下面是可直接使用的内置示例。</p>`:''}${context?`<p class="hint">${context}</p>`:''}<h3>${E(M.songTitle(next))}</h3>${next.lines.map(line=>`<p>${E(line.text)}</p>`).join('')}<p>候选词库：${next.words.map(word=>E(word.text)).join(' / ')}</p><p class="hint">采用后可逐句修改歌词、设置填空并试唱。</p>`,
@@ -6547,7 +6553,7 @@ function reviewLineEvidence(line,old){
 }
 function reviewSettingsEvidence(){
  const old=draft._publication?.draft;if(!old)return '';
- const songName=id=>M.melodies.find(item=>item.id===id)?.chineseTitle||id||'未选歌曲';
+ const songName=id=>M.melodies.find(item=>item.id===id)?.title||id||'未选歌曲';
  const fields=[['年龄','age'],['英语水平','level'],['参与人数','participants'],['主题','theme']];
  const rows=reviewDiffRow('活动名称',old.title,draft.title)+reviewDiffRow('歌曲名称',M.songTitle(old),M.songTitle(draft))+reviewDiffRow('旋律',songName(old.melodyId),songName(draft.melodyId))+fields.map(([label,key])=>reviewDiffRow(label,old.settings[key],draft.settings[key])).join('')+reviewDiffRow('语言目标',M.languageGoals(old.settings),M.languageGoals(draft.settings));
  return rows?`<article class="review-item"><div class="review-item-content"><strong>歌曲与教学目标</strong><div class="review-diff">${rows}</div></div>${B('定位编辑','review-fix','small',`data-target="${M.songTitle(old)!==M.songTitle(draft)?'song-title':'title'}"`)}</article>`:'';
@@ -6697,7 +6703,7 @@ function setSongPlaybackRate(value){
 function classroomPlayerHTML(d=draft,chineseTitle=false,teaching=false,classroom=false){
   if(!d||(!d.melodyId&&!teaching&&!classroom))return '';
   const minimal=teaching||classroom,vocal=songPlaybackMode()==='vocal',available=hasSongAudio(d.melodyId,songPlaybackMode()),disabled=available?'':'disabled';
-  const melody=M.melodies.find(m=>m.id===d.melodyId),title=melody?.[chineseTitle&&(!minimal||activityLanguage()==='zh')?'chineseTitle':'title']||U('歌曲'),duration=d.melodyId?A.duration(d.melodyId):0;
+  const melody=M.melodies.find(m=>m.id===d.melodyId),title=(d.lines?.length||d.songTitle)?M.songTitle(d):(melody?.title||'Song'),duration=d.melodyId?A.duration(d.melodyId):0;
   const playLabel=vocal&&!available?U('原曲示唱音频待接入'):available?(teaching?U('开始演唱'):U('播放歌曲')):U('伴奏音频待接入');
   const play=minimal?B(classroomControlIcon('play')+'<span class="teaching-label">'+playLabel+'</span>','play','primary classroom-player-play'+(teaching?' teaching-play':''),`${disabled} aria-label="${playLabel}" data-playing="false"`):B('▶','play','play',`${disabled} aria-label="${vocal?U('原曲示唱音频待接入'):available?U('播放伴奏示意'):U('伴奏音频待接入')}"`);
   const modes=minimal?'':`<div class="song-audio-modes unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','audio-mode',!vocal?'active':'',`data-mode="accompaniment" aria-pressed="${!vocal}"`)}${B('原曲示唱','audio-mode',vocal?'active':'',`data-mode="vocal" aria-pressed="${vocal}"`)}</div>`;
@@ -6713,11 +6719,11 @@ function playerHTML(d=draft,chineseTitle=false,teaching=false,classroom=false){
  if(ui.session||ui.prepView==='trial')return classroomPlayerHTML(d,chineseTitle,teaching,classroom);
   if(!d?.melodyId)return '';
   const vocal=songPlaybackMode()==='vocal',available=hasSongAudio(d.melodyId,songPlaybackMode()),disabled=available?'':'disabled';
-  const title=E(M.melodies.find(m=>m.id===d.melodyId)?.[chineseTitle?'chineseTitle':'title']||'歌曲');
+  const title=E((d.lines?.length||d.songTitle)?M.songTitle(d):(M.melodies.find(m=>m.id===d.melodyId)?.title||'Song'));
   const timeline=`<div class="timeline"><input type="range" id="audio-progress" min="0" max="${A.duration(d.melodyId)}" value="0" step=".1" aria-label="播放进度" ${disabled}><span class="time" id="audio-time">${vocal?'--:-- / --:--':'00:00 / '+formatTime(A.duration(d.melodyId))}</span></div>`;
   const settings=`<div class="player-settings" role="group" aria-label="播放设置"><div class="player-rate" role="group" aria-label="播放速度"><span class="player-setting-label">倍速</span><div class="player-rate-options">${[.5,.75,1,1.25,1.5].map(v=>B(`${v}×`,'audio-rate',`quiet small${ui.rate===v?' active':''}`,`data-rate="${v}" aria-label="播放速度 ${v} 倍" aria-pressed="${ui.rate===v}" ${disabled}`)).join('')}</div></div><label class="player-volume"><span class="player-setting-label">音量</span><input class="volume" id="audio-volume" type="range" min="0" max="1" step=".05" value="${ui.volume}" aria-label="音量" ${disabled}></label></div>`;
   if(isComposerPlayback())return `<div class="player song-player unified-player accompaniment-player" aria-label="伴奏播放器"><div class="accompaniment-transport">${B(window.WBUI.icon('play'),'play','play',`${disabled} aria-label="${available?'播放伴奏':'伴奏音频待接入'}"`)}<div class="accompaniment-track" title="${title}">${available?`<strong>${title}</strong>`:'<span role="status">伴奏音频待接入</span>'}</div>${timeline}<label class="accompaniment-rate"><select id="audio-rate" aria-label="播放速度" ${disabled}>${[.5,.75,1,1.25,1.5].map(v=>`<option value="${v}"${ui.rate===v?' selected':''}>${v}×</option>`).join('')}</select></label><label class="accompaniment-volume" title="音量">${window.WBUI.icon('volume')}<input class="volume" id="audio-volume" type="range" min="0" max="1" step=".05" value="${ui.volume}" aria-label="音量" ${disabled}></label></div></div>`;
-  return `<div class="player song-player unified-player" aria-label="歌曲播放器"><div class="player-main">${B('▶','play','play',`${disabled} aria-label="${vocal?'原曲示唱音频待接入':available?'播放伴奏示意':'伴奏音频待接入'}"`)}<div class="track"><strong>${E(M.melodies.find(m=>m.id===d.melodyId)?.[chineseTitle?'chineseTitle':'title']||'歌曲')}</strong>${!available?`<small>${vocal?'原曲示唱音频待接入':'伴奏音频待接入'}</small>`:''}</div><div class="song-audio-modes unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','audio-mode',!vocal?'active':'',`data-mode="accompaniment" aria-pressed="${!vocal}"`)}${B('原曲示唱','audio-mode',vocal?'active':'',`data-mode="vocal" aria-pressed="${vocal}"`)}</div></div><div class="player-controls">${timeline}${settings}</div>${vocal&&!available?'<p class="song-audio-notice" role="status">演唱模式播放原曲示唱，不随填词变化。当前尚无人声音频，可切回伴奏试唱。</p>':''}</div>`;
+  return `<div class="player song-player unified-player" aria-label="歌曲播放器"><div class="player-main">${B('▶','play','play',`${disabled} aria-label="${vocal?'原曲示唱音频待接入':available?'播放伴奏示意':'伴奏音频待接入'}"`)}<div class="track"><strong>${E((d.lines?.length||d.songTitle)?M.songTitle(d):(M.melodies.find(m=>m.id===d.melodyId)?.title||'Song'))}</strong>${!available?`<small>${vocal?'原曲示唱音频待接入':'伴奏音频待接入'}</small>`:''}</div><div class="song-audio-modes unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','audio-mode',!vocal?'active':'',`data-mode="accompaniment" aria-pressed="${!vocal}"`)}${B('原曲示唱','audio-mode',vocal?'active':'',`data-mode="vocal" aria-pressed="${vocal}"`)}</div></div><div class="player-controls">${timeline}${settings}</div>${vocal&&!available?'<p class="song-audio-notice" role="status">演唱模式播放原曲示唱，不随填词变化。当前尚无人声音频，可切回伴奏试唱。</p>':''}</div>`;
 }
 function scoreMelodyButton(index){
  const available=hasSongAudio(draft.melodyId);

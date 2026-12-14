@@ -186,13 +186,31 @@
     return { load, queue, flush, remove, idForDraft, idForWork, serverId: id => ids.get(id), get readOnly(){ return readOnly; }, get pending() { return pending.size > 0; }, get error() { return failure; } };
   }
 
+  function splitGoalItems(goals) {
+    const vocabulary = [], grammar = [];
+    for (const raw of list(goals)) {
+      const item = clean(raw);
+      if (!item) continue;
+      const hasPlaceholder = /\.\.\.|…|_{2,}/.test(item);
+      const hasCjk = /[\u4e00-\u9fff]/.test(item);
+      const words = item.split(/\s+/).filter(Boolean);
+      const hasSentencePunct = /[?!.。？!]/.test(item) && words.length >= 3;
+      if (!hasPlaceholder && !hasCjk && !hasSentencePunct && /[A-Za-z]/.test(item) && words.length <= 3) vocabulary.push(item);
+      else grammar.push(item);
+    }
+    return { vocabulary, grammar };
+  }
+
   function songInput(draft, model) {
     const settings = draft.settings || {};
     const melody = model.melodies.find(m => m.id === draft.melodyId);
+    const { vocabulary, grammar } = splitGoalItems(model.languageGoals(settings));
+    const mergedVocab = [...new Set([...list(settings.vocabulary).map(clean).filter(Boolean), ...vocabulary])];
+    const mergedGrammar = [...new Set([...list(settings.patterns).map(clean).filter(Boolean), ...grammar])];
     return {
       age: settings.age, level: settings.level, participants: settings.participants,
-      themes: settings.theme ? [settings.theme] : [], vocabulary: list(settings.vocabulary).join('，'),
-      grammar: model.languageGoals(settings).join('；'), melody: melody?.melodyType || melody?.title || '',
+      themes: settings.theme ? [settings.theme] : [], vocabulary: mergedVocab.join('，'),
+      grammar: mergedGrammar.join('；'), melody: melody?.melodyType || melody?.title || '',
     };
   }
 
@@ -213,18 +231,74 @@
     };
   }
 
+  const normalizeTitleKey = value => clean(value).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  function isValidGeneratedSongTitle(title, draft, model) {
+    if (!title || !/[a-z]/i.test(title) || /[\u4e00-\u9fff]/.test(title)) return false;
+    const key = normalizeTitleKey(title);
+    if (!key) return false;
+    const melody = model.melodies.find(m => m.id === draft.melodyId);
+    const forbidden = [
+      melody?.title, melody?.chineseTitle,
+      'Twinkle, Twinkle, Little Star', 'You Are My Sunshine', 'Edelweiss', "If You're Happy and You Know It",
+    ].map(normalizeTitleKey).filter(Boolean);
+    return !forbidden.includes(key);
+  }
+
+  function parseMinutes(minutes, duration) {
+    if (typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0) return minutes;
+    const match = String(duration || '').match(/\d+(?:\.\d+)?/);
+    if (!match) return undefined;
+    const value = Number(match[0]);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+
+  function normalizeTeachingPlan(rawPlan) {
+    if (!rawPlan || typeof rawPlan !== 'object') return null;
+    const english = clean(rawPlan.englishGoal) || clean(rawPlan.english);
+    const coreMetaphor = clean(rawPlan.coreMetaphor);
+    const rawWellbeing = clean(rawPlan.wellbeingGoal) || clean(rawPlan.wellbeing);
+    const wellbeing = coreMetaphor && rawWellbeing && !rawWellbeing.includes(coreMetaphor)
+      ? `${rawWellbeing}（核心隐喻：${coreMetaphor}）`
+      : rawWellbeing || coreMetaphor;
+    const steps = list(rawPlan.steps).map((step, index) => {
+      const minutes = parseMinutes(step?.minutes, step?.duration);
+      const content = clean(step?.content) || clean(step?.teacherGuide);
+      const prompt = clean(step?.prompt) || clean(step?.classroomPrompt);
+      return {
+        ...step,
+        title: clean(step?.title) || `环节 ${index + 1}`,
+        ...(minutes ? { minutes } : {}),
+        ...(clean(step?.duration) ? { duration: clean(step.duration) } : minutes ? { duration: `${minutes}分钟` } : {}),
+        content,
+        teacherGuide: content,
+        ...(prompt ? { prompt, classroomPrompt: prompt } : {}),
+      };
+    });
+    return {
+      ...rawPlan,
+      ...(english ? { english, englishGoal: english } : {}),
+      ...(wellbeing ? { wellbeing, wellbeingGoal: wellbeing } : {}),
+      materials: list(rawPlan.materials).map(clean).filter(Boolean),
+      steps,
+    };
+  }
+
   function applySongResult(model, draft, value) {
-    const title = clean(value?.title);
-    const lines = plainLines(value?.lines);
-    if (!title || !lines.length) throw Error('后台未返回歌曲名称和歌词。');
+    const rawTitle = clean(value?.title);
+    const lines = plainLines(value?.lines).map(text => text.replace(/_{2,}/g, '______'));
+    if (!rawTitle || !lines.length) throw Error('后台未返回歌曲名称和歌词。');
     const next = model.setSongLines({ ...model.clone(draft), words: [] }, lines.map(text => ({ text })));
-    next.songTitle = title.slice(0, 80);
+    const title = isValidGeneratedSongTitle(rawTitle, draft, model)
+      ? rawTitle
+      : model.songTitle({ ...next, songTitle: '' });
+    next.songTitle = clean(title).slice(0, 80);
     for (const text of [...new Set(list(value.words).map(word => clean(word?.text ?? word)).filter(Boolean))]) {
       const emoji = clean(value.wordEmojis?.[text]);
       next.words.push({ id: model.uid('word'), text, image: emoji && emoji.length <= 30 ? { kind: 'emoji', value: emoji } : null });
     }
     for (const line of next.lines) for (const blank of line.blanks) blank.wordIds = next.words.map(word => word.id);
-    if (value.activityPlan) next.teachingPlan = value.activityPlan;
+    const normalizedPlan = normalizeTeachingPlan(value.activityPlan);
+    if (normalizedPlan) next.teachingPlan = normalizedPlan;
     return next;
   }
 
@@ -275,7 +349,7 @@
     const after = single ? [clean(result.data?.line)] : plainLines(result.data?.lines);
     if (after.length !== candidate.lines.length || after.some(line => !line)) throw Error('后台返回的歌词行数不一致，请重试。');
     return { ...candidate, demo: false, manual: false, partial: false,
-      lines: candidate.lines.map((line, i) => ({ ...line, after: after[i].replace(/_{5,}/g, '____') })) };
+      lines: candidate.lines.map((line, i) => ({ ...line, after: after[i].replace(/_{2,}/g, '____') })) };
   }
 
   function musicParameters(draft, conditions = draft.creationConditions || draft.creationDraft || {}) {

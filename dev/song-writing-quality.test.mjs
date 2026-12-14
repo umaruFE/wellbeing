@@ -1,0 +1,323 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const requireApi = createRequire(new URL('../api/package.json', import.meta.url));
+const ts = requireApi('typescript');
+const promptSource = readFileSync(new URL('../api/src/prompts/song-writing.ts', import.meta.url), 'utf8');
+const { outputText } = ts.transpileModule(promptSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+});
+const prompts = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+
+const songHtml = readFileSync(new URL('../public/workbench-v6/song.html', import.meta.url), 'utf8');
+const backendSource = readFileSync(new URL('../public/workbench-v6/song-music-backend.js', import.meta.url), 'utf8');
+
+function loadSongEnv() {
+  const scripts = new Map(
+    [...songHtml.matchAll(/<script\b[^>]*data-build-source="([^"]+)"[^>]*>([\s\S]*?)<\/script>/g)].map(m => [m[1], m[2]]),
+  );
+  const scope = vm.createContext({ URL, WB_WEB_SCOPE: 'test' });
+  scope.window = scope;
+  scope.globalThis = scope;
+  for (const name of [
+    'song/../language-goals.js',
+    'song/../version-core.js',
+    'song/word-illustrations.js',
+    'song/model.js',
+  ]) {
+    vm.runInContext(scripts.get(name), scope);
+  }
+  const capturedRequests = [];
+  scope.WBWorkbenchApi = {
+    offline: false,
+    readOnly: false,
+    async request(path, options) {
+      capturedRequests.push({ path, options });
+      return {
+        data: {
+          title: options?.mockTitle ?? 'My Happy Animals',
+          words: ['cat', 'dog', 'bird', 'fish', 'frog'],
+          wordEmojis: { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', frog: '🐸' },
+          lines: [
+            'I like my ___ today,',
+            'I see my ___ at play.',
+            'My little friend is here,',
+            'We sing a happy song,',
+            'I like my ______ today,',
+            'I see my ____ at play.',
+          ],
+          activityPlan: {
+            englishGoal: 'Recognize and use cat, dog, bird in "I like my ______".',
+            wellbeingGoal: 'Express affection for animal friends.',
+            coreMetaphor: 'Every little friend brings joy to our song.',
+            deliverable: 'A co-created animal song with percussion.',
+            materials: ['Picture cards', 'Shaker'],
+            steps: [
+              { title: '环节一：感知热身', duration: '5分钟', teacherGuide: 'Show animal cards and warm up.', classroomPrompt: 'Who loves animals today?' },
+            ],
+          },
+        },
+      };
+    },
+  };
+  vm.runInContext(backendSource, scope);
+  return {
+    model: scope.SongModel,
+    backend: scope.WBSongMusicBackend,
+    capturedRequests,
+    appSource: scripts.get('song/app.js'),
+  };
+}
+
+test('getLearnerLanguageRules matches Unicode en-dash ages and 英语启蒙 level accurately', () => {
+  const r46 = prompts.getLearnerLanguageRules('4–6 岁', '英语启蒙');
+  assert.match(r46, /具体概念和生活情境/);
+  assert.match(r46, /按 Pre-A1/);
+  assert.doesNotMatch(r46, /尊重青少年表达方式/);
+  assert.doesNotMatch(r46, /按 B1-B2/);
+
+  const r79 = prompts.getLearnerLanguageRules('7–9 岁', '初级');
+  assert.match(r79, /家庭、学校、朋友/);
+  assert.match(r79, /按 A1/);
+
+  const r1012 = prompts.getLearnerLanguageRules('10–12 岁', '中级');
+  assert.match(r1012, /自我认知、合作/);
+  assert.match(r1012, /按 A2-B1/);
+
+  const r1315 = prompts.getLearnerLanguageRules('13–15 岁', '高级');
+  assert.match(r1315, /尊重青少年表达方式/);
+  assert.match(r1315, /按 B1-B2/);
+});
+
+test('splitLanguageGoals, resolveSongThemeText, and blank normalization helpers', () => {
+  assert.equal(prompts.normalizeSongWritingBlanks('I feel ___ and __ today.'), 'I feel ______ and ______ today.');
+
+  const split = prompts.splitLanguageGoals('', 'cat；dog；bird；I like ...；情绪表达用句');
+  assert.equal(split.vocabulary, 'cat，dog，bird');
+  assert.equal(split.grammar, 'I like ...；情绪表达用句');
+
+  const keepVocab = prompts.splitLanguageGoals('happy, sad', 'I feel ...');
+  assert.equal(keepVocab.vocabulary, 'happy, sad');
+  assert.equal(keepVocab.grammar, 'I feel ...');
+
+  assert.equal(prompts.resolveSongThemeText([], 'cat, dog', 'I like ...'), '根据核心词汇与句型自然设定主题');
+  assert.equal(prompts.resolveSongThemeText([], '', ''), '情绪表达');
+  assert.equal(prompts.resolveSongThemeText(['动物朋友'], 'cat', ''), '动物朋友');
+});
+
+test('title validation and draft validation enforce original English titles and template structure', () => {
+  assert.equal(prompts.isValidOriginalEnglishTitle('Twinkle, Twinkle, Little Star', 'Twinkle, Twinkle, Little Star'), false);
+  assert.equal(prompts.isValidOriginalEnglishTitle('一闪一闪小星星', 'Twinkle, Twinkle, Little Star'), false);
+  assert.equal(prompts.isValidOriginalEnglishTitle('Happy Little Star（一闪一闪）', 'Twinkle, Twinkle, Little Star'), false);
+  assert.equal(prompts.isValidOriginalEnglishTitle('I Like My Cat', 'Twinkle, Twinkle, Little Star'), true);
+
+  const fallback = prompts.fallbackEnglishTitle(['cat', 'dog'], ['I like my ______ today'], 'Twinkle, Twinkle, Little Star');
+  assert.equal(prompts.isValidOriginalEnglishTitle(fallback, 'Twinkle, Twinkle, Little Star'), true);
+
+  const badDraft = prompts.validateSongWritingDraft({
+    title: 'Twinkle, Twinkle, Little Star',
+    words: ['cat', '小狗'],
+    lines: ['Line 1', 'Line 2', 'Line 3', 'Line 4', 'Different 5', 'Different 6'],
+  }, 'Twinkle, Twinkle, Little Star');
+  assert.equal(badDraft.ok, false);
+  assert.ok(badDraft.issues.some(i => i.includes('title')));
+  assert.ok(badDraft.issues.some(i => i.includes('填空数量')));
+  assert.ok(badDraft.issues.some(i => i.includes('第 5 行')));
+
+  const goodDraft = prompts.validateSongWritingDraft({
+    title: 'My Pet Friends',
+    words: ['cat', 'dog', 'bird', 'fish', 'frog'],
+    lines: [
+      'I like my ______ to play',
+      'Come and sing a song with me',
+      'See the ______ jump and play',
+      'Happy little friends are we',
+      'I like my ______ to play',
+      'Come and sing a song with me',
+    ],
+  }, 'Twinkle, Twinkle, Little Star');
+  assert.equal(goodDraft.ok, true, `Unexpected validation issues: ${goodDraft.issues.join('; ')}`);
+
+  // Gold-standard examples for Edelweiss, You Are My Sunshine, Twinkle, If You're Happy
+  assert.equal(prompts.validateSongWritingDraft({
+    title: 'A Sky Inside',
+    words: ['happy', 'sad', 'angry', 'tired', 'shy', 'excited', 'bored'],
+    lines: [
+      'Feelings come, feelings go',
+      'I am ______, I will say',
+      'Big and small, fast and slow',
+      "When I'm ______ I sing a song",
+      "Sometimes ______ and that's okay",
+      'Tell me, are you ______ today?',
+      'Feelings come, feelings go',
+      'Every feeling, let it show',
+    ],
+  }, 'Edelweiss').ok, true);
+
+  assert.equal(prompts.validateSongWritingDraft({
+    title: 'Sky Inside Me',
+    words: ['happy', 'excited', 'sad', 'angry', 'tired', 'bored', 'shy', 'calm'],
+    lines: [
+      'When I am ______, I want to sing.',
+      'When I am ______, I want to sleep.',
+      'When I feel ______, I close my eyes.',
+      'Oh, my feelings change like the sky.',
+      'When I am ______, I want to hide.',
+      'When I am ______, I want to cry.',
+      'When I feel ______, I breathe in deep.',
+      'Oh, my feelings, mine to keep.',
+    ],
+  }, 'You Are My Sunshine').ok, true);
+
+  assert.equal(prompts.validateSongWritingDraft({
+    title: 'Treasure Box',
+    words: ['ball', 'doll', 'boat', 'car', 'box', 'cap', 'map'],
+    lines: [
+      'I have a ______, I have two',
+      'Do you have a ______? I do.',
+      'Treasures, treasures, small and bright',
+      'My ______ is here, come and see',
+      'I have a ______, I have two',
+      'Do you have a ______? I do.',
+    ],
+  }, 'Twinkle, Twinkle, Little Star').ok, true);
+
+  assert.equal(prompts.validateSongWritingDraft({
+    title: 'Show and Tell',
+    words: ['ball', 'doll', 'boat', 'car', 'box', 'cap', 'map'],
+    lines: [
+      'Let me show you what I have',
+      "Here's a ______",
+      'Let me show you what I have',
+      'A ______ too',
+      'Let me show you what I have',
+      'And I want to show my ______',
+      'Let me show you what I have',
+      'See my ______',
+    ],
+  }, "If You're Happy and You Know It").ok, true);
+
+  // Reject pattern-copied question title, blank at line end on Edelweiss, syllable overflow, and unequal Happy condition lines
+  const patternTitle = prompts.validateSongWritingDraft({
+    title: 'How Do You Feel Today?',
+    words: ['happy', 'sad', 'calm', 'brave'],
+    lines: [
+      'Feelings come, feelings go',
+      'I am ______, I will say',
+      'Big and small, fast and slow',
+      'Tell me how you feel ______',
+      'We can sing a song so bright',
+      'Tell me, are you ______ today?',
+      'Feelings come, feelings go',
+      'Every feeling, let it show',
+    ],
+  }, 'Edelweiss');
+  assert.equal(patternTitle.ok, false);
+  assert.ok(patternTitle.issues.some(i => i.includes('画面感')));
+  assert.ok(patternTitle.issues.some(i => i.includes('行末')));
+
+  const overflow = prompts.estimateLineSyllables('I am walking along the beautiful river every morning today', 2);
+  assert.ok(overflow > 12);
+
+  const unequalHappy = prompts.validateSongWritingDraft({
+    title: 'Show and Tell',
+    words: ['ball', 'doll', 'boat', 'car', 'box'],
+    lines: [
+      'Let me show you what I have',
+      "Here's a ______",
+      'Different condition sentence here now',
+      'A ______ too',
+      'Let me show you what I have',
+      'And I want to show my song',
+      'Let me show you what I have',
+      'See my ______',
+    ],
+  }, "If You're Happy and You Know It");
+  assert.equal(unequalHappy.ok, false);
+  assert.ok(unequalHappy.issues.some(i => i.includes('条件句完全一致')));
+
+  // Verify wikiSpecDoc + wikiLessonPlanDoc injection
+  const promptWithWiki = prompts.buildSongWritingUserPrompt({
+    age: '7–9 岁',
+    level: '初级',
+    participants: '全班',
+    themeText: '情绪表达',
+    vocabulary: 'happy, sad',
+    grammar: 'I feel ...',
+    melody: 'Edelweiss',
+    melodyReference: 'ref',
+    wikiSpecDoc: '# Custom Wiki Edelweiss Spec',
+    wikiLessonPlanDoc: '# Custom Wiki 5-Step Lesson Plan',
+  });
+  assert.match(promptWithWiki, /Wiki\.js 权威版本/);
+  assert.match(promptWithWiki, /# Custom Wiki Edelweiss Spec/);
+  assert.match(promptWithWiki, /# Custom Wiki 5-Step Lesson Plan/);
+});
+
+test('WBSongMusicBackend.composeSong splits goals, normalizes blanks, and rejects Chinese or melody titles', async () => {
+  const { model, backend, capturedRequests } = loadSongEnv();
+  let draft = model.emptyDraft();
+  draft = model.updateSettings(draft, {
+    age: '4–6 岁',
+    level: '零基础',
+    languageGoals: ['cat', 'dog', 'I like ...'],
+  });
+  draft.melodyId = 'twinkle';
+
+  const result = await backend.composeSong(model, draft);
+  assert.equal(capturedRequests[0].path, '/api/ai/generate-song-writing');
+  assert.equal(capturedRequests[0].options.body.vocabulary, 'cat，dog');
+  assert.equal(capturedRequests[0].options.body.grammar, 'I like ...');
+  assert.equal(result.songTitle, 'My Happy Animals');
+  assert.equal(result.lines[0].text, 'I like my ____ today,');
+  assert.equal(result.lines[0].blanks.length, 1);
+  assert.match(result.teachingPlan.english, /Recognize and use/);
+  assert.match(result.teachingPlan.wellbeing, /核心隐喻：Every little friend brings joy to our song\./);
+  assert.equal(result.teachingPlan.steps[0].minutes, 5);
+  assert.equal(result.teachingPlan.steps[0].content, 'Show animal cards and warm up.');
+  assert.equal(result.teachingPlan.steps[0].prompt, 'Who loves animals today?');
+
+  const fallbackFromMelodyTitle = backend.hydrateSong(model, {
+    id: 42,
+    title: '歌曲编唱屋 2026-12-14',
+    updated_at: '2026-12-14T00:00:00Z',
+    created_at: '2026-12-14T00:00:00Z',
+    work_data: {
+      form: { melody: 'twinkle', age: '4–6 岁', level: '零基础' },
+      draft: {
+        title: '一闪一闪小星星',
+        lines: ['I like my ______ today', 'Play with me today'],
+        words: ['cat', 'dog'],
+      },
+    },
+  }, 'server-song-42');
+  assert.doesNotMatch(fallbackFromMelodyTitle.songTitle, /[\u4e00-\u9fff]|Twinkle/i);
+});
+
+test('packaged song.html enforces English song titles across model, co-create, singing, and player bars', () => {
+  const { model, appSource } = loadSongEnv();
+  const base = model.createDraft({ templateId: 'feelings' });
+
+  // SongModel.songTitle rejects Chinese and falls back to English
+  assert.doesNotMatch(model.songTitle({ ...base, songTitle: '一闪一闪小星星' }), /[\u4e00-\u9fff]/);
+  assert.throws(() => model.updateSongTitle(base, '小星星之歌'), /请使用英文/);
+
+  // SongModel.setSongLines normalizes 2+ underscore blanks
+  const normalized = model.setSongLines(base, [{ text: 'I feel ___ today.' }]);
+  assert.equal(normalized.lines[0].text, 'I feel ____ today.');
+  assert.equal(normalized.lines[0].blanks.length, 1);
+
+  // Co-create header/player and step-2 player render M.songTitle(d), never chineseTitle lookup
+  const classroomPlayerMatch = appSource.match(/function classroomPlayerHTML[\s\S]*?return `<div/);
+  assert.ok(classroomPlayerMatch);
+  assert.match(classroomPlayerMatch[0], /M\.songTitle\(d\)/);
+  assert.doesNotMatch(classroomPlayerMatch[0], /['"]chineseTitle['"]/);
+
+  const playerMatch = appSource.match(/function playerHTML[\s\S]*?return `<div class="player/);
+  assert.ok(playerMatch);
+  assert.match(playerMatch[0], /M\.songTitle\(d\)/);
+  assert.doesNotMatch(playerMatch[0], /['"]chineseTitle['"]/);
+});

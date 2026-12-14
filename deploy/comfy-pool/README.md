@@ -114,3 +114,78 @@ python3 workflows.py http://10.0.0.10:8199 ./pool-workflows --source ./current-n
 把部署包解压到 GPU 机器，在私网监听地址已核实、n8n 可以访问该地址的条件下执行 `bash start-scheduler.sh`。默认地址 10.60.103.245:8199，可通过 LISTEN_HOST 和 PORT 调整。按终端提示输入现有 ComfyUI 的 HTTP Bearer 凭据值。脚本会探测本机八个端口，选择回环或内网连接，首次生成 workers.json，并列出鉴权探测结果。视频工作流沿用已配置视频模型的 117.50.199.231:8188。公网接入请使用已有 HTTPS 代理和访问控制。长期运行可用原服务管理器启动相同的 node 命令；队列数据库及固定端口地址需持久保留。
 
 部署前从 n8n 网络验收 /health，八张图片卡和独立视频卡分别核实。对于同一台机器的不同机型或镜像，可在 workers.json 按端口设置 image、voice、music、video 能力。切换后先用瑜伽和绘本各提交一个小批次，核对 waiting、文件下载和画面分辨率；再验证配音、整曲转写及带上传素材的视频。图像上传的文件名携带来源，后续读取上传文件或整曲输出的任务回到该卡。调度器重启时，已排队的任务继续派发；提交回执不确定的任务记录为错误，操作员核对 GPU 后决定是否重试。
+
+## 5. 开机自启
+
+同目录下的 [boot.sh](boot.sh) 为幂等开机引导脚本，可安全重复执行：先加载凭据文件，再等待镜像自带的 `8188` 就绪（最多 10 分钟），随后按 `nvidia-smi -L` 卡数自动拉起 `1..N-1` 卡，最后在调度器未在线时调用 `start-scheduler.sh`，日志追加写入 `boot.log`。
+
+### 5.1 创建凭据文件（必须先做）
+
+在 GPU 机器上创建 `/root/.gpu-scheduler.env`（仅 root 可读），写入现有的 ComfyUI Bearer 凭据：
+
+```bash
+cat <<'EOF' > /root/.gpu-scheduler.env
+GPU_SCHEDULER_TOKEN='你的ComfyUI_Bearer令牌'
+# 如需覆盖默认监听地址或目录，可取消下面注释并修改：
+# LISTEN_HOST=10.60.103.245
+# PORT=8199
+# COMFYUI_DIR=/root/ComfyUI
+EOF
+chmod 600 /root/.gpu-scheduler.env
+```
+
+> 提示：令牌中含 `$`、空格等特殊字符时必须用单引号包裹，否则会被 shell 当成变量展开。
+
+### 5.2 判断运行环境并配置自启
+
+先在 GPU 机器上判断 1 号进程是否为 systemd：
+
+```bash
+ps -p 1 -o comm=
+```
+
+#### 情况 A：输出为 `systemd`（标准虚拟机 / 云主机）
+
+创建 `/etc/systemd/system/comfy-pool.service`（将其中的 `/opt/wellbeing/deploy/comfy-pool` 替换为实际目录）：
+
+```ini
+[Unit]
+Description=ComfyUI Multi-GPU Workers and Scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/wellbeing/deploy/comfy-pool/boot.sh
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用并测试：
+
+```bash
+systemctl daemon-reload
+systemctl enable --now comfy-pool.service
+```
+
+#### 情况 B：输出不是 `systemd`（容器环境，如优云智算镜像）
+
+容器环境通常没有 `systemd`，可使用以下任一方式：
+
+1. **优先使用云平台控制台的「启动脚本 / 开机命令」**：填入 `bash /opt/wellbeing/deploy/comfy-pool/boot.sh`（按实际路径调整）。
+2. **或使用 `crontab` 的 `@reboot`**（需确认容器内 cron 守护进程会随实例启动）：
+   ```bash
+   (crontab -l 2>/dev/null; echo "@reboot sleep 30 && bash /opt/wellbeing/deploy/comfy-pool/boot.sh") | crontab -
+   ```
+
+### 5.3 重启后验证
+
+实例重启后，检查引导日志并通过 `/health` 确认每张卡均为「在线」：
+
+```bash
+tail -n 30 /opt/wellbeing/deploy/comfy-pool/boot.log
+source /root/.gpu-scheduler.env
+curl -s -H "Authorization: Bearer $GPU_SCHEDULER_TOKEN" "http://${LISTEN_HOST:-10.60.103.245}:${PORT:-8199}/health"
+```

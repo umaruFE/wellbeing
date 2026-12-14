@@ -35,7 +35,7 @@ function matchPoint(line: string, point: string) {
 type LyricDraft = { topic?: boolean; title: string; words: string[]; patterns: string[]; verse1: string[]; chorus: string[]; verse2: string[] };
 export function teachingLyrics(raw: LyricDraft, p: Profile, goals: string) {
   const title = raw?.title?.trim();
-  if (!title || title.length > 60 || !/[a-z]/i.test(title) || /[\r\n]/.test(title)) throw Error('请生成简短的英文歌名。');
+  if (!title || title.length > 60 || !/[a-z]/i.test(title) || /[\u4e00-\u9fff\r\n]/.test(title)) throw Error('请生成简短的英文歌名。');
   if (!Array.isArray(raw.words) || !Array.isArray(raw.patterns) || raw.words.length > p.lines) throw Error('目标词汇数量与年龄不符。');
   const targets = [...raw.words, ...raw.patterns];
   if (!targets.length || targets.some(s => typeof s !== 'string' || !tokens(s).length)) throw Error('缺少有效的目标词汇或句型。');

@@ -71,8 +71,8 @@ export const PROMPT_META: Record<string, PromptMeta> = {
 
   // ── 集中在 prompts/ 模块（改代码文件）────────────────────
   'course-journey': { description: '课堂旅程四阶段生成', caller: 'ai/generate-course-journey', kind: 'pair', source: 'module', location: 'prompts/course-journey.ts' },
-  'song-writing': { description: '整首英文填空歌曲生成（含旋律/分级规则）', caller: 'ai/generate-song-writing', kind: 'pair', source: 'module', location: 'prompts/song-writing.ts' },
-  'song-writing-line': { description: '单行歌词重生成', caller: 'ai/generate-song-writing-line', kind: 'pair', source: 'module', location: 'prompts/song-writing.ts' },
+  'song-writing': { description: '整首英文填空歌曲与五步教案生成（读取 Wiki wellbeing/docs/song-writing-* 旋律/教案规范 + 内置兜底）', caller: 'ai/generate-song-writing', kind: 'pair', source: 'module', location: 'prompts/song-writing.ts' },
+  'song-writing-line': { description: '单行歌词重生成（读取 Wiki wellbeing/docs/song-writing-* 旋律规范 + 内置兜底）', caller: 'ai/generate-song-writing-line', kind: 'pair', source: 'module', location: 'prompts/song-writing.ts' },
   'video-optimization': { description: '视频提示词优化', caller: 'ai/optimize-video-prompt', kind: 'pair', source: 'module', location: 'prompts/video.ts' },
   'storyboard-script': { description: '分镜脚本生成', caller: 'ai/generate-storyboard-script', kind: 'pair', source: 'module', location: 'prompts/video.ts' },
 
