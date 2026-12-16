@@ -189,3 +189,17 @@ tail -n 30 /opt/wellbeing/deploy/comfy-pool/boot.log
 source /root/.gpu-scheduler.env
 curl -s -H "Authorization: Bearer $GPU_SCHEDULER_TOKEN" "http://${LISTEN_HOST:-10.60.103.245}:${PORT:-8199}/health"
 ```
+
+### 5.4 开机预热
+
+`boot.sh` 在调度器上线后会自动调用同目录的 [warmup.py](warmup.py)，并行在每张卡（`8188` 起）依次预热 **Z-Image**（512×512、1 步、CFG 1）与 **IndexTTS2**（短句合成，`unload_model: false`），消除重启后首张生图多等约 40s、首次配音多等约 77s 的冷启动耗时。每张卡并行处理，通常耗时 **1–2 分钟**。
+
+- **部署**：将 [boot.sh](boot.sh) 与 [warmup.py](warmup.py) 放到同一目录（如 `/root/wellbeing-gpu-pool-20261207/`）。
+- **手动单独运行**：
+  ```bash
+  python3 /root/wellbeing-gpu-pool-20261207/warmup.py
+  ```
+- **可选环境变量开关**：
+  - `SKIP_WARMUP=1`：跳过 `boot.sh` 中的自动预热。
+  - `WARMUP_TTS=0`：仅预热 Z-Image，跳过 IndexTTS2 预热。
+- **注意**：预热任务直接提交到各卡的 ComfyUI `127.0.0.1:8188+i`（不经过调度器），若预热期间恰好有线上请求到达，该卡上的线上请求会排队等待几秒至数十秒。

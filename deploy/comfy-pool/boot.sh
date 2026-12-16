@@ -80,4 +80,13 @@ else
   log "调度器启动完成"
 fi
 
+if [ "${SKIP_WARMUP:-0}" != "1" ] && [ -f "$SCRIPT_DIR/warmup.py" ]; then
+  log "开始预热各卡模型（Z-Image + IndexTTS2）"
+  if python3 "$SCRIPT_DIR/warmup.py"; then
+    log "预热完成"
+  else
+    log "警告: 预热未全部成功（不影响服务，详见上方输出）"
+  fi
+fi
+
 log "=== boot.sh 执行结束 ==="
