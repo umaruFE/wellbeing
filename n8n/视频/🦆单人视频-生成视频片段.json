@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-09-13T18:11:47.028Z",
+  "updatedAt": "2026-12-16T18:43:52.725Z",
   "createdAt": "2026-04-01T06:52:41.378Z",
   "id": "TlQWcAQoa4n72j4P",
   "name": "🦆单人视频-生成视频片段",
@@ -32,6 +32,9 @@
             {
               "name": "seed",
               "type": "number"
+            },
+            {
+              "name": "generation_profile"
             }
           ]
         }
@@ -55,7 +58,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const x=$input.first().json;\nif(typeof x.prompt !== 'string' || !x.prompt.trim()) throw new Error('缺少分镜 prompt');\nif(typeof x.image_filepath !== 'string' || !x.image_filepath.trim()) throw new Error('缺少 image_filepath');\nconst duration=Number(x.duration ?? 5);\nif(!Number.isFinite(duration) || duration < 4 || duration > 15) throw new Error('H3 单段 duration 必须为 4–15 秒；请在父流程调整分镜时长');\nlet width=Number(x.width ?? 864), height=Number(x.height ?? 480);\nif(!Number.isFinite(width)||!Number.isFinite(height)||width<256||height<256) throw new Error('宽高必须为不小于256的数字');\nconst scale=Math.min(1,768/Math.min(width,height),1344/Math.max(width,height));\nwidth=Math.max(256,Math.round(width*scale/32)*32);height=Math.max(256,Math.round(height*scale/32)*32);\nconst frames=Math.round(duration*24);const length=frames+((5-frames%17)+17)%17;\nlet image_filepath=x.image_filepath.trim();\nif(!/^https?:\\/\\//i.test(image_filepath) && !image_filepath.startsWith('/home/node/files/')) {\n if(image_filepath.includes('file=')) image_filepath='/home/node/files/'+image_filepath.split('file=').pop().split('?')[0];\n else if(!image_filepath.startsWith('/')) image_filepath='/home/node/files/'+image_filepath;\n}\nconst seed=x.seed==null?Math.floor(Math.random()*2**48):Number(x.seed);\nif(!Number.isSafeInteger(seed)||seed<0) throw new Error('seed 必须为非负安全整数');\nreturn [{json:{prompt:x.prompt.trim(),image_filepath,duration,width,height,length,seed}}];"
+        "jsCode": "const x=$input.first().json;\nif(typeof x.prompt !== 'string' || !x.prompt.trim()) throw new Error('缺少分镜 prompt');\nif(typeof x.image_filepath !== 'string' || !x.image_filepath.trim()) throw new Error('缺少 image_filepath');\nconst duration=Number(x.duration ?? 5);\nif(!Number.isFinite(duration) || duration <= 0 || duration > 15) throw new Error('分镜 duration 必须大于0且不超过15秒');\nlet width=Number(x.width ?? 864), height=Number(x.height ?? 480);\nif(!Number.isFinite(width)||!Number.isFinite(height)||width<256||height<256) throw new Error('宽高必须为不小于256的数字');\nconst scale=Math.min(1,480/Math.min(width,height),864/Math.max(width,height));\nwidth=Math.max(256,Math.round(width*scale/32)*32);height=Math.max(256,Math.round(height*scale/32)*32);\nconst output_frames=Math.max(1,Math.round(duration*24));const frames=Math.round(Math.max(4,duration)*24);const length=frames+((5-frames%17)+17)%17;\nlet image_filepath=x.image_filepath.trim();\nif(!/^https?:\\/\\//i.test(image_filepath) && !image_filepath.startsWith('/home/node/files/')) {\n if(image_filepath.includes('file=')) image_filepath='/home/node/files/'+image_filepath.split('file=').pop().split('?')[0];\n else if(!image_filepath.startsWith('/')) image_filepath='/home/node/files/'+image_filepath;\n}\nconst seed=x.seed==null?Math.floor(Math.random()*2**48):Number(x.seed);\nif(!Number.isSafeInteger(seed)||seed<0) throw new Error('seed 必须为非负安全整数');\nconst generation_profile=(x.generation_profile && String(x.generation_profile).trim()) || 'pih3_4step_dwd';\nif(!['pih3_4step_dwd','pih3_2step_dwd','turbo8','quality20'].includes(generation_profile)) throw new Error('generation_profile 必须为 pih3_4step_dwd、pih3_2step_dwd、turbo8 或 quality20');\nreturn [{json:{prompt:x.prompt.trim(),image_filepath,duration,width,height,length,output_frames,seed,generation_profile}}];"
       }
     },
     {
@@ -130,7 +133,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=http://10.60.91.244:8188/upload/image",
+        "url": "=http://117.50.83.180:8188/upload/image",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
@@ -171,13 +174,13 @@
         0
       ],
       "parameters": {
-        "jsCode": "const graph={\"92\": {\"inputs\": {\"filename_prefix\": \"video/MiniMax_H3\", \"format\": \"mp4\", \"codec\": \"h264\", \"video\": [\"105:91\", 0]}, \"class_type\": \"SaveVideo\", \"_meta\": {\"title\": \"保存视频\"}}, \"114\": {\"inputs\": {\"image\": \"1785894926190-l6khhoentcg.png\"}, \"class_type\": \"LoadImage\", \"_meta\": {\"title\": \"加载图像\"}}, \"105:11\": {\"inputs\": {\"vae_name\": \"minimax_h3_video_vae_fp16.safetensors\"}, \"class_type\": \"VAELoader\", \"_meta\": {\"title\": \"加载VAE\"}}, \"105:10\": {\"inputs\": {\"samples\": [\"105:14\", 0], \"vae\": [\"105:11\", 0]}, \"class_type\": \"VAEDecode\", \"_meta\": {\"title\": \"VAE解码\"}}, \"105:17\": {\"inputs\": {\"sampler_name\": \"res_multistep\"}, \"class_type\": \"KSamplerSelect\", \"_meta\": {\"title\": \"K采样器选择\"}}, \"105:9\": {\"inputs\": {\"scheduler\": \"simple\", \"steps\": 20, \"denoise\": 1, \"model\": [\"105:6\", 0]}, \"class_type\": \"BasicScheduler\", \"_meta\": {\"title\": \"基本调度器\"}}, \"105:14\": {\"inputs\": {\"noise\": [\"105:15\", 0], \"guider\": [\"105:16\", 0], \"sampler\": [\"105:17\", 0], \"sigmas\": [\"105:9\", 0], \"latent_image\": [\"105:104\", 1]}, \"class_type\": \"SamplerCustomAdvanced\", \"_meta\": {\"title\": \"自定义采样器（高级）\"}}, \"105:16\": {\"inputs\": {\"model\": [\"105:6\", 0], \"conditioning\": [\"105:104\", 0]}, \"class_type\": \"BasicGuider\", \"_meta\": {\"title\": \"基本引导器\"}}, \"105:6\": {\"inputs\": {\"unet_name\": \"minimax_h3_fl2va_pruned_int8_convrot.safetensors\", \"weight_dtype\": \"default\"}, \"class_type\": \"UNETLoader\", \"_meta\": {\"title\": \"UNet加载器\"}}, \"105:13\": {\"inputs\": {\"clip_name\": \"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\", \"type\": \"minimax\", \"device\": \"default\"}, \"class_type\": \"CLIPLoader\", \"_meta\": {\"title\": \"加载CLIP\"}}, \"105:15\": {\"inputs\": {\"noise_seed\": 168866841893410}, \"class_type\": \"RandomNoise\", \"_meta\": {\"title\": \"随机噪波\"}}, \"105:91\": {\"inputs\": {\"fps\": 24, \"bit_depth\": 8, \"images\": [\"105:10\", 0]}, \"class_type\": \"CreateVideo\", \"_meta\": {\"title\": \"创建视频\"}}, \"105:104\": {\"inputs\": {\"prompt\": \"Preserve the supplied first-frame character, background, colors and illustration style. One continuous shot. The character gently waves its hand. No cuts, no text, no new objects.\", \"width\": 864, \"height\": 480, \"length\": 124, \"clip\": [\"105:13\", 0], \"vae\": [\"105:11\", 0], \"first_frame\": [\"114\", 0]}, \"class_type\": \"MiniMaxH3ImageToVideo\", \"_meta\": {\"title\": \"MiniMax H3 Image to Video\"}}};\nconst x=$('配置字段').first().json;const upload=$input.first().json;\nif(!upload.name) throw new Error('ComfyUI 上传未返回图片 name');\ngraph['114'].inputs.image=upload.subfolder?upload.subfolder+'/'+upload.name:upload.name;\ngraph['105:104'].inputs.prompt='Preserve the supplied first-frame subject, background, colors and visual style. '+x.prompt;\ngraph['105:104'].inputs.width=x.width;graph['105:104'].inputs.height=x.height;graph['105:104'].inputs.length=x.length;\ngraph['105:15'].inputs.noise_seed=x.seed;\nreturn [{json:{request_body:{prompt:graph},started_at:Date.now(),...x}}];"
+        "jsCode": "const graph={\"92\": {\"inputs\": {\"filename_prefix\": \"video/MiniMax_H3\", \"format\": \"mp4\", \"codec\": \"h264\", \"video\": [\"105:91\", 0]}, \"class_type\": \"SaveVideo\", \"_meta\": {\"title\": \"保存视频\"}}, \"114\": {\"inputs\": {\"image\": \"1785894926190-l6khhoentcg.png\"}, \"class_type\": \"LoadImage\", \"_meta\": {\"title\": \"加载图像\"}}, \"105:11\": {\"inputs\": {\"vae_name\": \"minimax_h3_video_vae_fp16.safetensors\"}, \"class_type\": \"VAELoader\", \"_meta\": {\"title\": \"加载VAE\"}}, \"105:10\": {\"inputs\": {\"samples\": [\"105:14\", 0], \"vae\": [\"105:11\", 0]}, \"class_type\": \"VAEDecode\", \"_meta\": {\"title\": \"VAE解码\"}}, \"105:17\": {\"inputs\": {\"sampler_name\": \"res_multistep\"}, \"class_type\": \"KSamplerSelect\", \"_meta\": {\"title\": \"K采样器选择\"}}, \"105:9\": {\"inputs\": {\"scheduler\": \"simple\", \"steps\": 20, \"denoise\": 1, \"model\": [\"105:6\", 0]}, \"class_type\": \"BasicScheduler\", \"_meta\": {\"title\": \"基本调度器\"}}, \"105:14\": {\"inputs\": {\"noise\": [\"105:15\", 0], \"guider\": [\"105:16\", 0], \"sampler\": [\"105:17\", 0], \"sigmas\": [\"105:9\", 0], \"latent_image\": [\"105:104\", 1]}, \"class_type\": \"SamplerCustomAdvanced\", \"_meta\": {\"title\": \"自定义采样器（高级）\"}}, \"105:16\": {\"inputs\": {\"model\": [\"105:6\", 0], \"conditioning\": [\"105:104\", 0]}, \"class_type\": \"BasicGuider\", \"_meta\": {\"title\": \"基本引导器\"}}, \"105:6\": {\"inputs\": {\"unet_name\": \"minimax_h3_fl2va_bf16.safetensors\", \"weight_dtype\": \"default\"}, \"class_type\": \"UNETLoader\", \"_meta\": {\"title\": \"UNet加载器\"}}, \"105:13\": {\"inputs\": {\"clip_name\": \"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\", \"type\": \"minimax\", \"device\": \"default\"}, \"class_type\": \"CLIPLoader\", \"_meta\": {\"title\": \"加载CLIP\"}}, \"105:15\": {\"inputs\": {\"noise_seed\": 168866841893410}, \"class_type\": \"RandomNoise\", \"_meta\": {\"title\": \"随机噪波\"}}, \"105:91\": {\"inputs\": {\"fps\": 24, \"bit_depth\": 8, \"images\": [\"h3:trim\", 0]}, \"class_type\": \"CreateVideo\", \"_meta\": {\"title\": \"创建视频\"}}, \"105:104\": {\"inputs\": {\"prompt\": \"Preserve the supplied first-frame character, background, colors and illustration style. One continuous shot. The character gently waves its hand. No cuts, no text, no new objects.\", \"width\": 864, \"height\": 480, \"length\": 124, \"clip\": [\"105:13\", 0], \"vae\": [\"105:11\", 0], \"first_frame\": [\"114\", 0]}, \"class_type\": \"MiniMaxH3ImageToVideo\", \"_meta\": {\"title\": \"MiniMax H3 Image to Video\"}}, \"h3:trim\": {\"class_type\": \"ImageFromBatch\", \"inputs\": {\"image\": [\"105:10\", 0], \"batch_index\": 0, \"length\": 120}, \"_meta\": {\"title\": \"按分镜时长截取视频帧\"}}};\nconst x=$('配置字段').first().json;const upload=$input.first().json;\nif(!upload.name) throw new Error('ComfyUI 上传未返回图片 name');\ngraph['114'].inputs.image=upload.subfolder?upload.subfolder+'/'+upload.name:upload.name;\ngraph['105:104'].inputs.prompt='Preserve the supplied first-frame subject, background, colors and visual style. '+x.prompt;\ngraph['105:104'].inputs.width=x.width;graph['105:104'].inputs.height=x.height;graph['105:104'].inputs.length=x.length;\ngraph['105:15'].inputs.noise_seed=x.seed;graph['h3:trim'].inputs.length=x.output_frames;\nif(x.generation_profile==='pih3_4step_dwd' || x.generation_profile==='pih3_2step_dwd') {\n const is2Step = x.generation_profile === 'pih3_2step_dwd';\n graph['105:6'].inputs.unet_name='minimax_h3_fl2va_pruned_int8_convrot.safetensors';\n graph['h3:adapter']={class_type:'Load LakonLab Adapter',inputs:{model:['105:6',0],adapter_name:is2Step?'pi_h3_1_5_2step_dwd_adapter.safetensors':'pi_h3_1_5_4step_dwd_adapter.safetensors',adapter_strength:1}};\n graph['h3:shift']={class_type:'MiniMaxH3SigmaShift',inputs:{model:['h3:adapter',0],shift_video:12,shift_audio:3}};\n graph['h3:attn']={class_type:'ModelAttentionBackend',inputs:{model:['h3:shift',0],attention:'comfy kitchen attention'},_meta:{title:'Kitchen INT8 注意力'}};\n graph['105:9']={class_type:'pi-Flow Scheduler',inputs:{model:['h3:attn',0],steps:is2Step?2:4,min_raw_t:0,max_raw_t:1,final_step_size_scale:0.5},_meta:{title:'pi-Flow 调度器'}};\n graph['105:16'].inputs.model=['h3:attn',0];\n graph['105:17'].inputs.sampler_name='euler';\n graph['105:10']={class_type:'DWD Decode',inputs:{samples:['105:14',0]},_meta:{title:'DWD解码'}};\n} else if(x.generation_profile==='turbo8') {\n graph['h3:lora']={class_type:'LoraLoaderModelOnly',inputs:{model:['105:6',0],lora_name:'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',strength_model:1}};\n graph['h3:shift']={class_type:'MiniMaxH3SigmaShift',inputs:{model:['h3:lora',0],shift_video:6,shift_audio:3}};\n graph['105:9'].inputs.model=['h3:shift',0];graph['105:16'].inputs.model=['h3:shift',0];\n graph['105:9'].inputs.steps=8;graph['105:17'].inputs.sampler_name='euler';\n}\nreturn [{json:{request_body:{prompt:graph},started_at:Date.now(),...x}}];"
       }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "=http://10.60.91.244:8188/prompt",
+        "url": "=http://117.50.83.180:8188/prompt",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
@@ -202,7 +205,7 @@
     },
     {
       "parameters": {
-        "amount": 10
+        "amount": 3
       },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -216,7 +219,7 @@
     },
     {
       "parameters": {
-        "url": "=http://10.60.91.244:8188/history/{{ $('请求视频生成').item.json.prompt_id }}",
+        "url": "=http://117.50.83.180:8188/history/{{ $('请求视频生成').item.json.prompt_id }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "options": {}
@@ -286,7 +289,7 @@
     },
     {
       "parameters": {
-        "url": "=http://10.60.91.244:8188/view",
+        "url": "=http://117.50.83.180:8188/view",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "sendQuery": true,
@@ -561,9 +564,9 @@
       }
     ]
   },
-  "versionId": "78c5e313-05af-4488-88a8-73af2aca2f38",
-  "activeVersionId": "78c5e313-05af-4488-88a8-73af2aca2f38",
-  "versionCounter": 268,
+  "versionId": "d2d040ef-4130-4bcc-8327-7fc6b0577faa",
+  "activeVersionId": "d2d040ef-4130-4bcc-8327-7fc6b0577faa",
+  "versionCounter": 304,
   "triggerCount": 0,
   "shared": [
     {
@@ -586,9 +589,9 @@
   ],
   "tags": [],
   "activeVersion": {
-    "updatedAt": "2026-09-13T18:11:47.030Z",
-    "createdAt": "2026-09-13T18:11:47.030Z",
-    "versionId": "78c5e313-05af-4488-88a8-73af2aca2f38",
+    "updatedAt": "2026-12-16T18:43:52.726Z",
+    "createdAt": "2026-12-16T18:43:52.726Z",
+    "versionId": "d2d040ef-4130-4bcc-8327-7fc6b0577faa",
     "workflowId": "TlQWcAQoa4n72j4P",
     "nodes": [
       {
@@ -616,6 +619,9 @@
               {
                 "name": "seed",
                 "type": "number"
+              },
+              {
+                "name": "generation_profile"
               }
             ]
           }
@@ -639,7 +645,7 @@
           0
         ],
         "parameters": {
-          "jsCode": "const x=$input.first().json;\nif(typeof x.prompt !== 'string' || !x.prompt.trim()) throw new Error('缺少分镜 prompt');\nif(typeof x.image_filepath !== 'string' || !x.image_filepath.trim()) throw new Error('缺少 image_filepath');\nconst duration=Number(x.duration ?? 5);\nif(!Number.isFinite(duration) || duration < 4 || duration > 15) throw new Error('H3 单段 duration 必须为 4–15 秒；请在父流程调整分镜时长');\nlet width=Number(x.width ?? 864), height=Number(x.height ?? 480);\nif(!Number.isFinite(width)||!Number.isFinite(height)||width<256||height<256) throw new Error('宽高必须为不小于256的数字');\nconst scale=Math.min(1,768/Math.min(width,height),1344/Math.max(width,height));\nwidth=Math.max(256,Math.round(width*scale/32)*32);height=Math.max(256,Math.round(height*scale/32)*32);\nconst frames=Math.round(duration*24);const length=frames+((5-frames%17)+17)%17;\nlet image_filepath=x.image_filepath.trim();\nif(!/^https?:\\/\\//i.test(image_filepath) && !image_filepath.startsWith('/home/node/files/')) {\n if(image_filepath.includes('file=')) image_filepath='/home/node/files/'+image_filepath.split('file=').pop().split('?')[0];\n else if(!image_filepath.startsWith('/')) image_filepath='/home/node/files/'+image_filepath;\n}\nconst seed=x.seed==null?Math.floor(Math.random()*2**48):Number(x.seed);\nif(!Number.isSafeInteger(seed)||seed<0) throw new Error('seed 必须为非负安全整数');\nreturn [{json:{prompt:x.prompt.trim(),image_filepath,duration,width,height,length,seed}}];"
+          "jsCode": "const x=$input.first().json;\nif(typeof x.prompt !== 'string' || !x.prompt.trim()) throw new Error('缺少分镜 prompt');\nif(typeof x.image_filepath !== 'string' || !x.image_filepath.trim()) throw new Error('缺少 image_filepath');\nconst duration=Number(x.duration ?? 5);\nif(!Number.isFinite(duration) || duration <= 0 || duration > 15) throw new Error('分镜 duration 必须大于0且不超过15秒');\nlet width=Number(x.width ?? 864), height=Number(x.height ?? 480);\nif(!Number.isFinite(width)||!Number.isFinite(height)||width<256||height<256) throw new Error('宽高必须为不小于256的数字');\nconst scale=Math.min(1,480/Math.min(width,height),864/Math.max(width,height));\nwidth=Math.max(256,Math.round(width*scale/32)*32);height=Math.max(256,Math.round(height*scale/32)*32);\nconst output_frames=Math.max(1,Math.round(duration*24));const frames=Math.round(Math.max(4,duration)*24);const length=frames+((5-frames%17)+17)%17;\nlet image_filepath=x.image_filepath.trim();\nif(!/^https?:\\/\\//i.test(image_filepath) && !image_filepath.startsWith('/home/node/files/')) {\n if(image_filepath.includes('file=')) image_filepath='/home/node/files/'+image_filepath.split('file=').pop().split('?')[0];\n else if(!image_filepath.startsWith('/')) image_filepath='/home/node/files/'+image_filepath;\n}\nconst seed=x.seed==null?Math.floor(Math.random()*2**48):Number(x.seed);\nif(!Number.isSafeInteger(seed)||seed<0) throw new Error('seed 必须为非负安全整数');\nconst generation_profile=(x.generation_profile && String(x.generation_profile).trim()) || 'pih3_4step_dwd';\nif(!['pih3_4step_dwd','pih3_2step_dwd','turbo8','quality20'].includes(generation_profile)) throw new Error('generation_profile 必须为 pih3_4step_dwd、pih3_2step_dwd、turbo8 或 quality20');\nreturn [{json:{prompt:x.prompt.trim(),image_filepath,duration,width,height,length,output_frames,seed,generation_profile}}];"
         }
       },
       {
@@ -714,7 +720,7 @@
       {
         "parameters": {
           "method": "POST",
-          "url": "=http://10.60.91.244:8188/upload/image",
+          "url": "=http://117.50.83.180:8188/upload/image",
           "authentication": "genericCredentialType",
           "genericAuthType": "httpBearerAuth",
           "sendBody": true,
@@ -755,13 +761,13 @@
           0
         ],
         "parameters": {
-          "jsCode": "const graph={\"92\": {\"inputs\": {\"filename_prefix\": \"video/MiniMax_H3\", \"format\": \"mp4\", \"codec\": \"h264\", \"video\": [\"105:91\", 0]}, \"class_type\": \"SaveVideo\", \"_meta\": {\"title\": \"保存视频\"}}, \"114\": {\"inputs\": {\"image\": \"1785894926190-l6khhoentcg.png\"}, \"class_type\": \"LoadImage\", \"_meta\": {\"title\": \"加载图像\"}}, \"105:11\": {\"inputs\": {\"vae_name\": \"minimax_h3_video_vae_fp16.safetensors\"}, \"class_type\": \"VAELoader\", \"_meta\": {\"title\": \"加载VAE\"}}, \"105:10\": {\"inputs\": {\"samples\": [\"105:14\", 0], \"vae\": [\"105:11\", 0]}, \"class_type\": \"VAEDecode\", \"_meta\": {\"title\": \"VAE解码\"}}, \"105:17\": {\"inputs\": {\"sampler_name\": \"res_multistep\"}, \"class_type\": \"KSamplerSelect\", \"_meta\": {\"title\": \"K采样器选择\"}}, \"105:9\": {\"inputs\": {\"scheduler\": \"simple\", \"steps\": 20, \"denoise\": 1, \"model\": [\"105:6\", 0]}, \"class_type\": \"BasicScheduler\", \"_meta\": {\"title\": \"基本调度器\"}}, \"105:14\": {\"inputs\": {\"noise\": [\"105:15\", 0], \"guider\": [\"105:16\", 0], \"sampler\": [\"105:17\", 0], \"sigmas\": [\"105:9\", 0], \"latent_image\": [\"105:104\", 1]}, \"class_type\": \"SamplerCustomAdvanced\", \"_meta\": {\"title\": \"自定义采样器（高级）\"}}, \"105:16\": {\"inputs\": {\"model\": [\"105:6\", 0], \"conditioning\": [\"105:104\", 0]}, \"class_type\": \"BasicGuider\", \"_meta\": {\"title\": \"基本引导器\"}}, \"105:6\": {\"inputs\": {\"unet_name\": \"minimax_h3_fl2va_pruned_int8_convrot.safetensors\", \"weight_dtype\": \"default\"}, \"class_type\": \"UNETLoader\", \"_meta\": {\"title\": \"UNet加载器\"}}, \"105:13\": {\"inputs\": {\"clip_name\": \"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\", \"type\": \"minimax\", \"device\": \"default\"}, \"class_type\": \"CLIPLoader\", \"_meta\": {\"title\": \"加载CLIP\"}}, \"105:15\": {\"inputs\": {\"noise_seed\": 168866841893410}, \"class_type\": \"RandomNoise\", \"_meta\": {\"title\": \"随机噪波\"}}, \"105:91\": {\"inputs\": {\"fps\": 24, \"bit_depth\": 8, \"images\": [\"105:10\", 0]}, \"class_type\": \"CreateVideo\", \"_meta\": {\"title\": \"创建视频\"}}, \"105:104\": {\"inputs\": {\"prompt\": \"Preserve the supplied first-frame character, background, colors and illustration style. One continuous shot. The character gently waves its hand. No cuts, no text, no new objects.\", \"width\": 864, \"height\": 480, \"length\": 124, \"clip\": [\"105:13\", 0], \"vae\": [\"105:11\", 0], \"first_frame\": [\"114\", 0]}, \"class_type\": \"MiniMaxH3ImageToVideo\", \"_meta\": {\"title\": \"MiniMax H3 Image to Video\"}}};\nconst x=$('配置字段').first().json;const upload=$input.first().json;\nif(!upload.name) throw new Error('ComfyUI 上传未返回图片 name');\ngraph['114'].inputs.image=upload.subfolder?upload.subfolder+'/'+upload.name:upload.name;\ngraph['105:104'].inputs.prompt='Preserve the supplied first-frame subject, background, colors and visual style. '+x.prompt;\ngraph['105:104'].inputs.width=x.width;graph['105:104'].inputs.height=x.height;graph['105:104'].inputs.length=x.length;\ngraph['105:15'].inputs.noise_seed=x.seed;\nreturn [{json:{request_body:{prompt:graph},started_at:Date.now(),...x}}];"
+          "jsCode": "const graph={\"92\": {\"inputs\": {\"filename_prefix\": \"video/MiniMax_H3\", \"format\": \"mp4\", \"codec\": \"h264\", \"video\": [\"105:91\", 0]}, \"class_type\": \"SaveVideo\", \"_meta\": {\"title\": \"保存视频\"}}, \"114\": {\"inputs\": {\"image\": \"1785894926190-l6khhoentcg.png\"}, \"class_type\": \"LoadImage\", \"_meta\": {\"title\": \"加载图像\"}}, \"105:11\": {\"inputs\": {\"vae_name\": \"minimax_h3_video_vae_fp16.safetensors\"}, \"class_type\": \"VAELoader\", \"_meta\": {\"title\": \"加载VAE\"}}, \"105:10\": {\"inputs\": {\"samples\": [\"105:14\", 0], \"vae\": [\"105:11\", 0]}, \"class_type\": \"VAEDecode\", \"_meta\": {\"title\": \"VAE解码\"}}, \"105:17\": {\"inputs\": {\"sampler_name\": \"res_multistep\"}, \"class_type\": \"KSamplerSelect\", \"_meta\": {\"title\": \"K采样器选择\"}}, \"105:9\": {\"inputs\": {\"scheduler\": \"simple\", \"steps\": 20, \"denoise\": 1, \"model\": [\"105:6\", 0]}, \"class_type\": \"BasicScheduler\", \"_meta\": {\"title\": \"基本调度器\"}}, \"105:14\": {\"inputs\": {\"noise\": [\"105:15\", 0], \"guider\": [\"105:16\", 0], \"sampler\": [\"105:17\", 0], \"sigmas\": [\"105:9\", 0], \"latent_image\": [\"105:104\", 1]}, \"class_type\": \"SamplerCustomAdvanced\", \"_meta\": {\"title\": \"自定义采样器（高级）\"}}, \"105:16\": {\"inputs\": {\"model\": [\"105:6\", 0], \"conditioning\": [\"105:104\", 0]}, \"class_type\": \"BasicGuider\", \"_meta\": {\"title\": \"基本引导器\"}}, \"105:6\": {\"inputs\": {\"unet_name\": \"minimax_h3_fl2va_bf16.safetensors\", \"weight_dtype\": \"default\"}, \"class_type\": \"UNETLoader\", \"_meta\": {\"title\": \"UNet加载器\"}}, \"105:13\": {\"inputs\": {\"clip_name\": \"qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors\", \"type\": \"minimax\", \"device\": \"default\"}, \"class_type\": \"CLIPLoader\", \"_meta\": {\"title\": \"加载CLIP\"}}, \"105:15\": {\"inputs\": {\"noise_seed\": 168866841893410}, \"class_type\": \"RandomNoise\", \"_meta\": {\"title\": \"随机噪波\"}}, \"105:91\": {\"inputs\": {\"fps\": 24, \"bit_depth\": 8, \"images\": [\"h3:trim\", 0]}, \"class_type\": \"CreateVideo\", \"_meta\": {\"title\": \"创建视频\"}}, \"105:104\": {\"inputs\": {\"prompt\": \"Preserve the supplied first-frame character, background, colors and illustration style. One continuous shot. The character gently waves its hand. No cuts, no text, no new objects.\", \"width\": 864, \"height\": 480, \"length\": 124, \"clip\": [\"105:13\", 0], \"vae\": [\"105:11\", 0], \"first_frame\": [\"114\", 0]}, \"class_type\": \"MiniMaxH3ImageToVideo\", \"_meta\": {\"title\": \"MiniMax H3 Image to Video\"}}, \"h3:trim\": {\"class_type\": \"ImageFromBatch\", \"inputs\": {\"image\": [\"105:10\", 0], \"batch_index\": 0, \"length\": 120}, \"_meta\": {\"title\": \"按分镜时长截取视频帧\"}}};\nconst x=$('配置字段').first().json;const upload=$input.first().json;\nif(!upload.name) throw new Error('ComfyUI 上传未返回图片 name');\ngraph['114'].inputs.image=upload.subfolder?upload.subfolder+'/'+upload.name:upload.name;\ngraph['105:104'].inputs.prompt='Preserve the supplied first-frame subject, background, colors and visual style. '+x.prompt;\ngraph['105:104'].inputs.width=x.width;graph['105:104'].inputs.height=x.height;graph['105:104'].inputs.length=x.length;\ngraph['105:15'].inputs.noise_seed=x.seed;graph['h3:trim'].inputs.length=x.output_frames;\nif(x.generation_profile==='pih3_4step_dwd' || x.generation_profile==='pih3_2step_dwd') {\n const is2Step = x.generation_profile === 'pih3_2step_dwd';\n graph['105:6'].inputs.unet_name='minimax_h3_fl2va_pruned_int8_convrot.safetensors';\n graph['h3:adapter']={class_type:'Load LakonLab Adapter',inputs:{model:['105:6',0],adapter_name:is2Step?'pi_h3_1_5_2step_dwd_adapter.safetensors':'pi_h3_1_5_4step_dwd_adapter.safetensors',adapter_strength:1}};\n graph['h3:shift']={class_type:'MiniMaxH3SigmaShift',inputs:{model:['h3:adapter',0],shift_video:12,shift_audio:3}};\n graph['h3:attn']={class_type:'ModelAttentionBackend',inputs:{model:['h3:shift',0],attention:'comfy kitchen attention'},_meta:{title:'Kitchen INT8 注意力'}};\n graph['105:9']={class_type:'pi-Flow Scheduler',inputs:{model:['h3:attn',0],steps:is2Step?2:4,min_raw_t:0,max_raw_t:1,final_step_size_scale:0.5},_meta:{title:'pi-Flow 调度器'}};\n graph['105:16'].inputs.model=['h3:attn',0];\n graph['105:17'].inputs.sampler_name='euler';\n graph['105:10']={class_type:'DWD Decode',inputs:{samples:['105:14',0]},_meta:{title:'DWD解码'}};\n} else if(x.generation_profile==='turbo8') {\n graph['h3:lora']={class_type:'LoraLoaderModelOnly',inputs:{model:['105:6',0],lora_name:'minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors',strength_model:1}};\n graph['h3:shift']={class_type:'MiniMaxH3SigmaShift',inputs:{model:['h3:lora',0],shift_video:6,shift_audio:3}};\n graph['105:9'].inputs.model=['h3:shift',0];graph['105:16'].inputs.model=['h3:shift',0];\n graph['105:9'].inputs.steps=8;graph['105:17'].inputs.sampler_name='euler';\n}\nreturn [{json:{request_body:{prompt:graph},started_at:Date.now(),...x}}];"
         }
       },
       {
         "parameters": {
           "method": "POST",
-          "url": "=http://10.60.91.244:8188/prompt",
+          "url": "=http://117.50.83.180:8188/prompt",
           "authentication": "genericCredentialType",
           "genericAuthType": "httpBearerAuth",
           "sendBody": true,
@@ -786,7 +792,7 @@
       },
       {
         "parameters": {
-          "amount": 10
+          "amount": 3
         },
         "type": "n8n-nodes-base.wait",
         "typeVersion": 1.1,
@@ -800,7 +806,7 @@
       },
       {
         "parameters": {
-          "url": "=http://10.60.91.244:8188/history/{{ $('请求视频生成').item.json.prompt_id }}",
+          "url": "=http://117.50.83.180:8188/history/{{ $('请求视频生成').item.json.prompt_id }}",
           "authentication": "genericCredentialType",
           "genericAuthType": "httpBearerAuth",
           "options": {}
@@ -870,7 +876,7 @@
       },
       {
         "parameters": {
-          "url": "=http://10.60.91.244:8188/view",
+          "url": "=http://117.50.83.180:8188/view",
           "authentication": "genericCredentialType",
           "genericAuthType": "httpBearerAuth",
           "sendQuery": true,
@@ -1129,18 +1135,18 @@
     "autosaved": false,
     "workflowPublishHistory": [
       {
-        "createdAt": "2026-09-13T18:11:47.085Z",
-        "id": 818,
+        "createdAt": "2026-12-16T18:43:52.760Z",
+        "id": 1329,
         "workflowId": "TlQWcAQoa4n72j4P",
-        "versionId": "78c5e313-05af-4488-88a8-73af2aca2f38",
+        "versionId": "d2d040ef-4130-4bcc-8327-7fc6b0577faa",
         "event": "activated",
         "userId": "85d2e03a-6020-4b13-941c-5d435f901282"
       },
       {
-        "createdAt": "2026-09-13T18:11:47.073Z",
-        "id": 817,
+        "createdAt": "2026-12-16T18:43:52.750Z",
+        "id": 1328,
         "workflowId": "TlQWcAQoa4n72j4P",
-        "versionId": "78c5e313-05af-4488-88a8-73af2aca2f38",
+        "versionId": "d2d040ef-4130-4bcc-8327-7fc6b0577faa",
         "event": "deactivated",
         "userId": "85d2e03a-6020-4b13-941c-5d435f901282"
       }
