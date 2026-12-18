@@ -86,6 +86,10 @@
   .song-experience .activity-line:has(.activity-instrument-chip:nth-child(2)) {
     grid-template-columns: 24px minmax(0, 1fr) 240px;
   }
+
+  .song-experience .activity-line:has(.activity-instrument-chip:nth-child(2)) .activity-instrument-slot {
+    grid-column: 3;
+  }
 }
 
 /* Singing mode: render filled phrases inline so cue pictures never overlap lines. */
@@ -235,6 +239,15 @@
     min-height: 36px;
     height: 38px;
     font-size: 14px;
+  }
+
+  .song-experience.classroom-singing .scene-settings {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .song-experience.classroom-singing .scene-activity-header .scene-controls .scene-theme-select {
+    width: 136px;
   }
 }
 

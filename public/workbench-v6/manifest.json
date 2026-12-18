@@ -16,8 +16,8 @@
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "d5380c36e4b96eced2a4dd39deaca125cf2692937c2c7440c22b0e758544e551",
-      "bytes": 769893,
+      "sha256": "3d9f632d067e56ae0ac9965ea8757d2081d6c1bd6cd7e46f80d52a6df003381e",
+      "bytes": 770242,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97696085,
+    "bytesExcludingManifest": 97696434,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
