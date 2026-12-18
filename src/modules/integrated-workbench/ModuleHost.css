@@ -11,4 +11,4 @@
 .integrated-activity-pane::backdrop { background:var(--wb-page); }
 .integrated-activity-pane:not([hidden]) { display: flex; flex-direction: column; }
 .integrated-activity-pane > iframe { flex: 1; min-height: 0; }
-.integrated-activity-pane.is-expanded { position: fixed; inset: 0; width:100%; height:100dvh; z-index:1200; }
+.integrated-activity-pane.is-expanded { position: fixed; inset: 0; width:100%; height:100vh; height:100dvh; z-index:1200; }

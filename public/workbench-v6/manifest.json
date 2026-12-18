@@ -16,8 +16,8 @@
   "modules": {
     "song": {
       "file": "song.html",
-      "sha256": "654d4ca27d024743f7a8c5036a32244af581eb32f602f8ea00b3f03349cf63da",
-      "bytes": 756335,
+      "sha256": "d5380c36e4b96eced2a4dd39deaca125cf2692937c2c7440c22b0e758544e551",
+      "bytes": 769893,
       "extractedDocument": {
         "sha256": "d9543f84df69aac2eb004491df7a628b69513646404902477d3461d66ffee326",
         "bytes": 747219
@@ -131,8 +131,8 @@
         {
           "file": "song-music-backend.js",
           "source": "workbench-ui/song-music-backend.js",
-          "sha256": "e963eeece8f49b626a68aead51b673ec3ac510fbfbd2e242a420f6d16571bb81",
-          "bytes": 36155
+          "sha256": "cb20a869c3ffc700b9b6835401dcfd3399b3da1885c4cdc52ae7fbe159a9ff63",
+          "bytes": 36985
         },
         {
           "file": "workbench-api.js",
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97681697,
+    "bytesExcludingManifest": 97696085,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },
@@ -1411,8 +1411,8 @@
     {
       "file": "song-music-backend.js",
       "source": "workbench-ui/song-music-backend.js",
-      "sha256": "e963eeece8f49b626a68aead51b673ec3ac510fbfbd2e242a420f6d16571bb81",
-      "bytes": 36155
+      "sha256": "cb20a869c3ffc700b9b6835401dcfd3399b3da1885c4cdc52ae7fbe159a9ff63",
+      "bytes": 36985
     },
     {
       "file": "workbench-api.js",

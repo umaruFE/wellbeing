@@ -639,6 +639,7 @@ def case_removal(module, text):
 
 
 MUSIC_UI = Path(__file__).parent / 'music'
+SONG_UI = Path(__file__).parent / 'song'
 
 
 def section(text, start, end, new):
@@ -849,6 +850,57 @@ def song_english_titles_and_blanks_model(text):
     return marker + text
 
 
+def song_plain_lyric_text(text):
+    marker = '/* workbench-song-plain-lyric-text */'
+    if marker in text:
+        return text
+    text = replace(
+        text,
+        "output += own(wordSymbols, part.toLowerCase()) ? cueHTML(part, { filled: false, karaoke }) : '<span class=\"lyric-word' + (Array.from(part).length > 18 ? ' lyric-long-token' : '') + '\">' + (karaoke ? karaokeText(part) : escape(part)) + '</span>';",
+        "output += '<span class=\"lyric-word' + (Array.from(part).length > 18 ? ' lyric-long-token' : '') + '\">' + (karaoke ? karaokeText(part) : escape(part)) + '</span>';",
+    )
+    return marker + text
+
+
+def song_fixed_lyric_app(text):
+    marker = '/* workbench-song-fixed-timings-app */'
+    if marker in text:
+        return text
+    text = replace(text,
+                   "function singingTimeline(){\n const d=experienceSession().draft;return L.timelineFor(d,hasSongAudio(d.melodyId)?A.duration(d.melodyId):0);\n}",
+                   "function singingTimeline(){\n const d=experienceSession().draft,mode=songPlaybackMode(),st=audio.getState();const dur=hasSongAudio(d.melodyId,mode)?((st.id===d.melodyId&&Number.isFinite(st.duration)&&st.duration>0)?st.duration:A.duration(d.melodyId)):0;return L.timelineFor(d,dur);\n}")
+    text = replace(text,
+                   " const index=L.indexAt(timeline,state.position);if(index<0){syncSingingProgress();return;}\n const advanced=!instant&&state.state==='playing'&&index===ui.line+1&&state.position-(ui.singingLastTime??state.position)<1;",
+                   " const index=L.indexAt(timeline,state.position);if(index<0){if(state.state==='playing'&&timeline.starts.length&&state.position<timeline.starts[0]&&ui.line!==0)updateSingingLine(0,false,false);syncSingingProgress();ui.singingLastTime=state.position;return;}\n const lineCount=experienceSession().draft.lines.length;\n const advanced=!instant&&state.state==='playing'&&(index===ui.line+1||(index===0&&ui.line===lineCount-1))&&state.position-(ui.singingLastTime??state.position)<1;")
+    text = replace(text,
+                   "const active=playing?(scope.index===null?Math.min(draft.lines.length-1,Math.floor(s.position/s.duration*draft.lines.length)):scope.index):-1;",
+                   "const active=playing?(scope.index===null?L.indexAt(L.timelineFor(draft,s.duration||A.duration(draft.melodyId)),s.position):scope.index):-1;")
+    text = replace(text,
+                   "  const p=$('#audio-progress');if(p){p.value=vocal?0:s.position;p.disabled=vocal;}\n  const time=$('#audio-time');",
+                   "  const p=$('#audio-progress');if(p){if(!vocal&&s.duration>0)p.max=s.duration;p.value=vocal?0:s.position;p.disabled=vocal;}\n  const time=$('#audio-time');")
+    text = replace(text,
+                   "  const p=$('#audio-progress');if(p){p.value=vocal?0:s.position;p.disabled=vocal;}\n  const rate=$('#audio-rate');",
+                   "  const p=$('#audio-progress');if(p){if(!vocal&&s.duration>0)p.max=s.duration;p.value=vocal?0:s.position;p.disabled=vocal;}\n  const rate=$('#audio-rate');")
+    return marker + text
+
+
+def song_singing_viewport_app(text):
+    marker = '/* workbench-song-singing-viewport-app */'
+    if marker in text:
+        return text
+    text = replace(
+        text,
+        '<div class="scene-follow-instruments" aria-label="${U(\'乐器演奏提示\')}" data-playing="false">${singingInstrumentsHTML()}</div>',
+        '<div class="scene-follow-instruments" aria-label="${U(\'乐器演奏提示\')}" data-playing="false" data-has-instruments="${d.lines.some(l=>l.instruments?.length)}" data-line-instruments="${!!(d.lines[ui.line]?.instruments?.length||d.lines[ui.line+1]?.instruments?.length)}">${singingInstrumentsHTML()}</div>',
+    )
+    text = replace(
+        text,
+        "const instruments=$('.scene-follow-instruments');if(instruments&&changed){instruments.innerHTML=singingInstrumentsHTML();syncSingingControls();}",
+        "const instruments=$('.scene-follow-instruments');if(instruments&&changed){instruments.dataset.hasInstruments=String(d.lines.some(l=>l.instruments?.length));instruments.dataset.lineInstruments=String(!!(d.lines[index]?.instruments?.length||d.lines[index+1]?.instruments?.length));instruments.innerHTML=singingInstrumentsHTML();syncSingingControls();}",
+    )
+    return marker + text
+
+
 def song_english_titles_and_blanks_app(text):
     marker = '/* workbench-song-english-titles-app */'
     if marker in text:
@@ -877,13 +929,20 @@ def patch(module, document):
         document = script(document, 'song/model.js', song_english_titles_and_blanks_model)
         document = script(document, 'song/audio.js', lambda body: body.replace(
             "function duration(id){if(['sunshine'", "function duration(id){if(!id)return 0;if(['sunshine'"))
+        document = script(document, 'song/lyric-timeline.js', lambda _: '\n' + (SONG_UI / 'lyric-timeline.js').read_text())
+        document = script(document, 'song/activity-themes.js', song_plain_lyric_text)
+        cue_style = '<style data-song-cue-layout>\n' + (SONG_UI / 'cue-layout.css').read_text() + '\n</style>'
+        if 'data-song-cue-layout' in document:
+            document = re.sub(r'<style data-song-cue-layout>.*?</style>', lambda _: cue_style, document, count=1, flags=re.S)
+        else:
+            document = document.replace('</head>', cue_style + '</head>', 1)
         document = document.replace("请先准备歌词模板。", "先添加至少一句歌词。可以自己填写，也可以让系统生成。")
         document = script(document, 'song/app.js', lambda body: targeted_work(module, compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body))))))).replace('window.WBWorkbenchApi.readOnly','songBackend.readOnly'))
         document = script(document, 'song/app.js', initial_lyrics)
         if 'WBExampleSearchText' not in document:
             document = script(document, 'song/app.js', lambda body: replace(body, "list.filter(({d})=>(!query||[d.title,",
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))
-        return script(document, 'song/app.js', lambda body: song_english_titles_and_blanks_app(case_removal(module, song_activity_language(body))))
+        return script(document, 'song/app.js', lambda body: song_singing_viewport_app(song_fixed_lyric_app(song_english_titles_and_blanks_app(case_removal(module, song_activity_language(body))))))
     if module == 'music':
         document = script(document, 'mover-prep-drag.js', lambda _: '\n' + (MUSIC_UI / 'mover-prep-drag.js').read_text())
         document = script(document,'model.js',lambda body: poppy_model(beat_model(body)))

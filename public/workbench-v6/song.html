@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=1a6ede86bd0abc0a"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=e963eeece8f49b62"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
+<html data-host-module="song" lang="zh-CN"><head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=1a6ede86bd0abc0a"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=cb20a869c3ffc700"></script><script src="embed-adapter.js"></script><style data-build-source="song/../design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -3395,7 +3395,261 @@ body[data-unified-module] #dialog.wb-review-dialog::backdrop{background:var(--ba
 
 </style>
 <link rel="stylesheet" href="embed-adapter.css">
-</head><body data-unified-module="song"><div id="app"></div><dialog id="dialog" aria-labelledby="dialog-title"></dialog><div id="toast" role="status" aria-live="polite"></div>
+<style data-song-cue-layout>
+/* Scoped word cue picture containment and inline multi-word phrase layout. */
+.song-experience .lyric-cue > .lyric-cue-picture {
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.song-experience .lyric-cue > .lyric-cue-picture > :is(img, svg, .lyric-hint-icon) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Co-create mode: keep filled phrases inline with their picture on the left. */
+.song-experience .workspace-line-text {
+  line-height: 1.65;
+}
+
+.song-experience .workspace-line-text .activity-blank-wrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.14em;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 2px;
+}
+
+.song-experience .workspace-line-text .workspace-slot.filled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  vertical-align: baseline;
+  min-width: 0;
+  max-width: calc(100% - 28px);
+  padding: 3px 10px 3px 6px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--scene-selected);
+  border: 1px solid var(--scene-border);
+  line-height: 1.3;
+  text-align: left;
+}
+
+.song-experience .workspace-line-text .workspace-slot.filled:is(:hover:not(:disabled), .current) {
+  background: var(--scene-selected);
+  border-color: var(--scene-accent);
+}
+
+.song-experience .workspace-line-text .workspace-slot.filled .lyric-cue.lyric-filled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  max-width: 100%;
+  margin: 0;
+  text-align: left;
+  line-height: 1.3;
+}
+
+.song-experience .workspace-line-text .workspace-slot.filled .lyric-cue.lyric-filled > .lyric-cue-picture {
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  padding: 0.08em;
+  border-radius: 0.22em;
+  background: #fffdf7;
+}
+
+.song-experience .workspace-line-text .workspace-slot.filled .lyric-cue.lyric-filled > .lyric-cue-word {
+  display: inline;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.18em;
+}
+
+@media (min-width: 1200px) {
+  .song-experience .activity-line.workspace-line {
+    grid-template-columns: 24px minmax(0, 1fr) 168px;
+  }
+
+  .song-experience .activity-line:has(.activity-instrument-chip:nth-child(2)) {
+    grid-template-columns: 24px minmax(0, 1fr) 240px;
+  }
+}
+
+/* Singing mode: render filled phrases inline so cue pictures never overlap lines. */
+.song-experience :is(.scene-follow-copy, .whole-line strong, .scene-current-lyric) .lyric-cue.lyric-filled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.06em;
+  gap: 0.22em;
+  max-width: 100%;
+  margin: 0.04em 0.08em;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.song-experience :is(.scene-follow-copy, .whole-line strong, .scene-current-lyric) .lyric-cue.lyric-filled > .lyric-cue-picture {
+  width: 0.92em;
+  height: 0.92em;
+  margin: 0;
+  padding: 0.08em;
+  border-radius: 0.16em;
+  background: rgba(255, 253, 247, 0.94);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+}
+
+.song-experience .scene-follow-line[aria-current="true"] .lyric-cue.lyric-filled > .lyric-cue-picture {
+  width: 0.96em;
+  height: 0.96em;
+  margin: 0;
+  padding: 0.08em;
+  border-radius: 0.16em;
+  background: rgba(255, 253, 247, 0.94);
+  opacity: 1;
+}
+
+.song-experience :is(.scene-follow-copy, .whole-line strong, .scene-current-lyric) .lyric-cue.lyric-filled > .lyric-cue-word {
+  display: inline;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.song-experience .scene-follow-line:not([aria-current="true"]) .lyric-cue.lyric-filled > .lyric-cue-picture {
+  display: none;
+}
+
+/* Singing stage viewport resilience across scaled laptops and older browsers. */
+.song-experience.classroom-singing {
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+.song-experience.classroom-singing .scene-follow-instruments[data-has-instruments="false"] {
+  display: none;
+}
+
+.song-experience.classroom-singing .scene-stage {
+  min-height: 140px;
+}
+
+@media (max-height: 780px) {
+  .song-experience.classroom-singing {
+    --scene-page-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .song-experience.classroom-singing .classroom-save:not(.warning) {
+    padding: 2px 8px;
+    margin: 0;
+    font-size: 11px;
+  }
+
+  .song-experience.classroom-singing .class-footer {
+    margin-top: 4px;
+  }
+
+  .song-experience.classroom-singing .line-dots .class-line-step {
+    min-width: 40px;
+    min-height: 34px;
+    font-size: 15px;
+    padding: 2px 6px;
+  }
+
+  .song-experience.classroom-singing .class-console .class-teaching-controls {
+    margin-bottom: 4px;
+  }
+
+  .song-experience.classroom-singing .class-console .class-teaching-controls > button {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  .song-experience.classroom-singing .player.classroom-player {
+    min-height: 58px;
+    padding: 8px 16px;
+    gap: 14px;
+  }
+
+  .song-experience.classroom-singing .classroom-player .classroom-player-play {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .song-experience.classroom-singing .scene-follow-instruments {
+    --scene-instrument-size: 56px;
+    --scene-next-slot-height: 28px;
+    --scene-instrument-slot-height: calc(56px + 16px + 28px + 4px);
+  }
+
+  .song-experience.classroom-singing .scene-follow-line {
+    padding-block: 6px;
+    font-size: 20px;
+  }
+
+  .song-experience.classroom-singing .scene-follow-line[aria-current="true"] {
+    font-size: clamp(30px, min(4vw, 6.8vh), 56px);
+    padding-block: 10px;
+  }
+}
+
+@media (max-height: 780px) and (min-width: 880px) {
+  .song-experience.classroom-singing .class-head.scene-activity-header {
+    --scene-header-control-height: 40px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "identity modes settings";
+    gap: 12px;
+    min-height: 0;
+    margin-bottom: 6px;
+  }
+
+  .song-experience.classroom-singing .scene-activity-header h1 {
+    min-height: 0;
+    font-size: clamp(18px, 1.4vw, 24px);
+  }
+
+  .song-experience.classroom-singing .scene-mode-switch button {
+    flex-basis: 104px;
+    min-width: 104px;
+    width: 104px;
+    min-height: 36px;
+    height: 38px;
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 640px) {
+  .song-experience.classroom-singing .scene-follow-instruments[data-line-instruments="false"] {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .song-experience.classroom-singing {
+    overflow-y: auto;
+  }
+}
+
+
+</style></head><body data-unified-module="song"><div id="app"></div><dialog id="dialog" aria-labelledby="dialog-title"></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script data-build-source="song/../language-goals.js">
 (function(root,factory){
   if(typeof module==='object'&&module.exports)module.exports=factory();
@@ -4855,6 +5109,7 @@ return{score,duration,lineRange,createPlayer};});
 
 </script>
 <script data-build-source="song/lyric-timeline.js">
+/* workbench-song-fixed-timings */
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -4867,6 +5122,96 @@ return{score,duration,lineRange,createPlayer};});
   const demoMelodies = new Set(['twinkle', 'row', 'mary', 'frere', 'london', 'macdonald']);
   const finite = value => typeof value === 'number' && Number.isFinite(value);
 
+  const fixedMelodies = {
+    twinkle: {
+      duration: 35.76,
+      starts: [2.77, 7.57, 12.37, 17.17, 21.97, 26.77],
+      end: 31.57,
+    },
+    edelweiss: {
+      duration: 73.67,
+      starts: [8.94, 16.20, 23.44, 30.80, 38.20, 45.87, 53.54, 61.35],
+      end: 69.00,
+    },
+    sunshine: {
+      duration: 63.26,
+      starts: [7.07, 13.05, 19.29, 25.55, 32.12, 38.02, 44.21, 50.35],
+      end: 57.00,
+    },
+    'happy-clap': {
+      duration: 89.42,
+      starts: [8.10, 10.10, 12.10, 14.10, 16.10, 18.10, 20.10, 22.10],
+      end: 24.10,
+      verseCount: 5,
+      verseDuration: 16.00,
+    },
+  };
+
+  function isCombinedHappyLines(lines) {
+    if (!Array.isArray(lines) || lines.length !== 8) return false;
+    let matches = 0;
+    for (const index of [1, 3, 7]) {
+      const text = typeof lines[index]?.text === 'string' ? lines[index].text.trim() : '';
+      if (!text) continue;
+      const words = text.replace(/_{2,}/g, ' blank ').trim().split(/\s+/).filter(Boolean);
+      const commaIdx = text.indexOf(',');
+      const beforeCommaWords = commaIdx >= 0
+        ? text.slice(0, commaIdx).replace(/_{2,}/g, ' blank ').trim().split(/\s+/).filter(Boolean).length
+        : 0;
+      if (words.length >= 6 || beforeCommaWords >= 4) matches++;
+    }
+    return matches >= 2;
+  }
+
+  function buildCycles(melodyId, preset, length, duration, lines) {
+    const cap = value => Math.min(value, duration);
+    if (melodyId === 'happy-clap') {
+      if (isCombinedHappyLines(lines)) {
+        const raw = [
+          { starts: [8.10, 12.10, 16.10, 20.10, 24.10, 28.10, 32.10, 36.10], end: 40.10 },
+          { starts: [40.10, 44.10, 48.10, 52.10, 56.10, 60.10, 64.10, 68.10], end: 72.10 },
+          { starts: [72.10, 76.10, 80.10, 84.10], end: 88.10 },
+        ];
+        const cycles = raw
+          .filter(cycle => cycle.starts[0] < duration)
+          .map(cycle => {
+            const end = cap(cycle.end);
+            const starts = cycle.starts.filter(start => start < end);
+            return { starts, end };
+          })
+          .filter(cycle => cycle.starts.length && cycle.end > cycle.starts[0]);
+        if (cycles.length) return cycles;
+      }
+      const cycles = [];
+      for (let v = 0; v < preset.verseCount; v++) {
+        const base = +(preset.starts[0] + v * preset.verseDuration).toFixed(2);
+        if (base >= duration) break;
+        const end = cap(+(base + preset.verseDuration).toFixed(2));
+        const starts = length === preset.starts.length
+          ? Array.from({ length }, (_, index) => +(base + index * 2.00).toFixed(2))
+          : Array.from({ length }, (_, index) => +(base + (end - base) * index / length).toFixed(3));
+        if (starts.every((s, idx) => s < end && (idx === 0 || s > starts[idx - 1]))) {
+          cycles.push({ starts, end });
+        }
+      }
+      if (cycles.length) return cycles;
+    }
+    if (melodyId === 'sunshine' && length === 4) {
+      const raw = [
+        { starts: preset.starts.slice(0, 4), end: preset.starts[4] },
+        { starts: preset.starts.slice(4, 8), end: preset.end },
+      ].map(cycle => ({ starts: cycle.starts.slice(), end: cap(cycle.end) }))
+       .filter(cycle => cycle.starts[0] < cycle.end && cycle.starts.every((s, idx) => idx === 0 || s > cycle.starts[idx - 1]));
+      if (raw.length) return raw;
+    }
+    const firstStart = preset.starts[0];
+    const end = cap(preset.end);
+    const starts = length === preset.starts.length
+      ? preset.starts.slice()
+      : Array.from({ length }, (_, index) => +(firstStart + (end - firstStart) * index / length).toFixed(3));
+    return [{ starts, end }];
+  }
+
   function timelineFor(draft, duration) {
     const length = Array.isArray(draft && draft.lines) ? draft.lines.length : 0;
     const available = finite(duration) && duration > 0;
@@ -4878,18 +5223,46 @@ return{score,duration,lineRange,createPlayer};});
         finite(timing.duration) && Math.abs(timing.duration - duration) <= .001 &&
         Array.isArray(timing.starts) && timing.starts.length === length &&
         Array.from(timing.starts).every((start, index, starts) => finite(start) && start >= 0 && start < duration &&
-          (index === 0 ? start === 0 : start > starts[index - 1]))) {
-      return { starts: timing.starts.slice(), duration, source: 'aligned' };
+          (index === 0 ? start >= 0 : start > starts[index - 1]))) {
+      const end = finite(timing.end) && timing.end > timing.starts[length - 1] && timing.end <= duration ? timing.end : duration;
+      const starts = timing.starts.slice();
+      return { starts, end, cycles: [{ starts, end }], duration, source: 'aligned' };
     }
+
+    const preset = fixedMelodies[draft.melodyId];
+    if (preset && (draft.melodyId !== 'twinkle' || Math.abs(duration - preset.duration) <= 1.5)) {
+      const cycles = buildCycles(draft.melodyId, preset, length, duration, draft.lines);
+      return { starts: cycles[0].starts.slice(), end: cycles[0].end, cycles, duration, source: 'aligned' };
+    }
+
     if (!demoMelodies.has(draft.melodyId)) return unavailable;
-    return { starts: Array.from({ length }, (_, index) => duration * index / length), duration, source: 'demo' };
+    const starts = Array.from({ length }, (_, index) => duration * index / length);
+    return { starts, end: duration, cycles: [{ starts, end: duration }], duration, source: 'demo' };
+  }
+
+  function activeCycleAt(timeline, time) {
+    if (!timeline || !finite(time)) return null;
+    const cycles = Array.isArray(timeline.cycles) && timeline.cycles.length
+      ? timeline.cycles
+      : (Array.isArray(timeline.starts) && timeline.starts.length
+        ? [{ starts: timeline.starts, end: finite(timeline.end) ? timeline.end : timeline.duration }]
+        : []);
+    for (let i = 0; i < cycles.length; i++) {
+      const cycle = cycles[i];
+      if (!cycle || !Array.isArray(cycle.starts) || !cycle.starts.length) continue;
+      const cycleEnd = finite(cycle.end) ? cycle.end : timeline.duration;
+      if (time >= cycle.starts[0] && time < cycleEnd) return { starts: cycle.starts, end: cycleEnd };
+    }
+    return null;
   }
 
   // Consume audio.js positions directly. Playback rate is already reflected in
   // those positions; applying it again here would make lyrics drift.
   function indexAt(timeline, time) {
     if (!timeline || !Array.isArray(timeline.starts) || !timeline.starts.length || !finite(time)) return -1;
-    const starts = timeline.starts;
+    const cycle = activeCycleAt(timeline, time);
+    if (!cycle) return -1;
+    const starts = cycle.starts;
     let low = 0, high = starts.length - 1;
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);
@@ -4914,12 +5287,35 @@ return{score,duration,lineRange,createPlayer};});
     for (let index = 0; index < starts.length; index++) {
       const start = starts[index];
       if (!finite(start) || start < 0 || start >= timeline.duration ||
-          (index === 0 ? start !== 0 : start <= starts[index - 1])) return null;
+          (index === 0 ? start < 0 : start <= starts[index - 1])) return null;
     }
-    const position = Math.max(0, Math.min(timeline.duration, time));
-    const index = indexAt(timeline, position), start = starts[index];
-    const end = index + 1 < starts.length ? starts[index + 1] : timeline.duration;
-    return { index, start, end, progress: Math.max(0, Math.min(1, (position - start) / (end - start))) };
+    const cycle = activeCycleAt(timeline, time);
+    if (!cycle) return null;
+    const cStarts = cycle.starts;
+    let low = 0, high = cStarts.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (cStarts[middle] <= time) low = middle;
+      else high = middle - 1;
+    }
+    const start = cStarts[low];
+    const end = low + 1 < cStarts.length ? cStarts[low + 1] : cycle.end;
+    return { index: low, start, end, progress: Math.max(0, Math.min(1, (time - start) / (end - start))) };
+  }
+
+  function fixedDuration(id) {
+    return fixedMelodies[id]?.duration || 0;
+  }
+
+  function lineRange(id, index, count, duration, lines) {
+    if (!id || !Number.isInteger(index) || !Number.isInteger(count) || count < 1 || index < 0 || index >= count) return null;
+    const total = finite(duration) && duration > 0 ? duration : fixedDuration(id);
+    if (!total) return null;
+    const timeline = timelineFor({ melodyId: id, lines: Array.isArray(lines) && lines.length === count ? lines : Array(count) }, total);
+    if (!timeline || !timeline.starts.length || index >= timeline.starts.length) return null;
+    const start = timeline.starts[index];
+    const end = index + 1 < timeline.starts.length ? timeline.starts[index + 1] : (finite(timeline.end) ? timeline.end : total);
+    return end > start ? { start, end } : null;
   }
 
   // The caller supplies grapheme count after segmentation. Equal coverage is
@@ -4930,9 +5326,8 @@ return{score,duration,lineRange,createPlayer};});
     return Array.from({ length: count }, (_, index) => Math.max(0, Math.min(1, covered - index)));
   }
 
-  return { timelineFor, indexAt, startAt, progressAt, glyphProgress };
+  return { timelineFor, indexAt, startAt, progressAt, glyphProgress, fixedDuration, lineRange };
 });
-
 </script>
 <script data-build-source="song/lyric-follow.js">
 /* View-only lyric centering. Playback time and activity data remain in app.js. */
@@ -5213,7 +5608,7 @@ return {text,activityTitle};
 });
 
 </script>
-<script data-build-source="song/activity-themes.js">
+<script data-build-source="song/activity-themes.js">/* workbench-song-plain-lyric-text */
 /* Scoped classroom themes and word symbols. No playback or draft mutation. */
 (function (root, factory) {
   'use strict';
@@ -5364,7 +5759,7 @@ return {text,activityTitle};
     while ((match = pattern.exec(source))) {
       const part = match[0];
       output += escape(source.slice(cursor, match.index));
-      output += own(wordSymbols, part.toLowerCase()) ? cueHTML(part, { filled: false, karaoke }) : '<span class="lyric-word' + (Array.from(part).length > 18 ? ' lyric-long-token' : '') + '">' + (karaoke ? karaokeText(part) : escape(part)) + '</span>';
+      output += '<span class="lyric-word' + (Array.from(part).length > 18 ? ' lyric-long-token' : '') + '">' + (karaoke ? karaokeText(part) : escape(part)) + '</span>';
       cursor = pattern.lastIndex;
     }
     return output + escape(source.slice(cursor));
@@ -5450,7 +5845,7 @@ return {text,activityTitle};
 });
 
 </script>
-<script data-build-source="song/app.js">/* workbench-song-english-titles-app *//* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
+<script data-build-source="song/app.js">/* workbench-song-singing-viewport-app *//* workbench-song-fixed-timings-app *//* workbench-song-english-titles-app *//* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 (function(){'use strict';
 const V=window.WBVersions;
 const T=window.SongActivityThemes,AL=window.SongActivityLanguage;
@@ -5657,7 +6052,7 @@ function activityTaskText(context){
  return U(state.bank==='word'?(line?.blanks.length?'第 {n} 句 · 先点空位，再选择词语':'第 {n} 句没有填空 · 可选择其他句的空位'):'第 {n} 句 · 先点乐器栏，再选择乐器',values);
 }
 function singingTimeline(){
- const d=experienceSession().draft;return L.timelineFor(d,hasSongAudio(d.melodyId)?A.duration(d.melodyId):0);
+ const d=experienceSession().draft,mode=songPlaybackMode(),st=audio.getState();const dur=hasSongAudio(d.melodyId,mode)?((st.id===d.melodyId&&Number.isFinite(st.duration)&&st.duration>0)?st.duration:A.duration(d.melodyId)):0;return L.timelineFor(d,dur);
 }
 function singingInstrumentsHTML(){
  const d=experienceSession().draft,line=d.lines[ui.line],next=d.lines[ui.line+1];
@@ -5729,7 +6124,7 @@ function updateSingingLine(index,animate=false,resume=false){
   if(button.classList.contains('scene-follow-line'))button.dataset.distance=String(Math.abs(n-index));
   const detail=button.querySelector('.scene-whole-state');if(detail)detail.textContent=(selected?U('当前句 · '):'')+sessionLineStatus(d.lines[n]).label;
  });
- const instruments=$('.scene-follow-instruments');if(instruments&&changed){instruments.innerHTML=singingInstrumentsHTML();syncSingingControls();}
+ const instruments=$('.scene-follow-instruments');if(instruments&&changed){instruments.dataset.hasInstruments=String(d.lines.some(l=>l.instruments?.length));instruments.dataset.lineInstruments=String(!!(d.lines[index]?.instruments?.length||d.lines[index+1]?.instruments?.length));instruments.innerHTML=singingInstrumentsHTML();syncSingingControls();}
  const previous=$('[data-action="session-prev"]');if(previous)previous.disabled=index===0;
  const next=$('[data-action="session-next"]');if(next)next.disabled=index===d.lines.length-1;
  if(changed){
@@ -5744,8 +6139,9 @@ function syncSingingPlayback(instant=false){
  syncSingingControls();
  const state=audio.getState(),timeline=singingTimeline();
  if(state.id!==experienceSession().draft.melodyId){syncSingingProgress();return;}
- const index=L.indexAt(timeline,state.position);if(index<0){syncSingingProgress();return;}
- const advanced=!instant&&state.state==='playing'&&index===ui.line+1&&state.position-(ui.singingLastTime??state.position)<1;
+ const index=L.indexAt(timeline,state.position);if(index<0){if(state.state==='playing'&&timeline.starts.length&&state.position<timeline.starts[0]&&ui.line!==0)updateSingingLine(0,false,false);syncSingingProgress();ui.singingLastTime=state.position;return;}
+ const lineCount=experienceSession().draft.lines.length;
+ const advanced=!instant&&state.state==='playing'&&(index===ui.line+1||(index===0&&ui.line===lineCount-1))&&state.position-(ui.singingLastTime??state.position)<1;
  const changed=index!==ui.line,resume=changed&&!ui.showAll&&state.state==='playing'&&ui.singingFollowing===false;
  if(resume)ui.singingFollowing=true;
  updateSingingLine(index,advanced,resume);syncSingingProgress();ui.singingLastTime=state.position;
@@ -6641,7 +7037,7 @@ function sessionInstruments(){
 function singingHTML(){
  const session=experienceSession(),d=session.draft,blank=sessionBlank();ui.currentBlank=blank?.id||null;
  const lyrics=ui.showAll?`<div class="whole-song class-whole" aria-label="${U('整首歌词，点击从这句开始演唱')}">${d.lines.map((line,i)=>B(`<span class="whole-line-number">${i+1}</span><strong>${activityLyricHTML(d,line,session.values)}${activityInstrumentsHTML(d,line,true)}</strong><small class="scene-whole-state">${i===ui.line?U('当前句 · '):''}${sessionLineStatus(line).label}</small>`,'session-line',`whole-line ${i===ui.line?'active':''}`,`data-index="${i}" aria-current="${i===ui.line?'step':'false'}" aria-label="${U('从第 {n} 句开始演唱',{n:i+1})}"`)).join('')}</div>`:`<div class="scene-follow-list" aria-label="${U('自动跟随歌词')}">${d.lines.map((line,i)=>B(`<span class="scene-follow-copy" lang="en">${activityLyricHTML(d,line,session.values)}</span>`,'session-line','scene-follow-line',`data-index="${i}" data-distance="${Math.abs(i-ui.line)}" aria-current="${i===ui.line}" aria-label="${U('从第 {n} 句开始演唱',{n:i+1})}"`)).join('')}</div>`;
- return `<main class="class-main">${classroomSaveHTML()}${ui.teacherTools?`<div class="class-teacher-tools row" id="class-teacher-tools">${B(U('撤销选词'),'session-undo','small',session.history.length?'':'disabled')}${B(U('重新编词'),'session-reset','small')}${B(U('下载本次歌词'),'session-download','small')}${B(U('结束本轮'),'session-finish','quiet small')}</div>`:''}<div class="scene-stage"><div class="scene-lyrics-viewport" tabindex="0" aria-label="${U('演唱歌词区域')}" data-line="${ui.line}" data-view="${ui.showAll?'whole':'follow'}" data-playing="${hasSongAudio(d.melodyId,songPlaybackMode())&&audio.getState().state==='playing'}">${lyrics}</div></div><div class="scene-follow-instruments" aria-label="${U('乐器演奏提示')}" data-playing="false">${singingInstrumentsHTML()}</div></main><footer class="class-footer"><div class="class-navigation"><div class="line-dots" aria-label="${U('演唱句位')}">${classNavigation()}</div></div><div class="class-console"><div class="class-teaching-controls" role="group" aria-label="${U('带唱操作')}">${B(classroomControlIcon('previous')+'<span>'+U('上一句')+'</span>','session-prev','',ui.line===0?'disabled':'')}${B(classroomControlIcon('repeat')+'<span>'+U('重唱本句')+'</span>','session-repeat','',`title="${U('从当前播放句的开头重新演唱')}" ${hasSongAudio(d.melodyId,songPlaybackMode())?'':'disabled'}`)}${B(classroomControlIcon('next')+'<span>'+U('下一句')+'</span>','session-next','',ui.line===d.lines.length-1?'disabled':'')}</div>${playerHTML(d,true,true)}</div></footer>`;
+ return `<main class="class-main">${classroomSaveHTML()}${ui.teacherTools?`<div class="class-teacher-tools row" id="class-teacher-tools">${B(U('撤销选词'),'session-undo','small',session.history.length?'':'disabled')}${B(U('重新编词'),'session-reset','small')}${B(U('下载本次歌词'),'session-download','small')}${B(U('结束本轮'),'session-finish','quiet small')}</div>`:''}<div class="scene-stage"><div class="scene-lyrics-viewport" tabindex="0" aria-label="${U('演唱歌词区域')}" data-line="${ui.line}" data-view="${ui.showAll?'whole':'follow'}" data-playing="${hasSongAudio(d.melodyId,songPlaybackMode())&&audio.getState().state==='playing'}">${lyrics}</div></div><div class="scene-follow-instruments" aria-label="${U('乐器演奏提示')}" data-playing="false" data-has-instruments="${d.lines.some(l=>l.instruments?.length)}" data-line-instruments="${!!(d.lines[ui.line]?.instruments?.length||d.lines[ui.line+1]?.instruments?.length)}">${singingInstrumentsHTML()}</div></main><footer class="class-footer"><div class="class-navigation"><div class="line-dots" aria-label="${U('演唱句位')}">${classNavigation()}</div></div><div class="class-console"><div class="class-teaching-controls" role="group" aria-label="${U('带唱操作')}">${B(classroomControlIcon('previous')+'<span>'+U('上一句')+'</span>','session-prev','',ui.line===0?'disabled':'')}${B(classroomControlIcon('repeat')+'<span>'+U('重唱本句')+'</span>','session-repeat','',`title="${U('从当前播放句的开头重新演唱')}" ${hasSongAudio(d.melodyId,songPlaybackMode())?'':'disabled'}`)}${B(classroomControlIcon('next')+'<span>'+U('下一句')+'</span>','session-next','',ui.line===d.lines.length-1?'disabled':'')}</div>${playerHTML(d,true,true)}</div></footer>`;
 }
 function singingScrollState(){
  const viewport=$('.scene-lyrics-viewport');
@@ -6759,7 +7155,7 @@ async function playScoreMelody(index=null){
 }
 function syncScorePlayback(){
  const s=audio.getState(),scope=ui.scorePlayback,playing=!!scope&&s.state==='playing',paused=!!scope&&s.state==='paused';
- const active=playing?(scope.index===null?Math.min(draft.lines.length-1,Math.floor(s.position/s.duration*draft.lines.length)):scope.index):-1;
+ const active=playing?(scope.index===null?L.indexAt(L.timelineFor(draft,s.duration||A.duration(draft.melodyId)),s.position):scope.index):-1;
  document.querySelectorAll('[data-score-line]').forEach(line=>{line.classList.toggle('score-line-playing',+line.dataset.scoreLine===active);});
  document.querySelectorAll('[data-action="score-play-line"]').forEach(button=>{
   const index=+button.dataset.index,selected=scope?.index===index&&(playing||paused);
@@ -6784,7 +7180,7 @@ function seekSongAudio(value){
 function syncClassroomPlaybackControls(){
   const vocal=!hasSongAudio((ui.session?.draft||(ui.prepView==='trial'?ui.workspaceTrial?.draft:null)||draft)?.melodyId,songPlaybackMode()),s=audio.getState();
   const error=$('#audio-error');if(error){error.hidden=s.state!=='error';error.textContent=s.state==='error'?U('播放失败，请重试。'):'';}
-  const p=$('#audio-progress');if(p){p.value=vocal?0:s.position;p.disabled=vocal;}
+  const p=$('#audio-progress');if(p){if(!vocal&&s.duration>0)p.max=s.duration;p.value=vocal?0:s.position;p.disabled=vocal;}
   const time=$('#audio-time');if(time)time.textContent=vocal?'--:-- / --:--':formatTime(s.position)+' / '+formatTime(s.duration);
   document.querySelectorAll('[data-action="play"]').forEach(button=>{
    button.disabled=vocal;const teaching=button.classList.contains('teaching-play');
@@ -6798,7 +7194,7 @@ function syncPlaybackControls(){
   syncScorePlayback();
   if(ui.session||ui.prepView==='trial'){syncClassroomPlaybackControls();return;}
   const vocal=!hasSongAudio((ui.session?.draft||(ui.prepView==='trial'?ui.workspaceTrial?.draft:null)||draft)?.melodyId,songPlaybackMode()),s=audio.getState();
-  const p=$('#audio-progress');if(p){p.value=vocal?0:s.position;p.disabled=vocal;}
+  const p=$('#audio-progress');if(p){if(!vocal&&s.duration>0)p.max=s.duration;p.value=vocal?0:s.position;p.disabled=vocal;}
   const rate=$('#audio-rate');if(rate){rate.value=String(ui.rate);rate.disabled=vocal;}
   const time=$('#audio-time');if(time)time.textContent=vocal?'--:-- / --:--':formatTime(s.position)+' / '+formatTime(s.duration);
   document.querySelectorAll('[data-action="audio-rate"]').forEach(button=>{const selected=+button.dataset.rate===ui.rate;button.disabled=vocal;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));});

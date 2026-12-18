@@ -321,3 +321,205 @@ test('packaged song.html enforces English song titles across model, co-create, s
   assert.match(playerMatch[0], /M\.songTitle\(d\)/);
   assert.doesNotMatch(playerMatch[0], /['"]chineseTitle['"]/);
 });
+
+test('SongLyricTimeline aligns the four fixed songs accurately across intro, verses, outro, and fallback', async () => {
+  const scripts = new Map(
+    [...songHtml.matchAll(/<script\b[^>]*data-build-source="([^"]+)"[^>]*>([\s\S]*?)<\/script>/g)].map(m => [m[1], m[2]]),
+  );
+  const scope = vm.createContext({ URL, WB_WEB_SCOPE: 'test' });
+  scope.window = scope;
+  scope.globalThis = scope;
+  for (const name of [
+    'song/../language-goals.js',
+    'song/../version-core.js',
+    'song/word-illustrations.js',
+    'song/model.js',
+    'song/audio.js',
+    'song/lyric-timeline.js',
+  ]) {
+    vm.runInContext(scripts.get(name), scope);
+  }
+  scope.WBWorkbenchApi = {
+    offline: false,
+    readOnly: false,
+    async request(path) {
+      assert.equal(path, '/api/song-library');
+      return {
+        data: [
+          { id: 1, melody_type: 'Twinkle, Twinkle, Little Star', vocal_url: '/audio/twinkle-little-star.mp3', instrumental_url: '/audio/twinkle-little-star.mp3', lyrics: 'A\nB\nC\nD\nE\nF' },
+          { id: 2, melody_type: 'Edelweiss', vocal_url: '/audio/edelweiss.mp3', instrumental_url: '/audio/edelweiss.mp3', lyrics: '1\n2\n3\n4\n5\n6\n7\n8' },
+          { id: 3, melody_type: 'You Are My Sunshine', vocal_url: '/audio/you-are-my-sunshine.mp3', instrumental_url: '/audio/you-are-my-sunshine.mp3', lyrics: '1\n2\n3\n4\n5\n6\n7\n8' },
+          { id: 4, melody_type: "If You're Happy and You Know It", vocal_url: '/audio/happy.mp3', instrumental_url: '/audio/happy.mp3', lyrics: '1\n2\n3\n4\n5\n6\n7\n8' },
+        ],
+      };
+    },
+  };
+  vm.runInContext(backendSource, scope);
+
+  const L = scope.SongLyricTimeline;
+  const M = scope.SongModel;
+  const A = scope.SongAudio;
+  const B = scope.WBSongMusicBackend;
+
+  // 1. Exact fixed timings for all four songs
+  const twinkleTl = L.timelineFor({ melodyId: 'twinkle', lines: Array(6).fill({}) }, 35.76);
+  assert.equal(twinkleTl.source, 'aligned');
+  assert.deepEqual(Array.from(twinkleTl.starts), [2.77, 7.57, 12.37, 17.17, 21.97, 26.77]);
+  assert.equal(L.indexAt(twinkleTl, 0), -1);
+  assert.equal(L.indexAt(twinkleTl, 2.76), -1);
+  assert.equal(L.indexAt(twinkleTl, 2.77), 0);
+  assert.equal(L.indexAt(twinkleTl, 7.57), 1);
+  assert.equal(L.indexAt(twinkleTl, 26.77), 5);
+  assert.equal(L.indexAt(twinkleTl, 31.56), 5);
+  assert.equal(L.indexAt(twinkleTl, 31.57), -1);
+
+  const edelweissTl = L.timelineFor({ melodyId: 'edelweiss', lines: Array(8).fill({}) }, 73.67);
+  assert.equal(edelweissTl.source, 'aligned');
+  assert.deepEqual(Array.from(edelweissTl.starts), [8.94, 16.20, 23.44, 30.80, 38.20, 45.87, 53.54, 61.35]);
+  assert.equal(L.indexAt(edelweissTl, 8.93), -1);
+  assert.equal(L.indexAt(edelweissTl, 8.94), 0);
+  assert.equal(L.indexAt(edelweissTl, 38.20), 4);
+  assert.equal(L.indexAt(edelweissTl, 68.99), 7);
+  assert.equal(L.indexAt(edelweissTl, 69.00), -1);
+
+  const sunshineTl = L.timelineFor({ melodyId: 'sunshine', lines: Array(8).fill({}) }, 63.26);
+  assert.equal(sunshineTl.source, 'aligned');
+  assert.deepEqual(Array.from(sunshineTl.starts), [7.07, 13.05, 19.29, 25.55, 32.12, 38.02, 44.21, 50.35]);
+  assert.equal(L.indexAt(sunshineTl, 7.06), -1);
+  assert.equal(L.indexAt(sunshineTl, 7.07), 0);
+  assert.equal(L.indexAt(sunshineTl, 32.12), 4);
+  assert.equal(L.indexAt(sunshineTl, 56.99), 7);
+  assert.equal(L.indexAt(sunshineTl, 57.00), -1);
+
+  const happyTl = L.timelineFor({ melodyId: 'happy-clap', lines: Array(8).fill({}) }, 89.42);
+  assert.equal(happyTl.source, 'aligned');
+  assert.deepEqual(Array.from(happyTl.starts), [8.10, 10.10, 12.10, 14.10, 16.10, 18.10, 20.10, 22.10]);
+  assert.equal(L.indexAt(happyTl, 8.09), -1);
+  assert.equal(L.indexAt(happyTl, 8.10), 0);
+  assert.equal(L.indexAt(happyTl, 24.10), 0);
+  assert.equal(L.indexAt(happyTl, 38.10), 7);
+  assert.equal(L.indexAt(happyTl, 40.10), 0);
+  assert.equal(L.indexAt(happyTl, 72.10), 0);
+  assert.equal(L.indexAt(happyTl, 88.09), 7);
+  assert.equal(L.indexAt(happyTl, 88.10), -1);
+
+  // 2. Offline synthesized twinkle (30s) preserves equal 5s divisions starting at 0
+  const demoTwinkleTl = L.timelineFor({ melodyId: 'twinkle', lines: Array(6).fill({}) }, 30);
+  assert.equal(demoTwinkleTl.source, 'demo');
+  assert.deepEqual(Array.from(demoTwinkleTl.starts), [0, 5, 10, 15, 20, 25]);
+  assert.equal(L.indexAt(demoTwinkleTl, 0), 0);
+
+  // 3. Legacy 4-line sunshine cycles across both verses; custom line counts distribute within [firstStart, end]
+  const sunshine4Tl = L.timelineFor({ melodyId: 'sunshine', lines: Array(4).fill({}) }, 63.26);
+  assert.deepEqual(Array.from(sunshine4Tl.starts), [7.07, 13.05, 19.29, 25.55]);
+  assert.equal(L.indexAt(sunshine4Tl, 19.29), 2);
+  assert.equal(L.indexAt(sunshine4Tl, 32.12), 0);
+  assert.equal(L.indexAt(sunshine4Tl, 50.35), 3);
+  assert.equal(L.indexAt(sunshine4Tl, 57.00), -1);
+
+  const customEdelTl = L.timelineFor({ melodyId: 'edelweiss', lines: Array(4).fill({}) }, 73.67);
+  assert.equal(customEdelTl.starts[0], 8.94);
+  assert.equal(customEdelTl.starts.length, 4);
+  assert.ok(customEdelTl.starts[3] < 69.00);
+
+  // 4. startAt, progressAt, and lineRange helpers
+  assert.equal(L.startAt(happyTl, 2), 12.10);
+  assert.equal(L.progressAt(happyTl, 5.0), null);
+  const prog = L.progressAt(happyTl, 25.10);
+  assert.equal(prog.index, 0);
+  assert.equal(prog.start, 24.10);
+  assert.equal(prog.end, 26.10);
+  assert.ok(Math.abs(prog.progress - 0.5) < 1e-6);
+  assert.deepEqual({ ...L.lineRange('twinkle', 5, 6, 35.76) }, { start: 26.77, end: 31.57 });
+
+  // 5. loadMelodies exposes known durations and aligned lineRange boundaries
+  await B.loadMelodies(M, A);
+  assert.equal(A.duration('edelweiss'), 73.67);
+  assert.equal(A.duration('sunshine'), 63.26);
+  assert.equal(A.duration('happy-clap'), 89.42);
+  assert.equal(A.duration('twinkle'), 35.76);
+  assert.deepEqual({ ...A.lineRange('edelweiss', 0, 8) }, { start: 8.94, end: 16.20 });
+  assert.deepEqual({ ...A.lineRange('sunshine', 7, 8) }, { start: 50.35, end: 57.00 });
+  assert.deepEqual({ ...A.lineRange('happy-clap', 0, 8) }, { start: 8.10, end: 10.10 });
+  assert.deepEqual({ ...A.lineRange('twinkle', 0, 6) }, { start: 2.77, end: 7.57 });
+
+  // 6. Combined 8-line happy-clap lyrics use 4.00s per line across verses 1-5, while split 8-line keeps 2.00s
+  const combinedHappyLines = [
+    { text: "If you're happy and you know it, ____" },
+    { text: "If you're happy and you know it, ____" },
+    { text: "If you're happy and you know it, then your face will surely show it." },
+    { text: "If you're happy and you know it, ____" },
+    { text: "If you're happy and you know it, ____" },
+    { text: "If you're happy and you know it, ____" },
+    { text: "If you're happy and you know it, then your face will surely show it." },
+    { text: "If you're happy and you know it, ____" },
+  ];
+  const combinedHappyTl = L.timelineFor({ melodyId: 'happy-clap', lines: combinedHappyLines }, 89.42);
+  assert.equal(combinedHappyTl.source, 'aligned');
+  assert.deepEqual(Array.from(combinedHappyTl.starts), [8.10, 12.10, 16.10, 20.10, 24.10, 28.10, 32.10, 36.10]);
+  assert.equal(L.indexAt(combinedHappyTl, 8.09), -1);
+  assert.equal(L.indexAt(combinedHappyTl, 8.10), 0);
+  assert.equal(L.indexAt(combinedHappyTl, 12.10), 1);
+  assert.equal(L.indexAt(combinedHappyTl, 36.10), 7);
+  assert.equal(L.indexAt(combinedHappyTl, 40.10), 0);
+  assert.equal(L.indexAt(combinedHappyTl, 68.10), 7);
+  assert.equal(L.indexAt(combinedHappyTl, 72.10), 0);
+  assert.equal(L.indexAt(combinedHappyTl, 84.10), 3);
+  assert.equal(L.indexAt(combinedHappyTl, 88.10), -1);
+  assert.deepEqual({ ...L.lineRange('happy-clap', 0, 8, 89.42, combinedHappyLines) }, { start: 8.10, end: 12.10 });
+
+  const splitHappyLines = [
+    { text: "If you're happy and you know it" },
+    { text: "Clap your ____" },
+    { text: "If you're happy and you know it" },
+    { text: "Clap your ____" },
+    { text: "If you're happy and you know it" },
+    { text: "And you really want to ____" },
+    { text: "If you're happy and you know it" },
+    { text: "Clap your ____" },
+  ];
+  const splitHappyTl = L.timelineFor({ melodyId: 'happy-clap', lines: splitHappyLines }, 89.42);
+  assert.deepEqual(Array.from(splitHappyTl.starts), [8.10, 10.10, 12.10, 14.10, 16.10, 18.10, 20.10, 22.10]);
+});
+
+test('packaged song.html omits spurious icons on plain lyric words and styles inline filled phrase cues', () => {
+  const scripts = new Map(
+    [...songHtml.matchAll(/<script\b[^>]*data-build-source="([^"]+)"[^>]*>([\s\S]*?)<\/script>/g)].map(m => [m[1], m[2]]),
+  );
+  const scope = vm.createContext({ URL, WB_WEB_SCOPE: 'test' });
+  scope.window = scope;
+  scope.globalThis = scope;
+  vm.runInContext(scripts.get('song/activity-themes.js'), scope);
+
+  const T = scope.SongActivityThemes;
+  const plainHtml = T.textHTML("If you're happy and you know it, ");
+  assert.doesNotMatch(plainHtml, /lyric-cue/);
+  assert.doesNotMatch(plainHtml, /lyric-cue-picture/);
+  assert.doesNotMatch(plainHtml, /data-symbol="sun"/);
+  assert.match(plainHtml, /<span class="lyric-word">happy<\/span>/);
+
+  const filledHtml = T.cueHTML('touch your eyes', {
+    filled: true,
+    pictureHTML: '<img src="/uploads/eyes.png" alt="" data-song-word-image data-word-text="touch your eyes">',
+  });
+  assert.match(filledHtml, /class="lyric-cue lyric-filled"/);
+  assert.match(filledHtml, /<span class="lyric-cue-picture"><img src="\/uploads\/eyes\.png"/);
+  assert.match(filledHtml, /<span class="lyric-cue-word">touch your eyes<\/span>/);
+
+  const cueStyleMatch = songHtml.match(/<style data-song-cue-layout>([\s\S]*?)<\/style>/);
+  assert.ok(cueStyleMatch, 'Expected <style data-song-cue-layout> in packaged song.html');
+  assert.match(cueStyleMatch[1], /\.lyric-cue-picture\s*>\s*:is\(img,\s*svg,\s*\.lyric-hint-icon\)[\s\S]*object-fit:\s*contain/);
+  assert.match(cueStyleMatch[1], /\.workspace-slot\.filled\s*\.lyric-cue\.lyric-filled[\s\S]*display:\s*inline-flex/);
+  assert.match(cueStyleMatch[1], /:is\(\.scene-follow-copy,\s*\.whole-line strong,\s*\.scene-current-lyric\)\s*\.lyric-cue\.lyric-filled[\s\S]*display:\s*inline-flex/);
+
+  const appSource = scripts.get('song/app.js');
+  assert.match(appSource, /function singingHTML[\s\S]*data-has-instruments="\$\{d\.lines\.some\(l=>l\.instruments\?\.length\)\}"/);
+  assert.match(appSource, /function singingHTML[\s\S]*data-line-instruments=/);
+  assert.match(appSource, /function updateSingingLine[\s\S]*instruments\.dataset\.hasInstruments=/);
+  assert.match(appSource, /function updateSingingLine[\s\S]*instruments\.dataset\.lineInstruments=/);
+
+  assert.match(cueStyleMatch[1], /\.song-experience\.classroom-singing\s*\{[\s\S]*height:\s*100vh;[\s\S]*height:\s*100dvh;/);
+  assert.match(cueStyleMatch[1], /\.scene-follow-instruments\[data-has-instruments="false"\]\s*\{[\s\S]*display:\s*none/);
+  assert.match(cueStyleMatch[1], /\.song-experience\.classroom-singing\s*\.scene-stage\s*\{[\s\S]*min-height:\s*140px/);
+  assert.match(cueStyleMatch[1], /@media\s*\(max-height:\s*780px\)/);
+});

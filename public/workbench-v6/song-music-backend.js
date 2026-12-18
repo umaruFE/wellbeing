@@ -455,7 +455,9 @@
       if (!melody || sourceTracks.has(melody.id)) continue;
       const vocal = resourceUrl(item.vocal_url), accompaniment = resourceUrl(item.instrumental_url);
       if (!vocal && !accompaniment) continue;
-      sourceTracks.set(melody.id, { vocal, accompaniment, duration: melody.duration, lyrics: libraryLines(item.lyrics).map(line => line.text) });
+      const knownDuration = root.SongLyricTimeline?.fixedDuration?.(melody.id) || melody.duration || 0;
+      if (knownDuration > 0 && !melody.duration) melody.duration = knownDuration;
+      sourceTracks.set(melody.id, { vocal, accompaniment, duration: knownDuration, lyrics: libraryLines(item.lyrics).map(line => line.text) });
     }
     const duration = audio.duration;
     const lineRange = audio.lineRange;
@@ -463,17 +465,28 @@
     audio.lineRange = (id, index, count) => {
       if (!sourceTracks.has(id)) return lineRange(id, index, count);
       const total = audio.duration(id);
+      const aligned = root.SongLyricTimeline?.lineRange?.(id, index, count, total);
+      if (aligned) return aligned;
       return total && count > 0 && index >= 0 && index < count ? { start: total * index / count, end: total * (index + 1) / count } : null;
     };
   }
 
   function audioPlayer(base, options, mode) {
     const fallback = base.createPlayer(options);
-    let element, currentId = 'twinkle', activeSource = '', status = 'idle', range, seekTo = 0, rate = 1, volume = .35;
+    let element, currentId = 'twinkle', activeSource = '', status = 'idle', range, seekTo = 0, rate = 1, volume = .35, tickTimer = null;
     const state = () => activeSource ? { state: status, id: currentId, position: element.currentTime,
       duration: Number.isFinite(element.duration) ? element.duration : base.duration(currentId), rate, volume, range } : fallback.getState();
     const notify = () => options.onTime?.(state().position, state().duration);
     const setStatus = value => { status = value; options.onStatus?.(value); };
+    const clearTick = () => { if (tickTimer) { clearInterval(tickTimer); tickTimer = null; } };
+    const startTick = () => {
+      clearTick();
+      tickTimer = setInterval(() => {
+        if (!activeSource || status !== 'playing') { clearTick(); return; }
+        if (range && element.currentTime >= range.end) { element.pause(); clearTick(); setStatus('ended'); }
+        notify();
+      }, 40);
+    };
 
     function player() {
       if (element) return element;
@@ -487,15 +500,16 @@
       });
       element.addEventListener('timeupdate', () => {
         if (!activeSource) return;
-        if (range && element.currentTime >= range.end) { element.pause(); setStatus('ended'); }
+        if (range && element.currentTime >= range.end) { element.pause(); clearTick(); setStatus('ended'); }
         notify();
       });
-      element.addEventListener('ended', () => setStatus('ended'));
+      element.addEventListener('ended', () => { clearTick(); setStatus('ended'); });
       return element;
     }
 
     function stop() {
       if (!activeSource) { fallback.stop(); return; }
+      clearTick();
       element.pause();
       if (element.readyState) element.currentTime = 0;
       seekTo = 0;
@@ -507,7 +521,7 @@
     async function play(id = currentId, segment) {
       const source = songAudioSource(id, mode());
       if (!source) {
-        if (activeSource) { element.pause(); activeSource = ''; }
+        if (activeSource) { clearTick(); element.pause(); activeSource = ''; }
         currentId = id;
         return fallback.play(id, segment);
       }
@@ -525,15 +539,15 @@
       if (native.readyState && (segment || status === 'ended')) native.currentTime = seekTo;
       native.volume = volume;
       native.playbackRate = rate;
-      try { await native.play(); setStatus('playing'); }
-      catch { status = 'error'; options.onStatus?.('error', '后台曲库音频暂时无法播放。'); }
+      try { await native.play(); setStatus('playing'); startTick(); }
+      catch { clearTick(); status = 'error'; options.onStatus?.('error', '后台曲库音频暂时无法播放。'); }
       notify();
     }
 
     return {
       play, getState: state, stop, playRange: (id, start, end) => play(id, { start, end }),
       select(id) { if (id !== currentId) { stop(); activeSource = ''; currentId = id; fallback.select(id); } },
-      pause() { if (activeSource) { element.pause(); setStatus('paused'); notify(); } else fallback.pause(); },
+      pause() { if (activeSource) { clearTick(); element.pause(); setStatus('paused'); notify(); } else fallback.pause(); },
       seek(position) { if (activeSource) { seekTo = position; if (element.readyState) element.currentTime = position; notify(); } else fallback.seek(position); },
       setRate(value) { rate = value; if (activeSource) element.playbackRate = value; else fallback.setRate(value); },
       setVolume(value) { volume = value; if (activeSource) element.volume = value; else fallback.setVolume(value); },
