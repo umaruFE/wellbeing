@@ -156,6 +156,9 @@ test('a real save failure in an editable activity still protects the draft on na
   const page = await openActivityLibrary({ readOnly: false, rejectWrites: true });
   assert.equal(page.control('new').disabled, false);
   await page.click('new');
+  assert.match(page.app.innerHTML, /start-game/);
+  assert.equal(page.writes.length, 0);
+  await page.click('start-game', { game:'words' });
   assert.match(page.app.innerHTML, /speak-authoring/);
   assert.equal(page.writes.length, 1);
   assert.equal(await page.canLeave(), false);

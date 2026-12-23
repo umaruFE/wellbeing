@@ -417,12 +417,18 @@
     const current = capture;
     if (!current) return;
     if (assess && phase === 'live' && current.frames > 0) {
-      const pass = current.voiced >= 8 && current.inRange / Math.max(1,current.voiced) >= .48;
+      // Ignore pauses and unvoiced consonants. A short utterance can
+      // still be valid, but a single transient should never pass.
+      const ratio=current.inRange / Math.max(1,current.voiced);
+      const pass=current.voiced>=4 && ratio>=.38;
+      verdict.dataset.result=pass?'pass':'retry';
       assessment = {pass};
-      message = current.voiced < 8 ? '音量检测：有效人声太短，请再读一次。' :
-        pass ? '音量检测：达到本轮目标。' : '音量检测：未达到本轮目标，可以按所选档位再读一次。';
+      const suggestion=current.low>current.voiced-current.inRange-current.low?'再大声一点':'再轻一点';
+      message = current.voiced < 4 ? '未达标 · 没听清，请靠近麦克风再读一次' :
+        (pass ? '✓ 音量达标！' : '未达标 · '+suggestion) + ' · 目标区间占比 '+Math.round(ratio*100)+'%';
       verdict.textContent = message;
     }
+    if(!assess && !assessment)verdict.textContent='';
     capture = null;
     SS_LIFECYCLE.cancelAnimationFrame(current.countdownFrame);
     SS_LIFECYCLE.clearInterval(current.timer);
@@ -438,7 +444,15 @@
     const buffer = new Float32Array(analyser.fftSize);
     current.frames = current.voiced = current.inRange = 0;
     const ambient = current.ambient.sort((a,b)=>a-b);
-    const gate = Math.max(-62,Math.min(-34,(ambient[Math.floor(ambient.length / 2)] ?? -65) + 7));
+    const noise=ambient[Math.floor(ambient.length*.35)] ?? -65;
+    const gate=Math.max(-65,Math.min(-28,noise+6));
+    const medium=Math.max(-46, Math.min(-28, gate+15));
+    const ranges=[[gate,medium+2],[medium-5,medium+15],[medium+9,0]];
+    const [low,high]=ranges[VOICES.indexOf(selected)];
+    current.low=0;
+    target.style.left=meterPercent(low)+'%';
+    target.style.width=(meterPercent(high)-meterPercent(low))+'%';
+    targetLabel.textContent=selected.name+' · '+Math.round(low)+' 至 '+Math.round(high)+' dBFS';
     const instruction = '正在录音，读完稍停就会自动评分。';
     const [track] = current.stream.getAudioTracks();
     const inputName = track.label || '麦克风';
@@ -457,7 +471,12 @@
       current.frames++;
       if (db > gate) {
         current.voiced++;
-        if (db >= selected.range[0] && db <= selected.range[1]) current.inRange++;
+        if (db >= low && db <= high) current.inRange++;
+        else if(db<low)current.low++;
+        if(current.voiced===1 || current.frames%5===0){
+          verdict.dataset.result=db>=low && db<=high?'pass':'retry';
+          verdict.textContent=db<low?'↑ 再大声一点':db>high?'↓ 再轻一点':'✓ 达到目标，保持这个音量';
+        }
       }
       showEnergy(db > gate ? db : -100);
       renderMeter(db);

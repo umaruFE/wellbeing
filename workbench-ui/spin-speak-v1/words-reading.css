@@ -41,3 +41,11 @@
 [data-game=words] .actions #readBtn{background:#fff6d9;color:#56351e;border-color:#aa7548;box-shadow:0 5px 0 #aa7548}
 [data-game=words] .actions #readBtn:disabled{background:#f5f0e9;color:#897c76;border-color:#cbbfb4;box-shadow:0 4px 0 #cbbfb4}
 [data-game=words] .actions .tip{max-width:620px}
+
+[data-game=words] .actions #tip{flex:1;min-width:0;font-size:17px;line-height:1.32;color:#492865}
+.move-speeds{display:flex;gap:4px;background:#fff7e3;border:2px solid #714624;padding:4px;border-radius:30px;flex-shrink:0}
+.move-speeds button{font:700 16px/1.2 system-ui;background:none;border:0;color:#693721;padding:9px 13px;border-radius:22px;cursor:pointer}
+.move-speeds button[aria-pressed=true]{color:white;background:#61379b}
+[data-game=words] #sent .col.is-reading{background:#ffdf70;box-shadow:0 0 0 5px #673693,0 7px 0 5px #472462;transform:translateY(-6px)}
+[data-game=words] #sent .col.is-reading .word,[data-game=words] #sent .col.is-reading .move-name{color:#40205d;font-weight:900}
+[data-game=words] #sent .col.is-reading::before{background:#60289b;color:white;transform:scale(1.2)}

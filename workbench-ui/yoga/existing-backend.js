@@ -2,7 +2,7 @@
   'use strict';
 
   const api=window.WBWorkbenchApi, M=window.YogaModel, L=window.YogaLibrary;
-  if(!api||api.offline)return;
+  if(!api||api.offline||api.packed)return;
 
   const moduleId='interactive-yoga', collection='/api/creative-works';
   const rowsUrl=`${collection}?moduleId=${moduleId}`;

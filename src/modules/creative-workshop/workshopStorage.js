@@ -53,7 +53,12 @@ export const getCreativeWorks = async (moduleId, scope) => {
     const response = await fetch(`/api/creative-works${query}`, { headers: authHeaders(), signal: controller.signal });
     const json = await parseResponse(response);
     if (!Array.isArray(json.data)) throw new Error('后台返回的作品列表无效');
-    return json.data.map(row => ({ ...normalize(row), canDelete: json.canDelete !== false }));
+    return json.data.filter(row => {
+      if (moduleId || row.module_id !== 'music-star-quest') return true;
+      const record = row.parameters?.workbench;
+      if (record?.selectedStages?.length) return record.selectedStages.includes('mover');
+      return !record?.stage || record.mode === 'full' || record.stage === 'mover';
+    }).map(row => ({ ...normalize(row), canDelete: json.canDelete !== false }));
   } catch (error) {
     if (controller.signal.aborted) throw new Error('创作列表加载超时，请检查本地 API 和数据库连接后重试');
     throw error;
@@ -73,7 +78,7 @@ export async function getLibraryWorks(moduleId) {
     const version = Number(item.version) || 0;
     const canTeach = game ? version > 0 : item.can_teach === true;
     return {
-      id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title,
+      id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title, game:item.game, sourceCaseId:item.sourceCaseId,
       canDelete: true, coverUrl: item.cover_url, parameters: { notes: item.excerpt }, canTeach,
       status: version && canTeach ? 'teaching' : item.status === 'published' ? 'published' : 'draft',
       teachingVersion: canTeach ? version : 0, createdAt: item.createdAt || item.created_at,

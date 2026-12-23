@@ -21,7 +21,7 @@ export function coverSubject(value: any) {
     if (depth > 6 || parts.size >= 22 || !item) return;
     if (typeof item === 'string') {
       const text = item.trim().replace(/\s+/g, ' ').slice(0, 180);
-      if (text && !/^(https?:|data:|blob:|\/|<|新建分类活动$|未命名|Untitled\b)/i.test(text)) parts.add(text);
+      if (text && !/^(https?:|data:|blob:|\/|<|新建(?:分类活动|动作答题)$|未命名|Untitled\b)/i.test(text)) parts.add(text);
       return;
     }
     if (Array.isArray(item)) { item.slice(0, 8).forEach(v => take(v, depth + 1)); return; }
@@ -62,7 +62,7 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
     sql = `SELECT id,title,cover_url,COALESCE(work_data#>'{workbench,draft}',work_data->'workbench',work_data) AS data FROM song_writing_works WHERE user_id=$2
        AND (id::text=$1 OR work_data#>>'{workbench,id}'=$1) ORDER BY (id::text=$1) DESC LIMIT 1`;
   } else if (games.has(moduleId)) {
-    sql = `SELECT entry->>'id' AS id, CASE WHEN $3='move-match' THEN entry#>'{draft,lesson}' ELSE entry END AS data
+    sql = `SELECT entry->>'id' AS id, entry->>'templateId' AS template_id, CASE WHEN $3='move-match' THEN entry#>'{draft,lesson}' ELSE entry END AS data
       FROM workbench_activities w JOIN users u ON u.id=w.user_id AND w.organization_key=COALESCE(u.organization_id::text,'')
       CROSS JOIN LATERAL jsonb_array_elements(
         CASE WHEN $3='spin-speak' THEN jsonb_build_array(w.snapshot->'draft') ELSE '[]'::jsonb END ||
@@ -84,8 +84,17 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   const data = moduleId === 'yoga' && raw.state ? { meta: raw.meta, draft: raw.state.draft, settings: raw.state.settings } : raw;
   const title = row.title || data.nameZh || data.title || data.meta?.title || data.meta?.name || '';
   let url = row.cover_url;
-  if (scope === 'case' && moduleId === 'song' && ['animals','feelings'].includes(id)) url = '/activity-covers/song-' + id + '.webp';
-  if (scope === 'case' && moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(id)) url = '/workbench-v6/move-match-v1/covers/' + id + '.webp';
+  const originalId = scope === 'case' ? id : raw.sourceCaseId || raw.originId || row.template_id;
+  if (moduleId === 'doodle' && ['animals','food','everyday'].includes(originalId)) url = '/activity-covers/doodle-' + originalId + '.webp';
+  if (moduleId === 'music' && ['sunny-move','sunny-journey','space-journey'].includes(originalId)) url = '/activity-covers/music-' + originalId + '.webp';
+  if (moduleId === 'spin-speak') {
+    const game = raw.game || id;
+    if (['tempo','energy','volume'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/library-covers/' + game + '-v2.jpg';
+    if (['words','role','flip','silly'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + game + '.png';
+    if (scope === 'case' && raw.game && raw.game !== id) url = null;
+  }
+  if (moduleId === 'song' && ['animals','feelings'].includes(originalId)) url = '/activity-covers/song-' + originalId + '.webp';
+  if (moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(originalId)) url = '/workbench-v6/move-match-v1/covers/' + originalId + '.webp';
   if (moduleId === 'picture-books' && Array.isArray(data.pages) && data.pages.some((p: any) => p?.imageUrl === url || p?.img === url)) url = null;
   const overview = moduleId === 'courses' ? getCourseOverview(row) : {};
   if (moduleId === 'courses') {

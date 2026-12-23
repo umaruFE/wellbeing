@@ -523,3 +523,94 @@ test('packaged song.html omits spurious icons on plain lyric words and styles in
   assert.match(cueStyleMatch[1], /\.song-experience\.classroom-singing\s*\.scene-stage\s*\{[\s\S]*min-height:\s*140px/);
   assert.match(cueStyleMatch[1], /@media\s*\(max-height:\s*780px\)/);
 });
+
+function songCasePage(songBackend) {
+  const { model: M, appSource } = loadSongEnv();
+  const actions = readFileSync(new URL('../workbench-ui/song/case-actions.js', import.meta.url), 'utf8');
+  assert.ok(appSource.includes(actions.trim()));
+  assert.match(appSource, /else if\(a==='copy'\)await addSongCase\(b\)/);
+  const template = M.createDraft({templateId: 'feelings'});
+  const values = new Map();
+  const page = vm.createContext({
+    M, songBackend, KEY:'works', LEGACY_KEY:'legacy', loaded:{}, items:[], dirty:false,
+    ui:{page:'home',tab:'cases',query:'happy',filter:'all'},
+    caseDraft:id => id === 'feelings' ? template : null,
+    storage:{getItem:key=>values.get(key) ?? null, setItem:(key,value)=>values.set(key,value)},
+    openDraft(copy) { page.draft=copy; page.ui.page='editor'; },
+    queueAutoSave() { page.queued=true; },
+    toast(message) { page.notice=message; },
+    render() {},
+    WBWorkbenchApi:{highlightWork(id) { page.highlighted=id; }},
+  });
+  page.window = page;
+  vm.runInContext(actions, page);
+  return { page, template, values, button:{dataset:{template:'feelings'}, setAttribute(){}, removeAttribute(){}} };
+}
+
+test('new song opens a fresh blank or an independent template draft and schedules autosave', () => {
+  const {page, template} = songCasePage();
+  page.newDraft('blank');
+  assert.equal(page.draft.lines.length, 0);
+  assert.equal(page.draft.sourceCaseId, undefined);
+  assert.ok(page.dirty && page.queued);
+  const blankId = page.draft.id;
+  page.queued=false;
+  page.newDraft('feelings');
+  assert.ok(page.dirty && page.queued);
+  assert.equal(page.draft.sourceCaseId, 'feelings');
+  assert.notEqual(page.draft.id, blankId);
+  assert.notEqual(page.draft.id, template.id);
+  assert.notEqual(page.draft.lines[0], template.lines[0]);
+});
+
+test('song case addition waits for confirmation, retains search on failure and retries with one ID', async () => {
+  const ids = [];
+  let reject;
+  const backend = {idForDraft(copy) {
+    ids.push(copy.id);
+    if (ids.length===1) return new Promise((_,fail)=>{ reject=fail; });
+    return '42';
+  }};
+  const {page, button, values} = songCasePage(backend);
+  const first = page.addSongCase(button);
+  assert.ok(button.disabled);
+  await page.addSongCase(button);
+  assert.equal(ids.length, 1);
+  reject(Error('连接中断'));
+  await first;
+  assert.equal(page.ui.page, 'home');
+  assert.equal(page.ui.tab, 'cases');
+  assert.equal(page.ui.query, 'happy');
+  assert.equal(values.size, 0);
+  assert.equal(page.draft, undefined);
+  assert.equal(page.highlighted, undefined);
+  assert.match(page.notice, /重试/);
+  assert.equal(button.disabled, false);
+  await page.addSongCase(button);
+  assert.deepEqual(ids, [ids[0], ids[0]]);
+  assert.equal(page.ui.tab, 'mine');
+  assert.equal(page.ui.query, '');
+  assert.equal(page.highlighted, ids[0]);
+  assert.match(page.notice, /已加入/);
+  assert.equal(JSON.parse(values.get('works')).items.length, 1);
+  await page.addSongCase(button);
+  assert.notEqual(ids[2],ids[0]);
+  assert.equal(page.items.length, 2);
+});
+
+test('offline song addition handles storage failure and respects read-only collections', async () => {
+  const {page, button} = songCasePage(null);
+  const write = page.storage.setItem;
+  page.storage.setItem = () => { throw Error('空间不足'); };
+  await page.addSongCase(button);
+  assert.equal(page.ui.tab, 'cases');
+  assert.equal(page.items.length, 0);
+  assert.match(page.notice, /空间不足/);
+  page.storage.setItem=write;
+  await page.addSongCase(button);
+  assert.equal(page.items.length, 1);
+  const readOnly = songCasePage({readOnly:true});
+  await readOnly.page.addSongCase(readOnly.button);
+  assert.match(readOnly.page.notice, /只读/);
+  assert.equal(readOnly.values.size, 0);
+});

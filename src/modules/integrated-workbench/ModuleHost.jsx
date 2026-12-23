@@ -42,18 +42,25 @@ export function IntegratedModuleHost() {
   }
   const [status, setStatus] = useState({});
   const statusRef = useRef(status);
-  statusRef.current = status;
+  useLayoutEffect(() => { statusRef.current = status; }, [status]);
   const [attempt, setAttempt] = useState({});
   const [notice, setNotice] = useState('');
   const [yogaLeaveTarget, setYogaLeaveTarget] = useState(null);
   const frames = useRef({});
+  useEffect(() => {
+    function returnToList(event) {
+      if (active === 'speak' && event.detail?.path === INTEGRATED_MODULES.speak.path) {
+        frames.current.speak?.contentWindow?.WBReturnToLibrary?.();
+      }
+    }
+    window.addEventListener('wellbeing:nav-same-route', returnToList);
+    return () => window.removeEventListener('wellbeing:nav-same-route', returnToList);
+  }, [active]);
   const timers = useRef({});
   const [toolbar, setToolbar] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const ready = status[active] === 'ready';
   useLayoutEffect(() => {
-    setToolbar(null);
-    setExpanded(null);
     const frame = frames.current[active];
     if (!frame || !ready) return;
     const selector = {
@@ -96,7 +103,13 @@ export function IntegratedModuleHost() {
     }
     observe();
     frame.addEventListener('load', observe);
-    return () => { observer?.disconnect(); slot?.remove(); frame.removeEventListener('load', observe); };
+    return () => {
+      observer?.disconnect();
+      slot?.remove();
+      frame.removeEventListener('load', observe);
+      setToolbar(null);
+      setExpanded(null);
+    };
   }, [active, ready, scope, attempt, workLaunches]);
 
   // Opening the existing iframe's parent in the page's top layer keeps the running lesson intact.
@@ -267,7 +280,7 @@ export function IntegratedModuleHost() {
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [active, loaded, navigate, user?.role]);
+  }, [active, language, loaded, navigate, user?.role]);
 
   const retry = id => {
     clearTimeout(timers.current[id]);

@@ -261,9 +261,6 @@ const pendingSongDraft=""")
  if(cases&&caseLibrary?.message)return `<p class="lh-empty" role="status">${E(caseLibrary.message)}</p>`;
  const list=""")
         text = replace(text, '案例库 <span>${M.templates.length}', '案例库 <span>${caseEntries().length}')
-        text = replace(text, 'M.templates.map(t=>`<article class="template-option">', 'caseEntries().map(t=>`<article class="template-option">')
-        text = replace(text, "openDraft(M.initializeActivityName(template==='feelings'?createWorkspaceDraft():M.createDraft({templateId:template})));",
-                       """const source=caseDraft(template);if(!source)return;const copy=M.initializeActivityName(source);copy.id=M.uid('song');openDraft(copy);""")
         text = replace(text, """else if(a==='case-preview')startSession(b.dataset.template==='feelings'?createWorkspaceDraft():M.createDraft({templateId:b.dataset.template}),'case');""",
                        """else if(a==='case-preview'){const data=caseDraft(b.dataset.template);if(data)startSession(data,'case');}
 else if(a==='publish-case'){if(await caseLibrary?.publish(b.dataset.id)){ui.tab='cases';ui.query='';ui.filter='all';render();toast('已发布到平台案例库。');}}""")
@@ -294,6 +291,14 @@ case 'entry-copy':""")
 
 
 def case_presentation(module, text):
+    # Accept frozen and already packaged labels, leaving personal duplicate actions alone.
+    text = re.sub(r"(B\('预览案例','(?:case-preview|entry-preview)',[^)]+\)\+B\(')[^']+(','(?:copy|entry-copy)',)",
+                  r"\g<1>加入我制作的\2", text)
+    text = re.sub(r"可以从案例库[^，。]+，也可以从一首新歌开始。", "可以从案例库加入活动，也可以从一首新歌开始。", text)
+    if module == 'music':
+        text = re.sub(r"B\('[^']+','entry-copy','primary',(?=`data-entry=[^`]+ data-source=\"mine\")",
+                      "B('制作副本','entry-copy','primary',", text)
+        text = re.sub(r"预览案例 → [^→<]+ → 编辑和预览", "预览案例 → 加入我制作的 → 编辑和预览", text)
     marker = '/* workbench-case-presentation */'
     if marker in text:
         return text
@@ -323,14 +328,14 @@ def case_presentation(module, text):
         condition = "homeTab==='library'" if module == 'music' and original == grid else case
         text = replace(text, f'class="{original}"', f'class="{original}${{{condition}?\' {shared}\':\'\'}}"')
     text = replace(text,
-                   f"B('预览案例','{preview}','{context}',attrs)+B('制作同款','{copy}','{copy_context}',attrs)",
-                   f"""B('预览案例','{preview}','primary',attrs+' data-wb-button="primary"')+B('制作同款','{copy}','secondary',attrs+' data-wb-button="secondary"')""")
+                   f"B('预览案例','{preview}','{context}',attrs)+B('加入我制作的','{copy}','{copy_context}',attrs)",
+                   f"""B('预览案例','{preview}','primary',attrs+' data-wb-button="primary"')+B('加入我制作的','{copy}','secondary',attrs+' data-wb-button="secondary"')""")
     for element in ('header', 'tabs', 'search'):
         text = replace(text, f'class="lh-{element}"', f'class="lh-{element} wb-library-{element}"')
     if module == 'music':
         text = replace(text,
-                       "B('预览案例','entry-preview','primary',attrs)+B('制作同款','entry-copy','',attrs)",
-                       """B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"')""")
+                       "B('预览案例','entry-preview','primary',attrs)+B('加入我制作的','entry-copy','',attrs)",
+                       """B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('加入我制作的','entry-copy','secondary',attrs+' data-wb-button="secondary"')""")
     return marker + text
 
 
@@ -394,7 +399,7 @@ function library(){
   return `<div class="music-home library-home">''')
         text = replace(text, '''  ${homeTab==='mine'&&recent?`<section class="lh-resume" aria-label="继续备课"><div><span>继续上次备课</span><strong>${E(recentMeta.title)}</strong><small>${{song:'歌曲准备',type:'选择活动',edit:'活动编辑',preview:'核对授课版'}[L.resumeView(recent)]} · ${savedTime(recent.savedAt)}</small></div>${B('继续编辑 →','entry-edit','quiet',`data-entry="${E(recent.activityId)}" data-source="mine"`)}</section>`:''}
   <div class="home-results-head lh-results-head"><span aria-live="polite">${visible.length} 个活动</span></div>
-  <div class="home-cards lh-grid${homeTab==='library'?' wb-case-grid':''}">${homeTab==='library'&&caseLibrary?.message?`<p class="lh-empty" role="status">${E(caseLibrary.message)}</p>`:visible.map(e=>homeCard(e.data,e.source,e.id)).join('')||`<section class="home-empty lh-empty"><span aria-hidden="true">♫</span><h2>${filtered?'没有找到匹配的活动':'还没有自己的音乐活动'}</h2><p>${filtered?'试试其他关键词，或清除筛选条件。':'可以从案例库制作同款，也可以从一首新歌开始。'}</p>${filtered?B('清除筛选','home-clear','small'):B('浏览案例库','home-tab','small','data-tab="library"')+B('新建音乐活动','new','small primary')}</section>`}</div>''',
+  <div class="home-cards lh-grid${homeTab==='library'?' wb-case-grid':''}">${homeTab==='library'&&caseLibrary?.message?`<p class="lh-empty" role="status">${E(caseLibrary.message)}</p>`:visible.map(e=>homeCard(e.data,e.source,e.id)).join('')||`<section class="home-empty lh-empty"><span aria-hidden="true">♫</span><h2>${filtered?'没有找到匹配的活动':'还没有自己的音乐活动'}</h2><p>${filtered?'试试其他关键词，或清除筛选条件。':'可以从案例库加入活动，也可以从一首新歌开始。'}</p>${filtered?B('清除筛选','home-clear','small'):B('浏览案例库','home-tab','small','data-tab="library"')+B('新建音乐活动','new','small primary')}</section>`}</div>''',
                        '''  <section id="activity-library-results" role="tabpanel" aria-labelledby="library-tab-${homeTab}">${musicLibraryResults()}</section>''')
         text = replace(text, "case 'home-tab':homeTab=el.dataset.tab;homeStatus='all';query='';",
                        "case 'home-tab':homeTab=el.dataset.tab;homeStatus='all';")
@@ -474,9 +479,6 @@ def targeted_work(module, text):
         text = text.replace('修改草稿自动保存在当前浏览器。', '修改草稿会自动保存。')
         text = text.replace("homeTab==='library'?'<p class=\"home-footnote\">整曲播放与录制为演示",
                             "homeTab==='library'&&!musicBackend?'<p class=\"home-footnote\">整曲播放与录制为演示")
-    if module == 'song' and 'data-template="blank"' not in text:
-        text = replace(text, '<div class="template-chooser">', '''<div class="template-chooser"><article class="template-option"><h3>空白活动</h3><p>选择旋律，填写本课的词汇和句型。</p>${B('从空白开始','template-start','primary','data-template="blank"')}</article>''')
-        text = replace(text, 'const source=caseDraft(template);if(!source)return;', "const source=template==='blank'?M.emptyDraft():caseDraft(template);if(!source)return;")
     if module == 'music' and 'async function launch(data,' not in text:
         text = replace(text, "function launch(data,label='授课版'){", '''async function launch(data,label='授课版'){
  if(musicBackend?.pending && !await syncMusicBackend()){toast(musicBackend.error||'保存失败，请重试后开始授课。');return;}
@@ -519,7 +521,8 @@ def music_case_preview(text):
     end = text.index("\nlet renderedView=", start)
     text = text[:start] + adapter + text[end:]
     guard = "if(classroom&&classReturn&&(!classReturn.preview||!musicBackend||classReturn.view==='library')){openStarlightPreview"
-    if guard not in text:
+    inline_guard = "if(classroom&&classReturn&&(!classReturn.preview||classReturn.previewTrigger!=='mover-line-preview')){openStarlightPreview"
+    if guard not in text and inline_guard not in text:
         text, count = re.subn(r"if\(classroom&&classReturn\?\.preview[^\n{]*\)\{openStarlightPreview", guard, text, count=1)
         if count != 1:
             raise ValueError("Missing music classroom renderer")
@@ -629,7 +632,7 @@ def case_removal(module, text):
     if "caseLibrary?.remove(" in text:
         return text.replace("(caseLibrary?.canDelete?B('删除案例','delete-case','danger',attrs):'')", "(caseLibrary?.deleteButton(attrs)||'')")
     action = "copy" if module == "song" else "entry-copy"
-    copy = f"""B('制作同款','{action}','secondary',attrs+' data-wb-button="secondary"')"""
+    copy = f"""B('加入我制作的','{action}','secondary',attrs+' data-wb-button="secondary"')"""
     # The music detail dialog shares this copy button. Add management only to the library card.
     suffix = ":personalEntryActions(data,attrs,true)" if module == "music" else ":(d.lines.length?"
     text = replace(text, copy + suffix, copy + "+(caseLibrary?.deleteButton(attrs)||'')" + suffix)
@@ -645,6 +648,14 @@ SONG_UI = Path(__file__).parent / 'song'
 def section(text, start, end, new):
     begin = text.index(start)
     return text[:begin] + new + '\n' + text[text.index(end, begin):]
+
+
+def song_case_actions(text):
+    text = section(text, 'function newDraft(', 'function moduleMessageOrigin(',
+                   (SONG_UI / 'case-actions.js').read_text().rstrip())
+    text = section(text, "else if(a==='copy')", "else if(a==='open')",
+                   "else if(a==='copy')await addSongCase(b);")
+    return text.replace('return `<article class="card lh-card', 'return `<article data-work-id="${E(d.id)}" class="card lh-card', 1)
 
 
 def beat_model(text):
@@ -793,10 +804,16 @@ def fixed_beats(text):
     # Rebuild the maintained blocks for both frozen and already-packaged inputs.
     form = (MUSIC_UI / 'creation-form.js').read_text()
     start = 'function targetFieldBody(' if 'function targetFieldBody(' in text else 'function readCreationValues('
+    # Newer editors keep the uploaded-song correction tools inside this block.
+    if 'function syncCorrectionDraftFromDom(' in text:
+        correction = text[text.index('function syncCorrectionDraftFromDom('):text.index('function openCreation(')]
+        form = replace(form, 'function openCreation(', correction + 'function openCreation(')
     text = section(text, start, 'function highlightedLyric(', form)
     source = (MUSIC_UI / 'beat-slots.js').read_text()
     if 'let beatArrangementUndo;' in text:
         text = section(text, 'let beatArrangementUndo;', 'function moverClassroomBody(', source)
+        if "case 'mover-beat-remove':" in text:
+            return text
         return text.replace("case 'mover-prep-remove':applyPreparedPlacement(el,false,true);break;", "case 'mover-prep-remove':applyPreparedPlacement(el,false,true);break;\ncase 'mover-beat-remove':clearMoverBeat(Number(el.dataset.row),Number(el.dataset.beat));break;")
     existing = 'function beatSlots(character)' in text
     if existing:
@@ -939,6 +956,7 @@ def patch(module, document):
         document = document.replace("请先准备歌词模板。", "先添加至少一句歌词。可以自己填写，也可以让系统生成。")
         document = script(document, 'song/app.js', lambda body: targeted_work(module, compact_library_buttons(module, library_controls(module, case_presentation(module, database_cases(module, live_catalog(module, body if marker in body else marker + song(body))))))).replace('window.WBWorkbenchApi.readOnly','songBackend.readOnly'))
         document = script(document, 'song/app.js', initial_lyrics)
+        document = script(document, 'song/app.js', song_case_actions)
         if 'WBExampleSearchText' not in document:
             document = script(document, 'song/app.js', lambda body: replace(body, "list.filter(({d})=>(!query||[d.title,",
                 "list.filter(({d,template})=>(!query||[cases?window.WBExampleSearchText?.('template',template,d.title):'',d.title,"))

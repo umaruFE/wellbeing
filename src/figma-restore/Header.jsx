@@ -42,6 +42,8 @@ export const Header = ({ title }) => {
     '/workshop/interactive-yoga/motions': t('motionLibrary.title'),
     '/workshop/interactive-yoga': t('sidebar.interactiveYoga'),
     '/workshop/spin-speak': t('sidebar.spinSpeak'),
+    '/workshop/activity-packs': t('sidebar.activityPacks'),
+    '/workshop/import': t('sidebar.importArtifacts'),
     '/workshop/doodle': t('sidebar.doodleGame'),
     '/workshop/move-match': t('sidebar.moveMatch'),
     '/song-library': t('songLibraryUi.9e98d91694'),

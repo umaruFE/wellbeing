@@ -11,8 +11,8 @@ const provider = 'activity-cover';
 const pollMs = 4000;
 
 export function coverTaskId(identity: string[], prompt: string) {
-  // Stable for an unchanged work (including public case aliases); changes to either
-  // its subject or the configured illustration prompt naturally select a new cover.
+  // The seed is constant for new library covers. The old prompt seed is still
+  // accepted when adopting an existing illustration on the first lookup.
   const hex = createHash('sha256').update(JSON.stringify([...identity, prompt])).digest('hex').slice(0, 32);
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }

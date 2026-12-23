@@ -24,10 +24,12 @@ function gameSubjects(moduleId: string, snapshot?: GameSnapshot) {
 }
 
 // These three modules synchronize whole libraries, including classroom sessions. Enqueue only
-// activities whose actual cover subject changed, including changes under an existing title.
+// new activities once they have a drawable subject.
 export function scheduleChangedGameCovers(moduleId: string, before: GameSnapshot, after: GameSnapshot, userId: string) {
+  // Speaking uses the selected game's published case illustration.
+  if (moduleId === 'spin-speak') return;
   const previous = gameSubjects(moduleId, before);
   gameSubjects(moduleId, after).forEach((subject, id) => {
-    if (subject && previous.get(id) !== subject) scheduleActivityCover(moduleId, id, 'work', userId);
+    if (subject && !previous.get(id)) scheduleActivityCover(moduleId, id, 'work', userId);
   });
 }

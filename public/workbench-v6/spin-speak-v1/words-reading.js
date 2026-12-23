@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const beat = 1900;
+  let beat = 1900;
   const moves = ['squat', 'sidebend', 'balance', 'armsup'];
   const labels = {
     squat: 'Squat', sidebend: 'Side bend', balance: 'Balance', armsup: 'Arms up'
@@ -116,6 +116,28 @@
       }, remaining);
     }
   }
+
+  const speeds = document.createElement('div');
+  speeds.className = 'move-speeds';
+  speeds.setAttribute('aria-label','动作速度');
+  speeds.setAttribute('role','group');
+  read.before(speeds);
+  [2800,1900,1200].forEach((duration,i)=>{
+    const button=document.createElement('button');
+    button.textContent=['慢速','中速','快速'][i];
+    button.type='button';
+    button.setAttribute('aria-pressed', String(duration===beat));
+    button.onclick=()=>{
+      const left=timer===null ? remaining : Math.max(0,due-performance.now());
+      clearClock();
+      remaining=left*duration/beat;
+      beat=duration;
+      stage.style.setProperty('--words-coach-beat',beat+'ms');
+      for(const option of speeds.children)option.setAttribute('aria-pressed',String(button===option));
+      syncClock();
+    };
+    speeds.append(button);
+  });
 
   function startBeat(index, wholeSentence) {
     if (finished || sentence.children[index]?.disabled) return;

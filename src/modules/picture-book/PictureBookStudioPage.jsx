@@ -66,7 +66,7 @@ const FALLBACK_VISUAL_STYLE = [
   'Use an extremely low-saturation washed palette of gray-blue, dusty gray-pink, sage gray-green, muted gray-orange, pale gray-yellow, and soft gray-purple.',
   'Let each page-specific image prompt determine the number of elements, layout, density, and composition.',
   'Preserve creative-process traces: faint pencil construction lines, restrained watercolor splashes, and hand-drawn tool icons such as pencils or palettes.',
-  'Use imperfect handwritten English typography only for the explicitly supplied page text.',
+  'Illustrations only. Leave every surface unlettered.',
   'Use a flat light warm-beige textured drawing-paper background, no border, no frame, no open-book mockup, and no photographed book.',
   'Use one consistent landscape page ratio.',
   'Do not invent or display any words from the visual description or generation prompt.',
@@ -346,21 +346,32 @@ export function PictureBookStudioPage() {
     setView('studio');
   };
 
-  const useBookCase = (book) => {
-    savedContent.current = null;
-    const data = createPictureBookCaseDraft(book);
-    editingBookIdRef.current = null;
-    setEditingBookId(null);
-    setBasicInfo({ ...initialBasicInfo, ...data.basicInfo });
-    setActivityPlan({ ...initialActivityPlan, ...data.activityPlan });
-    setPages(data.pages || []);
-    setBackgroundMusic(data.backgroundMusic || null);
-    setStep(0);
-    setLibraryTab('mine');
-    setSearchTerm('');
-    setMessage('');
-    setSaveState('');
-    setView('studio');
+  const [addedId, setAddedId] = React.useState(null);
+  React.useEffect(() => {
+    if (addedId == null) return;
+    document.querySelector('.pbv2-book-card.wb-added-work')?.scrollIntoView({block:'center', behavior:'smooth'});
+    const timer = setTimeout(() => setAddedId(null), 4500);
+    return () => clearTimeout(timer);
+  }, [addedId]);
+
+  const useBookCase = async (book) => {
+    if (saving) return;
+    setSaving(true);
+    setLaunchError('');
+    try {
+      const bookData = createPictureBookCaseDraft(book);
+      const title = book.title || bookData.activityPlan?.storyTitleEn || t('pictureBook.untitled');
+      const { data } = await apiService.request('/api/picture-books', {
+        method: 'POST', body: JSON.stringify({ title, status:'draft', bookData }),
+      });
+      if (!data?.id) throw Error(t('pictureBook.saveFailed'));
+      setBookList(current => [{title, book_data: bookData, ...data}, ...current]);
+      setLibraryTab('mine');
+      setSearchTerm('');
+      setAddedId(data.id);
+    } catch (error) {
+      setLaunchError(error.message || t('pictureBook.saveFailed'));
+    } finally { setSaving(false); }
   };
 
   const saveBook = async (extraData = {}) => {
@@ -582,54 +593,28 @@ export function PictureBookStudioPage() {
     setPages((current) => current.filter((page) => page.id !== id).map((page, index) => ({ ...page, page: index + 1 })));
   };
 
-  const buildStorybookRequest = () => ({
-    assetType: 'image',
-    assetCode: 'B9',
-    assetName: t('pictureBook.batchImages'),
-    prompt: `${storybookPrompts.visualStyle}\nBook title: ${activityPlan.storyTitleEn}.\nGuided activity concept: ${activityPlan.storyContent}`,
-    options: {
-      imageRatio: '16:9',
-      imageStyle: 'Watercolor Picture Book',
-      negativePrompt: storybookPrompts.negative,
-      referenceNotes: [
-        'These are prompt-only visual directions for an action-led guided picture book. They must guide composition but must never be rendered as visible page text.',
-        'ABSOLUTE TYPOGRAPHY RULE: each image may display only its visibleEnglishText value exactly. Never display imageDescription, imagePrompt, pageType, labels, captions, annotations, speech bubbles, Chinese characters, pseudo-text, or any other words.',
-        JSON.stringify(pages.map((page) => ({
-          page: page.page,
-          pageType: page.pageType || 'instruction',
-          imagePrompt: getPageVisualPrompt(page),
-          visibleEnglishText: page.text,
-          allowedVisibleWords: [],
-        }))),
-      ].join('\n'),
-      batchItems: pages.map((page) => ({
-        page: page.page,
-        pageType: page.pageType || 'instruction',
-        title: `${activityPlan.storyTitleEn || 'Picture Book'} · Page ${page.page}`,
-        // The n8n storybook workflow treats `text` as literal visible typography.
-        // The cover title is supplied separately as storybookTitle, so keep page 1 empty to avoid duplication.
-        text: page.page === 1 ? '' : page.text,
-        imageDescription: page.imageDescription,
-        imagePrompt: getPageVisualPrompt(page),
-        visualWords: [],
-        prompt: [
-          `Create a guided picture-book ${page.pageType || 'instruction'} page, never a narrative story scene.`,
-          storybookPrompts.visualStyle,
-          `NON-VISIBLE SCENE INSTRUCTIONS — interpret as pictures, never typography: ${getPageVisualPrompt(page)}.`,
-          `Render this exact English core text: “${page.text}”.`,
-          'Do not add any word labels beyond the exact core text.',
-          'Make the child action visually obvious using pictures only.',
-          'Do not add captions, annotations, speech bubbles, Chinese text, pseudo-text, extra sentences, or unrelated typography.',
-        ].join(' '),
-      })),
-      rawValues: {
-        storybookTitle: activityPlan.storyTitleEn || 'Picture Book',
-        storybookContent: pages.map((page) => page.text).join('\n'),
-        storybookStyle: 'Watercolor Picture Book',
-        storybookGrade: basicInfo.age || (isEn ? 'Ages 7–9' : '7-9岁'),
-      },
-    },
-  });
+  // The B9 workflow typesets words into the bitmap. Keep text in the
+  // editable page and its presentation caption, independent of the image.
+  const illustratePage = async (page) => {
+    const style = storybookPrompts.visualStyle.replace(/Use imperfect handwritten English typography[^.]*\./gi, '');
+    const result = await apiService.request('/api/ai/generate-images', {
+      method: 'POST',
+      body: JSON.stringify({
+        workflow_type: 'scene', count: 1, width: 1024, height: 576,
+        title: t('pictureBook.pageAssetName', {page:page.page}),
+        prompt: [style, getPageVisualPrompt(page) || activityPlan.storyContent,
+          'Wordless illustration. Show the actions visually. All surfaces are blank. No writing or characters of any alphabet.'].join(' '),
+        negative_prompt: 'text, letters, words, typography, handwriting, signs, watermarks, ' + storybookPrompts.negative,
+      }),
+    });
+    const task = result.tasks?.[0];
+    const query = new URLSearchParams({ workflowType:'image', useComfyUI:'true' });
+    if (task?.apiUrl) query.set('apiUrl',task.apiUrl);
+    const asset = task?.promptId ? {statusUrl:task.statusUrl || '/api/ai/task-status/' + encodeURIComponent(task.promptId) + '?' + query} : result;
+    const url = await resolveGeneratedAsset(asset, {fallbackError:t('pictureBook.imageFailed')});
+    if (!url) throw Error(t('pictureBook.imageFailed'));
+    return url;
+  };
 
   const generateAllImages = async () => {
     if (pages.length < 2) {
@@ -641,24 +626,17 @@ export function PictureBookStudioPage() {
     const sourcePages = pages.map((page) => ({ ...page }));
     setPages((current) => current.map((page) => ({ ...page, status: 'generating', error: '' })));
     try {
-      const result = await apiService.request('/api/ai/generate-ppt-asset', {
-        method: 'POST',
-        body: JSON.stringify(buildStorybookRequest()),
-      });
-      const assets = Array.isArray(result.assets) ? result.assets : [result.asset].filter(Boolean);
       setStep(3);
-      const results = await Promise.allSettled(assets.map(async (asset, index) => {
-        const pageNumber = Number(asset?.raw?.page || asset?.page) || index + 1;
-        const url = await resolveGeneratedAsset(asset, {
-          fallbackError: t('pictureBook.imageFailed'),
-          onResolved: (url) => setPages((current) => current.map((page) => (
-            page.page === pageNumber
-              ? { ...page, imageUrl: url, status: 'done', error: '' }
-              : page
-          ))),
-        });
-        return { pageNumber, url };
-      }));
+      const assets = sourcePages;
+      const results = [];
+      // Bound concurrent image jobs and keep failed pages editable.
+      for (let offset = 0; offset < sourcePages.length; offset += 3) {
+        results.push(...await Promise.allSettled(sourcePages.slice(offset,offset+3).map(async page => {
+          const url = await illustratePage(page);
+          setPages(current => current.map(row => row.id === page.id ? {...row,imageUrl:url,status:'done',error:''} : row));
+          return {pageNumber:page.page,url};
+        })));
+      }
       const fulfilledByPage = new Map();
       const rejectedByPage = new Map();
       results.forEach((resultForAsset, index) => {
@@ -692,51 +670,7 @@ export function PictureBookStudioPage() {
   const generateOneImage = async (targetPage) => {
     updatePage(targetPage.id, { status: 'generating', error: '' });
     try {
-      const prompt = [
-        `Children picture-book illustration for page ${targetPage.page}.`,
-        `Story title: ${activityPlan.storyTitleEn || 'Picture Book'}.`,
-        storybookPrompts.visualStyle,
-        `NON-VISIBLE SCENE INSTRUCTIONS — interpret as pictures, never typography: ${getPageVisualPrompt(targetPage)}.`,
-        `Page mode: ${targetPage.pageType || 'instruction'}. This is an action-led guided picture book, not a narrative story scene.`,
-        'Make the requested child action, choices, tools, or response space visually obvious.',
-        `Render only this exact English core text: “${targetPage.text}”.`,
-        'Do not render word labels beyond the exact core text.',
-        'Do not render captions, annotations, speech bubbles, Chinese characters, pseudo-text, or unrelated words.',
-        'Warm classroom-ready picture-book style, consistent soft watercolor palette, no watermark.',
-      ].join(' ');
-      const result = await apiService.request('/api/ai/generate-ppt-asset', {
-        method: 'POST',
-        body: JSON.stringify({
-          assetType: 'image',
-          assetCode: 'B9',
-          assetName: t('pictureBook.pageAssetName', { page: targetPage.page }),
-          prompt,
-          options: {
-            imageRatio: '16:9',
-            imageStyle: 'Watercolor Picture Book',
-            negativePrompt: storybookPrompts.negative,
-            batchItems: [{
-              page: targetPage.page,
-              pageType: targetPage.pageType || 'instruction',
-              title: `${activityPlan.storyTitleEn || 'Picture Book'} · Page ${targetPage.page}`,
-              text: targetPage.page === 1 ? '' : targetPage.text,
-              imageDescription: targetPage.imageDescription,
-              imagePrompt: getPageVisualPrompt(targetPage),
-              visualWords: [],
-              prompt,
-            }],
-            rawValues: {
-              scene: getPageVisualPrompt(targetPage),
-              storybookTitle: activityPlan.storyTitleEn || 'Picture Book',
-              storybookStyle: 'Watercolor Picture Book',
-              storybookGrade: basicInfo.age || (isEn ? 'Ages 7–9' : '7-9岁'),
-            },
-          },
-        }),
-      });
-      const url = await resolveGeneratedAsset(result.asset || result.assets?.[0] || result, {
-        fallbackError: t('pictureBook.imageFailed'),
-      });
+      const url = await illustratePage(targetPage);
       const finalPages = pages.map((page) => (page.id === targetPage.id ? {
         ...page,
         imageUrl: url,
@@ -790,7 +724,7 @@ export function PictureBookStudioPage() {
           setSearchTerm={setSearchTerm}
           onCreate={createNewBook}
           onOpen={openBook}
-          onUseCase={useBookCase}
+          onUseCase={useBookCase} addedId={addedId} adding={saving}
           onDelete={deleteBook}
           canDeleteCases={['org_admin','super_admin'].includes(user?.role)}
           onPresent={setPresentation}
@@ -909,7 +843,7 @@ export function PictureBookStudioPage() {
   );
 }
 
-function PictureBookListView({ books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, canDeleteCases, onPresent, onPublish, publishingId }) {
+function PictureBookListView({ addedId, adding, books, cases, activeTab, onTabChange, loading, error, onRetry, searchTerm, setSearchTerm, onCreate, onOpen, onUseCase, onDelete, canDeleteCases, onPresent, onPublish, publishingId }) {
   const { t, i18n } = useTranslation();
   const searchInput = React.useRef(null);
   const searchLabel = t('common.searchActivity');
@@ -969,7 +903,7 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
               const previewProps = teachingButtonProps({ pages: data.pages, title, music: data.backgroundMusic }, onPresent, t('pictureBook.presentEmpty'));
               const cardProps = isCases ? previewProps : { onClick: () => onOpen(book) };
               return (
-                <article key={book.id} className={isCases ? 'pbv2-book-card wb-case-card' : 'pbv2-book-card'}>
+                <article key={book.id} className={isCases ? 'pbv2-book-card wb-case-card' : 'pbv2-book-card' + (addedId === book.id ? ' wb-added-work' : '')}>
                   <button type="button" className={isCases ? 'pbv2-book-cover wb-case-cover' : 'pbv2-book-cover'} {...cardProps} aria-label={`${t(isCases ? 'pictureBook.previewCase' : 'common.edit')} ${title}`}>
                     <ActivityCover interactive={false} module="picture-books" workId={book.id} scope={isCases ? 'case' : 'work'} title={title}
                       description={data.activityPlan?.storyContent} imageUrl={dedicatedCover}>
@@ -990,7 +924,7 @@ function PictureBookListView({ books, cases, activeTab, onTabChange, loading, er
                     <div className={isCases ? 'wb-case-actions' : 'pbv2-book-actions'}>
                       {isCases ? <>
                         <button type="button" data-wb-button="primary" {...previewProps}>{t('pictureBook.previewCase')}</button>
-                        <button type="button" data-wb-button="secondary" onClick={() => onUseCase(book)}>{t('pictureBook.useCase')}</button>
+                        <button type="button" data-wb-button="secondary" disabled={adding} onClick={() => onUseCase(book)}>{t('pictureBook.useCase')}</button>
                         {canDeleteCases && <button type="button" data-wb-button="danger" onClick={() => onDelete(book.id, title)}>{t('workbench.deleteCase')}</button>}
                       </> : <>
                         <button type="button" data-wb-button="primary" {...previewProps}><Monitor size={16} aria-hidden="true" />{t('pictureBook.startTeaching')}</button>

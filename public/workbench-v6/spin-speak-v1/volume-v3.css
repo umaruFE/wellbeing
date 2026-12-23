@@ -139,3 +139,6 @@ button{font-family:inherit}button:focus-visible{outline:3px solid #dd7818;outlin
 .volume-verdict:empty {display:none}
 
 body[data-game="volume"] .speech-check-button{position:absolute;right:78px;top:30px;z-index:4}
+
+#volume-verdict:not(:empty):not([hidden]){background:#fff0cf;color:#963709;border:2px solid #ec963e;border-radius:12px;padding:7px 12px;text-align:center;font:bold 19px/1.35 system-ui}
+#volume-verdict[data-result=pass]:not(:empty):not([hidden]){color:#095234;background:#cbf6df;border-color:#219a5d}

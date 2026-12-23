@@ -4,7 +4,7 @@ const firstText = (...values) => values.find(value => typeof value === 'string' 
 export function teachingButtonProps({ pages, title, music }, onPresent, emptyLabel) {
   const slides = Array.isArray(pages) ? pages.map(page => ({
     image: firstText(page?.imageUrl, page?.img),
-    text: firstText(page?.subtitle, page?.text, page?.englishText),
+    text: firstText(page?.text, page?.subtitle, page?.englishText),
   })).filter(slide => slide.image || slide.text) : [];
 
   if (!slides.length) return { disabled: true, title: emptyLabel };

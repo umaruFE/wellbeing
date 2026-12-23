@@ -42,6 +42,8 @@ const activityPaths = new Set([
 const generationPaths = new Set([
   '/api/ai/generate-speaking-language',
   '/api/ai/verify-speaking',
+  '/api/ai/transcribe-song',
+  '/api/upload',
   '/api/ai/beat-song',
   '/api/ai/generate-word-emojis',
   '/api/ai/generate-course-overview',
@@ -137,7 +139,7 @@ async function dispatch(request, response) {
   const workGeneration = method === 'POST' && /^\/api\/creative-works\/[1-9]\d*\/(plan|design|song|song\/line|music|exercises)$/.test(path);
   const personalMedia = ['GET', 'POST'].includes(method) && /^\/api\/teaching-assets\/(image|audio|video)$/.test(path);
   const musicProgress = method === 'GET' && /^\/api\/creative-works\/[1-9]\d*\/music$/.test(path);
-  if (coverRequest || activityWrite || generationRequest || caseRequest || caseList || favoriteRequest || workList || createWork || updateWork || courseCopy || workGeneration || musicProgress || personalMedia) {
+  if (['/api/activity-packs','/api/imported-artifacts'].includes(path) || coverRequest || activityWrite || generationRequest || caseRequest || caseList || favoriteRequest || workList || createWork || updateWork || courseCopy || workGeneration || musicProgress || personalMedia) {
     const user = await signedInUser(request.headers.authorization);
     if (!user) return reply(response, 401, '请重新登录后继续。');
     // The newly signed token is used only inside this loopback worker.

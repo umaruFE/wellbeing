@@ -38,7 +38,7 @@
   const caseQuestionCounts=new Map();
   if (!M || !Art || !Linked || !G || !Goals || !Platform || !Array.isArray(bundledTemplates)) { app.innerHTML = '<main class="fatal"><h1>工作台未能加载</h1><p>请检查模块文件是否完整，然后刷新页面。</p></main>'; return; }
   function toast(message) { clearTimeout(noticeTimer); const node=document.querySelector('#notice'); node.textContent=message;node.classList.add('show');noticeTimer=setTimeout(()=>node.classList.remove('show'),3600); }
-  function header(){return `<header class="app-header"><div class="brand"><span class="brand-mark">${icon('star')}</span><strong>wellbeing</strong><span class="brand-divider"></span><span>分类游戏</span></div><div class="header-note"><span class="badge">摄像头动作识别</span></div></header>`;}
+  function header(){return `<header class="app-header"><div class="brand"><span class="brand-mark">${icon('star')}</span><strong>wellbeing</strong><span class="brand-divider"></span><span>动作答题</span></div><div class="header-note"><span class="badge">摄像头动作识别</span></div></header>`;}
   function titleOf(template){return template.nameZh || {'articles-four':'冠词分类','articles-two':'a 还是 an','be-three':'be 动词'}[template.id] || template.title;}
   function releasePending(release){return !!release&&release.id===pendingReleaseId&&cloud?.dirty;}
   function activeRelease(a){return a.releases.find(r=>r.id===a.activeReleaseId)||a.releases.at(-1);}
@@ -290,7 +290,7 @@
     const lesson = t.lesson || t;
     const count = t.lesson ? lesson.items.length : caseQuestionCount(t.id);
     const illustration = !t.lesson && caseIllustrations.get(t.id);
-    return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('制作同款','create',{id:t.id,caseAction:true})}${caseLibrary?.deleteButton(`data-id="${esc(t.id)}"`) || ''}</div></div></article>`;
+    return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('加入我制作的','create',{id:t.id,caseAction:true})}${caseLibrary?.deleteButton?.(`data-id="${esc(t.id)}"`) || ''}</div></div></article>`;
   }
   function libraryResults(activities){
     const cases=libraryTab==='cases', source=cases?templates:activities;
@@ -306,7 +306,7 @@
     return `<div class="lh-grid wb-work-grid">${filtered.map(a=>{
       const release=activeRelease(a), lesson=a.draft.lesson;
       const resume=repo.sessions(a.id).filter(s=>s.status!=='ended').sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))[0];
-      return `<article class="lh-card mm-work-card">${themeCover(lesson, null, a.id, 'work')}<div class="lh-card-body wb-work-body">
+      return `<article data-work-id="${esc(a.id)}" class="lh-card mm-work-card">${themeCover(lesson, caseIllustrations.get(a.templateId), a.id, 'work')}<div class="lh-card-body wb-work-body">
         <h3>${esc(lesson.title||'未命名活动')}</h3>
         <div class="lh-metadata"><span>${lesson.items.length} 题</span><span class="${release&&!releasePending(release)&&!M.isDirty(a)?'lh-status ready':''}">${releasePending(release)?'授课版待同步':release?(M.isDirty(a)?'草稿有未确认修改':`授课版 V${release.number}`):'草稿'}</span></div>
         <div class="lh-card-actions">${btn('继续备课','edit',{id:a.id})}${!cloud?.readOnly?btn('删除作品','delete-work',{id:a.id,variant:'danger'}):''}${release&&!releasePending(release)&&caseLibrary?.canPublish?btn('发布为案例','publish-case',{id:a.id}):''}${release&&!releasePending(release)?btn('开始授课','choose-release',{id:a.id,variant:resume?'':'primary',icon:'play'}):''}${resume?btn(resume.status==='complete'?'查看课堂结果':'继续课堂','resume-session',{id:resume.id,variant:'primary'}):''}</div>
@@ -333,7 +333,8 @@
   function copyForEditing(lesson,settings){
     const copy=repo.create(lesson,settings);
     repo.saveEditor(copy.id,{...copy.editor,step:2});
-    openActivity(copy.id);
+    libraryTab='mine';libraryQuery='';renderLibrary();
+    window.WBWorkbenchApi?.highlightWork?.(copy.id);
   }
   function openActivity(id){if(activity&&!flush())return;cancelGeneration();stopReading();editingItemId=null;questionFilter='all';candidate=null;pendingAdoption=false;preparationErrors=[];try{activity=repo.get(id);if(!activity){toast('活动不存在');renderLibrary();return;}pending=false;saveError=null;activity.editor ||= {step:1};activity.editor.selectedItemId ||=activity.draft.lesson.items[0]?.id;page='editor';renderEditor();window.scrollTo(0,activity.editor.scrollY||0);}catch(e){fatal(e);}}
   function renderEditor(){
@@ -345,7 +346,7 @@
       <div class="wb-authoring-heading">
         ${btn('返回活动库','home',{icon:'back',variant:'ghost'})}
         <header class="wb-authoring-header">
-          <h1 class="toolbar-title wb-authoring-title">${esc(activity.draft.lesson.title||'新建分类活动')}</h1>
+          <h1 class="toolbar-title wb-authoring-title">${esc(activity.draft.lesson.title||'新建动作答题')}</h1>
           <div class="wb-authoring-actions">${release&&!releasePending(release)?btn(`授课版 V${release.number}`,'choose-release',{id:activity.id}):''}${btn('预览','preview',{icon:'eye',disabled:!hasContent||!!candidate})}</div>
           <div class="wb-authoring-status">${releasePending(release)?'授课版等待后台确认':release?`已确认授课版 V${release.number}${M.isDirty(activity)?' · 草稿有未确认修改':''}`:'填写分类与语言目标，生成后核对并确认授课版。'}</div>
         </header>
@@ -377,7 +378,7 @@
     const p=clone(preparation());
     update(p);
     activity.draft.lesson.preparation=p;
-    if(!activity.draft.lesson.items.length&&activity.templateId==='custom')activity.draft.lesson.title=p.theme.trim()||'新建分类活动';
+    if(!activity.draft.lesson.items.length&&activity.templateId==='custom')activity.draft.lesson.title=p.theme.trim()||'新建动作答题';
     candidate=null;
     pendingAdoption=false;
     cancelGeneration();
@@ -858,7 +859,7 @@
   function renderStage(){
     const r=currentLaunch;r.ready=false;app.inert=true;document.body.style.overflow='hidden';stage.hidden=false;
     const modeName=r.mode==='classroom'?'授课':r.mode==='preview'?'备课预览':'案例预览';
-    stage.innerHTML=`<header class="stage-header"><div class="stage-heading"><span class="badge">${modeName}</span><strong>${esc(r.lesson.title)}</strong><span class="stage-card-count">共 ${r.lesson.items.length} 张卡片</span><span class="badge">摄像头动作识别</span></div><div class="stage-header-actions">${r.mode==='example'&&!templates.find(t=>t.id===r.templateId)?.lesson?`<label class="stage-question-count" for="preview-question-count"><span>总题数</span><select id="preview-question-count" data-ui="field" title="切换题数后重新开始案例预览">${questionCountOptions(r.lesson.items.length)}</select></label>`:''}${r.mode==='example'&&!suspendedLaunch?btn('制作同款','create-from-preview',{id:r.templateId,variant:'primary'}):''}${r.mode==='classroom'?btn('结束本次课堂','end-class',{variant:'ghost'}):''}${btn(suspendedLaunch?'返回原课堂':r.mode==='classroom'?'退出并保存进度':page==='editor'?'返回编辑':'返回案例库','exit-stage',{icon:'back'})}</div></header><div class="error-banner" id="stage-save-error" hidden role="alert"></div><div class="stage-frame-wrap"><div class="stage-loading" id="stage-loading">正在载入课堂…</div><iframe class="stage-frame" id="classroom-frame" title="${modeName}：${esc(r.lesson.title)}" src="classroom/index.html?launch=${encodeURIComponent(r.token)}" allow="camera; fullscreen" allowfullscreen></iframe></div>`;
+    stage.innerHTML=`<header class="stage-header"><div class="stage-heading"><span class="badge">${modeName}</span><strong>${esc(r.lesson.title)}</strong><span class="stage-card-count">共 ${r.lesson.items.length} 张卡片</span><span class="badge">摄像头动作识别</span></div><div class="stage-header-actions">${r.mode==='example'&&!templates.find(t=>t.id===r.templateId)?.lesson?`<label class="stage-question-count" for="preview-question-count"><span>总题数</span><select id="preview-question-count" data-ui="field" title="切换题数后重新开始案例预览">${questionCountOptions(r.lesson.items.length)}</select></label>`:''}${r.mode==='example'&&!suspendedLaunch?btn('加入我制作的','create-from-preview',{id:r.templateId,variant:'primary'}):''}${r.mode==='classroom'?btn('结束本次课堂','end-class',{variant:'ghost'}):''}${btn(suspendedLaunch?'返回原课堂':r.mode==='classroom'?'退出并保存进度':page==='editor'?'返回编辑':'返回案例库','exit-stage',{icon:'back'})}</div></header><div class="error-banner" id="stage-save-error" hidden role="alert"></div><div class="stage-frame-wrap"><div class="stage-loading" id="stage-loading">正在载入课堂…</div><iframe class="stage-frame" id="classroom-frame" title="${modeName}：${esc(r.lesson.title)}" src="classroom/index.html?launch=${encodeURIComponent(r.token)}" allow="camera; fullscreen" allowfullscreen></iframe></div>`;
     clearTimeout(launchTimer);launchTimer=setTimeout(()=>{const n=document.querySelector('#stage-loading');if(n)n.innerHTML=`<div><p>课堂尚未准备好，请重试加载。</p>${btn('重新加载课堂','reload-stage')}${btn('返回','exit-stage')}</div>`;},15000);
     if(r.saveError)showStageSaveError(r.saveError);
   }
@@ -1019,16 +1020,16 @@
       case 'cancel-case':closeDialog();sendStage('move-match:resume');break;
       case 'switch-case':{const template=templates.find(t=>t.id===id);if(!template)break;const lesson=caseLesson(template);closeDialog();if(!await capturePausedProgress()){toast('当前课堂进度尚未准备好，请重试。');break;}if(currentLaunch.saveError||currentLaunch.tempError){if(currentLaunch.saveError)showStageSaveError(currentLaunch.saveError);else toast('临时进度尚未保存，请重试后再切换案例。');break;}const prior=currentLaunch,root=suspendedLaunch;suspendedLaunch=root||prior;if(launch('example',lesson,template.settings||M.DEFAULT_SETTINGS,null,id)){if(root)sessionStorage.removeItem('move-match-v1:launch:'+prior.token);}else suspendedLaunch=root;break;}
       case 'retry-progress':if(currentLaunch?.progress)persistProgress(currentLaunch,currentLaunch.progress);break;
-      case 'export-progress':if(currentLaunch)exportJSON({lesson:currentLaunch.lesson,settings:currentLaunch.settings,progress:currentLaunch.progress},'分类游戏-未保存课堂进度.json');break;
+      case 'export-progress':if(currentLaunch)exportJSON({lesson:currentLaunch.lesson,settings:currentLaunch.settings,progress:currentLaunch.progress},'动作答题-未保存课堂进度.json');break;
       case 'reload-session':{const old=currentLaunch,session=repo.getSession(old.sessionId);if(session&&launch('classroom',session.lesson,session.settings,session))sessionStorage.removeItem('move-match-v1:launch:'+old.token);break;}
       case 'create-from-preview':{if(currentLaunch?.mode!=='example'||currentLaunch.templateId!==id||suspendedLaunch)break;const {lesson,settings}=currentLaunch;await exitStage();if(currentLaunch)break;copyForEditing(lesson,settings);break;}
       case 'retry-save':saveError=null;if(pending)flush();else {saveEditor();if(!saveError){updateSaveState();const area=document.querySelector('#save-error');if(area)area.hidden=true;}}break;
       case 'reload-activity':{const id=activity.id;pending=false;saveError=null;clearTimeout(saveTimer);activity=null;openActivity(id);break;}
       case 'fork-current':{const a=repo.fork(activity.id,candidate?{lesson:candidate.result.lesson,settings:activity.draft.settings}:activity.draft);pending=false;saveError=null;activity=null;openActivity(a.id);toast('已另存为新活动，旧活动保持不变。');break;}
-      case 'export-draft':exportJSON(candidate?{lesson:candidate.result.lesson,settings:activity.draft.settings}:activity.draft,'分类游戏-未保存草稿.json');break;
-      case 'export-raw':exportJSON((cloud?.storage||localStorage).getItem(M.STORAGE_KEY||'wellbeing-move-match-v1-data')||'','分类游戏-原始保存数据.json');break;
+      case 'export-draft':exportJSON(candidate?{lesson:candidate.result.lesson,settings:activity.draft.settings}:activity.draft,'动作答题-未保存草稿.json');break;
+      case 'export-raw':exportJSON((cloud?.storage||localStorage).getItem(M.STORAGE_KEY||'wellbeing-move-match-v1-data')||'','动作答题-原始保存数据.json');break;
       case 'reload-page':location.reload();break;
-      case 'new-activity':{const lesson={id:'custom',title:'新建分类活动',subtitle:'',mode:'word-sort',showImages:false,categories:[],items:[],preparation:{...G.defaults(null),questionCount:10}};const a=repo.create(lesson);openActivity(a.id);break;}
+      case 'new-activity':{const lesson={id:'custom',title:'新建动作答题',subtitle:'',mode:'word-sort',showImages:false,categories:[],items:[],preparation:{...G.defaults(null),questionCount:10}};const a=repo.create(lesson);openActivity(a.id);break;}
       case 'add-goal':commitGoal();document.querySelector('#prep-goal-input')?.focus();break;
       case 'remove-goal':changePreparation(p=>p.languageGoals.splice(Number(value),1));document.querySelector('#goal-tags').innerHTML=goalTags();break;
       case 'fill-example':{const count=questionCountInfo();const p=value==='articles'?G.defaults(templates.find(t=>t.id==='articles-two')):value==='be'?G.defaults(templates.find(t=>t.id==='be-three')):{theme:'动物与水果',age:'4–6 岁',languageGoals:['cat','dog','apple','banana'],categoryNames:['动物','水果']};p.questionCount=count.legacy?10:count.value;changePreparation(current=>Object.assign(current,p));renderEditor();break;}
@@ -1127,7 +1128,7 @@
     }catch(e){fatal(e);}
   }
   function backendLoadError(e){
-    app.innerHTML=`<main class="fatal" id="main" data-workbench-load-error><h1>暂时无法读取分类活动</h1><p role="alert">${esc(e.message)}</p>${btn('重试','reload-page')}</main>`;
+    app.innerHTML=`<main class="fatal" id="main" data-workbench-load-error><h1>暂时无法读取动作答题活动</h1><p role="alert">${esc(e.message)}</p>${btn('重试','reload-page')}</main>`;
   }
   try{
     cloud=window.WBWorkbenchApi?.activityStore('move-match',M.STORAGE_KEY,updateSaveState);

@@ -45,6 +45,24 @@ const posterText={tempo:['SPIN','THE BEAT','节奏唱片铺'],volume:['TURN','IT
 function art(id){return SpeakArt(id);}
 function chrome(content){return `<div class="shell">${WBPlatform.navigation('speak')}<div class="workspace"><header class="topbar"><div class="row"><button class="btn library-navigation-toggle" aria-controls="speak-navigation" aria-expanded="false" aria-label="打开模块导航">${uiIcon('menu')}</button><span>创作工坊 / 口语互动</span></div><div class="row">${B('返回上个模块','platform-return','small')}<span class="avatar">教师</span></div></header><div class="notice wb-notice error" role="alert" id="storage-warning" ${storageError?'':'hidden'}><span class="storage-message">${E(storageError)}</span> ${B('导出当前内容','export','small')} ${B('重试保存','retry-save','small')}</div>${content}</div></div>`;}
 
+function typePicker(){
+ return `<main class="library-home speak-type-picker">
+  ${B(uiIcon('back')+' 返回活动库','home','quiet')}
+  <h1>选择活动类型</h1><p>选好玩法后，再输入本课的目标语言。</p>
+  <div class="choose-grid">${M.games.map(g=>`<button type="button" class="choice" data-action="start-game" data-game="${g.id}">
+   <span class="thumb" data-theme="${g.id}">${art(g.id)}</span><span class="choice-copy"><strong>${g.name}</strong><small>${g.description}</small><span class="requirement">${g.need}</span></span>
+  </button>`).join('')}</div></main>`;
+}
+function personalCover(item,g){
+ const id=g?.id||'tempo';
+ const source=cases().find(c=>c.id===item.sourceCaseId && (c.game||c.id)===id)
+    ||cases().find(c=>(c.game||c.id)===id);
+ const cover=source?.game ? window.WBWorkbenchApi?.cover?.('spin-speak',source.id,'case') : '';
+ return `<div class="game-art speak-work-art">
+   <div class="poster-copy"><span>${posterText[id][2]}</span><strong>${posterText[id][0]}<br>${posterText[id][1]}</strong></div>
+   <div class="poster-prop">${art(id)}</div>${cover||''}
+   <span class="speak-game-badge">${art(id)}${E(g?.name||'口语练习')}</span></div>`;
+}
 function personalEntries(){
   const entries = saved.map((item, index) => ({item, index}));
   if (hasDraftContent() && !saved.some(item => item.id === draft.id)) {
@@ -73,7 +91,7 @@ function libraryResults(){
         <h3 class="wb-case-title">${E(example.game?example.title:example.name)}</h3><div class="en">${E(game.en)}</div><p>${E(example.description||game.description)}</p>
         <div class="row game-actions wb-case-actions">
           ${B('<span class="case-score-zh">预览案例</span><span class="case-score-en" lang="en">Preview example</span>', 'case-preview', 'primary', `data-game="${E(example.id)}" data-wb-button="primary"`)}
-          ${B('制作同款', 'use-case', 'secondary', `data-game="${E(example.id)}" data-wb-button="secondary"`)}
+          ${B('加入我制作的', 'use-case', 'secondary', `data-game="${E(example.id)}" data-wb-button="secondary"`)}
           ${caseLibrary?.deleteButton(`data-game="${E(example.id)}"`) || ''}
         </div>
       </div>
@@ -89,7 +107,7 @@ function libraryResults(){
         ? '授课版 V' + (item.history?.length || 1)
         : '草稿';
       const attrs = `data-index="${index}"`;
-      return `<article class="lh-card"><div class="speak-personal-cover"><span>${E(item.input?.trim() || activityGame?.name || '')}</span>${window.WBWorkbenchApi?.cover?.('spin-speak',item.id,'work')||''}</div><div class="lh-card-body wb-work-body">
+      return `<article data-work-id="${E(item.id)}" class="lh-card game-tile" data-theme="${E(activityGame?.id)}">${personalCover(item,activityGame)}<div class="lh-card-body wb-work-body">
         <h3>${E(item.title||'未命名活动')}</h3><div class="lh-metadata"><span>${E(activityGame?.name||'口语翻翻乐')}</span><span>${version}</span></div>
         <div class="lh-card-actions">
         ${B(readOnly ? '查看备课' : '继续备课', item.id===draft.id ? 'resume' : 'edit', 'secondary', attrs)}
@@ -113,7 +131,7 @@ function home(){
     <section id="library-results" role="tabpanel" aria-labelledby="wb-${tab}-tab">${libraryResults()}</section>
   </main>`;
 }
-const labels=['输入目标语言','确认操练语言','选择活动类型','预览游戏界面','确认授课版'];
+const labels=['输入目标语言','确认操练语言','确认玩法','预览游戏界面','确认授课版'];
 function canStep(n){return n===1||(!generation&&((n===2&&draft.pack)||(n===3&&draft.confirmed)||(n===4&&draft.preview)||(n===5&&draft.preview&&draft.reviewed&&!draft.previewDirty)));}
 function releasePhase(){
  if(!draft.finalized)return '';
@@ -137,8 +155,8 @@ function editor(){
  const saveLabel=statusText();
  return `<main class="main wb-authoring speak-authoring"><div class="wb-authoring-heading">${B(uiIcon('back')+'<span>返回活动库</span>','home','quiet speak-back')}<header class="wb-authoring-header"><input class="title-input wb-authoring-title" aria-label="活动名称" id="activity-title" value="${E(draft.title)}"><div class="wb-authoring-status"><span class="status wb-status ${storageError?'is-error':draft.confirmed?'ready':''}" id="save-status" role="status" ${saveLabel ? '' : 'hidden'}>${saveLabel}</span>${draft.published&&!draft.finalized?`<span>授课版 ${draft.history.length} 已保留</span>`:''}</div></header></div><nav class="wb-authoring-steps" aria-label="备课步骤">${labels.map((l,i)=>`<button type="button" class="wb-authoring-step ${n===i+1?'active':i+1<n?'complete':''}" data-action="step" data-step="${i+1}" ${canStep(i+1)?'':'disabled'} ${n===i+1?'aria-current="step"':''}><span class="wb-step-number" aria-hidden="true">${i+1<n?uiIcon('check'):i+1}</span><span class="wb-step-label">${l}</span></button>`).join('')}</nav><div class="editor wb-authoring-body ${n===3||n===4?'wide':''}">${error?`<div class="notice wb-notice error" id="editor-error" role="alert">${E(error)}</div>`:''}${n===5?'<div id="release-feedback">'+doneStep()+'</div>':[null,inputStep,languageStep,activityStep,previewStep][n]()}</div></main>${footer()}`;
 }
-function inputStep(){return `<section class="work-panel wb-authoring-panel"><div class="intro wb-panel-heading"><h2>这节课，想让学生说什么？</h2><p>输入词汇、短语、句型、语法点、主题或对话。生成后可以逐条修改。</p></div><label class="wb-field" for="source"><span>目标语言</span><textarea class="source-input" id="source" ${generation?'disabled':''} placeholder="例如：We play football together every weekend.">${E(draft.input)}</textarea></label><div class="preset-row"><span class="muted">试试这些内容</span>${Object.entries(M.samples).map(([k,s])=>B(s.title,'preset','small',`data-preset="${k}" ${generation?'disabled':''}`)).join('')}</div>${generation?'<div class="notice wb-notice" role="status">正在通过后台生成操练语言…</div>':''}</section>`;}
-function languageStep(){const p=draft.pack;return `<section class="work-panel wb-authoring-panel"><div class="intro wb-panel-heading"><h2>确认本课要用的操练语言</h2><p>勾选要练的句子和问答，直接改写文字。确认后选择玩法。</p></div><h3 class="section-label">句子</h3>${['main','full'].map((k,i)=>`<div class="language-row ${p.sel[k]?'':'off'}"><input type="checkbox" data-select="${k}" aria-label="使用${i?'完整表达':'核心句'}" ${p.sel[k]?'checked':''}><label class="wb-field"><span>${i?'完整表达':'核心句'}</span><textarea rows="2" data-field="${k}" aria-label="${i?'完整表达':'核心句'}">${E(p.sentences[k])}</textarea></label></div>`).join('')}<label class="wb-field speak-action-pool"><span>可替换的动作词组（每行一个）</span><textarea id="speak-action-pool" rows="3">${E((p.pools?.acts||[]).join('\n'))}</textarea></label><h3 class="section-label">问答</h3>${p.dialog.map((d,i)=>`<div class="language-row ${p.sel.d[i]?'':'off'}"><input type="checkbox" data-select="d${i}" aria-label="使用第 ${i+1} 组问答" ${p.sel.d[i]?'checked':''}><div class="qa-fields wb-form-grid"><label class="wb-field"><span>问题 ${i+1}</span><textarea rows="2" data-field="q" data-index="${i}" aria-label="问题 ${i+1}">${E(d.q)}</textarea></label><label class="wb-field"><span>回答 ${i+1}</span><textarea rows="2" data-field="a" data-index="${i}" aria-label="回答 ${i+1}">${E(d.a)}</textarea></label></div></div>`).join('')}<div class="status wb-status warning language-status" id="language-status" role="status">${draft.confirmed?'已确认；修改后需要重新确认。':'请确认语言准确、难度适合本班。'}</div></section>`;}
+function inputStep(){return `<section class="work-panel wb-authoring-panel"><div class="intro wb-panel-heading"><h2>${E(game()?.name)} · 输入目标语言</h2><p>输入词汇、短语、句型、语法点、主题或对话。生成后可以逐条修改。</p></div><label class="wb-field" for="source"><span>目标语言</span><textarea class="source-input" id="source" ${generation?'disabled':''} placeholder="例如：We play football together every weekend.">${E(draft.input)}</textarea></label><div class="preset-row"><span class="muted">试试这些内容</span>${Object.entries(M.samples).map(([k,s])=>B(s.title,'preset','small',`data-preset="${k}" ${generation?'disabled':''}`)).join('')}</div>${generation?'<div class="notice wb-notice" role="status">正在通过后台生成操练语言…</div>':''}</section>`;}
+function languageStep(){const p=draft.pack;return `<section class="work-panel wb-authoring-panel"><div class="intro wb-panel-heading"><h2>确认本课要用的操练语言</h2><p>勾选要练的句子和问答，直接改写文字。确认后核对玩法和内容。</p></div><h3 class="section-label">句子</h3>${['main','full'].map((k,i)=>`<div class="language-row ${p.sel[k]?'':'off'}"><input type="checkbox" data-select="${k}" aria-label="使用${i?'完整表达':'核心句'}" ${p.sel[k]?'checked':''}><label class="wb-field"><span>${i?'完整表达':'核心句'}</span><textarea rows="2" data-field="${k}" aria-label="${i?'完整表达':'核心句'}">${E(p.sentences[k])}</textarea></label></div>`).join('')}<label class="wb-field speak-action-pool"><span>可替换的动作词组（每行一个）</span><textarea id="speak-action-pool" rows="3">${E((p.pools?.acts||[]).join('\n'))}</textarea></label><h3 class="section-label">问答</h3>${p.dialog.map((d,i)=>`<div class="language-row ${p.sel.d[i]?'':'off'}"><input type="checkbox" data-select="d${i}" aria-label="使用第 ${i+1} 组问答" ${p.sel.d[i]?'checked':''}><div class="qa-fields wb-form-grid"><label class="wb-field"><span>问题 ${i+1}</span><textarea rows="2" data-field="q" data-index="${i}" aria-label="问题 ${i+1}">${E(d.q)}</textarea></label><label class="wb-field"><span>回答 ${i+1}</span><textarea rows="2" data-field="a" data-index="${i}" aria-label="回答 ${i+1}">${E(d.a)}</textarea></label></div></div>`).join('')}<div class="status wb-status warning language-status" id="language-status" role="status">${draft.confirmed?'已确认；修改后需要重新确认。':'请确认语言准确、难度适合本班。'}</div></section>`;}
 function selectedPack(){
   return M.activePack(draft.pack);
 }
@@ -221,7 +239,7 @@ function render(){
   releaseSession('inline');
   document.querySelectorAll('iframe').forEach(frame => { if (frame.id === 'inline-game') frame.src = 'about:blank'; });
   const app = $('#app');
-  app.innerHTML = chrome(view === 'home' ? home() : editor());
+  app.innerHTML = chrome(view === 'home' ? home() : view === 'pick' ? typePicker() : editor());
   if (isReadOnly()) applyReadOnlyControls(app);
   if (publishing) {
     for(const control of app.querySelectorAll('.speak-authoring button,.speak-authoring input,.speak-authoring textarea,.speak-authoring select'))control.disabled=true;
@@ -321,7 +339,10 @@ $('#app').addEventListener('click',async e=>{
  if(a==='tab'){tab=b.dataset.tab;render();$('#wb-'+tab+'-tab')?.focus({preventScroll:true});return;}
  if(a==='clear-search'){query='';render();$('#library-search').focus({preventScroll:true});return;}
  if(a==='mine'){tab='mine';view='home';render();return;}
- if(a==='new'){stashDraft();draft=M.initial();view='edit';persist();render();return;}
+ if(a==='new'){view='pick';render();return;}
+ if(a==='start-game'&&M.games.some(g=>g.id===b.dataset.game)){
+   stashDraft();draft=M.initial();draft.game=b.dataset.game;view='edit';persist();render();return;
+ }
  if(a==='resume'){view='edit';render();return;}
  if(a==='preset'){rememberPreview();draft.input=M.samples[b.dataset.preset].input;draft.pack=null;M.invalidate(draft);draft.step=1;persist();render();return;}
  if(a==='delete-case'){
@@ -348,7 +369,11 @@ $('#app').addEventListener('click',async e=>{
   if(!example)return;
   try{
    const owner=M.copyCase(caseLibrary?example:offlineExample(example.id));
-   stashDraft();draft=owner;view='edit';persist();render();
+   owner.sourceCaseId=example.id;
+   stashDraft();draft=owner;
+   if(!persist()){render();return;}
+   view='home';tab='mine';query='';render();
+   window.WBWorkbenchApi?.highlightWork?.(owner.id);
   }catch(e){notify(e.message);}
   return;
  }
@@ -462,7 +487,13 @@ $('#app').addEventListener('click',async e=>{
  if(a==='export'){const blob=new Blob([JSON.stringify({draft,items:saved},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob),link=document.createElement('a');link.href=u;link.download='口语翻翻乐-备份.json';link.click();URL.revokeObjectURL(u);return;}
  if(a==='retry-save'){storageError='';persist();render();return;}
 });
+window.WBReturnToLibrary=async()=>{
+ if(!ready||publishing||!await window.WBPrepareModuleSwitch())return;
+ if($('#player').open)closePlayer();
+ view='home';tab=personalEntries().length?'mine':'cases';query='';render();window.scrollTo(0,0);
+};
 async function navigate(module){
+ if(module==='speak')return window.WBReturnToLibrary();
  if(!['song','music','yoga','doodle','move-match'].includes(module))return;
  if(window.parent!==window)window.parent.postMessage({type:'wellbeing:module',module},location.origin);
  else if(await window.WBPrepareModuleSwitch())location.href='../prep-workbench-six-modules-v1/latest.html#'+module;

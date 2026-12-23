@@ -119,6 +119,10 @@ test('an actual writable yoga edit is saved once and a failed edit stays protect
 test('a teacher can open visuals and voice from a copied case, switch pages, and return from music', async () => {
   const page = await openYoga();
   page.click('copy-case', { id: 'ocean' });
+  assert.match(page.app.innerHTML, /yoga-home/);
+  const id = page.app.innerHTML.match(/data-work-id="(?!existing")([^"]+)"/)?.[1];
+  assert.ok(id);
+  page.click('open-course', { id });
   page.click('step', { step: '2' });
   assert.match(page.app.innerHTML, /进入画面与配音/);
   page.click('step', { step: '3' });

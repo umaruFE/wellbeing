@@ -110,3 +110,9 @@ html[data-host-module="speak"] .wb-host-resume button:focus-visible {
     gap: 10px;
   }
 }
+
+article.wb-added-work {
+  outline: 3px solid #7652d1 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #7652d124 !important;
+}

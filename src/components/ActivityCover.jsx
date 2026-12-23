@@ -15,7 +15,7 @@ async function request(path, {method = 'GET', body, signal}) {
   return result;
 }
 
-export default function ActivityCover({module: moduleId, workId, scope = 'work', title, description, imageUrl, className = '', style, children, interactive = true}) {
+export default function ActivityCover({module: moduleId, workId, scope = 'work', title, imageUrl, className = '', style, children, interactive = true}) {
   const { t } = useTranslation();
   const host = useRef(null);
   const [result, setResult] = useState(null);
@@ -23,7 +23,7 @@ export default function ActivityCover({module: moduleId, workId, scope = 'work',
   const [attempt, setAttempt] = useState(0);
   // Old song covers were text-only SVG placeholders. Let those be upgraded.
   const dedicated = imageUrl && !/^data:image\/svg/i.test(imageUrl) && imageUrl !== broken ? imageUrl : '';
-  const key = JSON.stringify([moduleId, workId, scope, title, description]);
+  const key = JSON.stringify([moduleId, workId, scope]);
   useEffect(() => {
     if (dedicated || !moduleId || workId == null || workId === '') return;
     const controller = new AbortController();

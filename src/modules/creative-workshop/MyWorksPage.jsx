@@ -13,6 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
+const speakingTypes = {tempo:'🥁 节奏挑战',volume:'🎙️ 音量挑战',energy:'⚡ 情绪应答',words:'🏃 动作挑战',role:'🎭 角色扮演',silly:'🎡 离谱问答机',flip:'🃏 翻牌问答'};
 const workRoutes = {
   'spin-speak': ['/workshop/spin-speak', 'sidebar.spinSpeak'],
   doodle: ['/workshop/doodle', 'sidebar.doodleGame'],
@@ -148,8 +149,8 @@ export const MyWorksPage = () => {
               const created = work.createdAt ? new Date(work.createdAt) : null;
               return (
                 <article className="work-card" key={work.id}>
-                  {isActivity && <ActivityCover className="cw-work-cover" module={work.moduleId} workId={work.activityId ?? work.id} title={work.title}
-                    description={work.parameters?.theme || work.parameters?.goals || work.parameters?.notes} imageUrl={mediaCover} />}
+                  {isActivity && <ActivityCover className="cw-work-cover" module={work.moduleId} workId={work.sourceCaseId || (work.activityId ?? work.id)} scope={work.sourceCaseId ? 'case' : 'work'} title={work.title}
+                    description={work.parameters?.theme || work.parameters?.goals || work.parameters?.notes} imageUrl={mediaCover}>{work.game && speakingTypes[work.game] ? <span className="cw-speaking-type">{speakingTypes[work.game]}</span> : null}</ActivityCover>}
                   {work.moduleId === 'teaching-image' && work.result?.url &&
                     <img className="cw-work-cover cw-material-image" src={work.result.url} alt="" loading="lazy" />}
                   <div className="work-card-top">

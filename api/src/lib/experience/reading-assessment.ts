@@ -145,7 +145,7 @@ function clampFeedback(value: unknown) {
   return cut >= 15 ? sliced.slice(0, cut + 1) : sliced;
 }
 
-export async function assessRecording(reference: string, base64: string, task: string, signal: AbortSignal) {
+export async function transcribeRecording(base64: string, signal: AbortSignal) {
   const n8nKey = process.env.N8N_API_KEY;
   if (!n8nKey) throw new ReadingServiceError('云端语音评分尚未配置。', 503);
   const n8nBase = (process.env.N8N_API_BASE_URL || defaultN8nBase).replace(/\/$/, '');
@@ -165,6 +165,13 @@ export async function assessRecording(reference: string, base64: string, task: s
     throw new ReadingServiceError('语音转写服务暂不可用。', 503);
   }
   const asrData = await asrRes.json() as { transcript?: unknown; segments?: TranscriptSegment[]; duration?: number };
+  return asrData;
+}
+
+export async function assessRecording(reference: string, base64: string, task: string, signal: AbortSignal) {
+  const asrData = await transcribeRecording(base64,signal);
+  const n8nKey = process.env.N8N_API_KEY!;
+  const n8nBase = (process.env.N8N_API_BASE_URL || defaultN8nBase).replace(/\/$/, '');
   const transcript = typeof asrData?.transcript === 'string' ? asrData.transcript.trim() : '';
   if (!transcript) throw new ReadingServiceError('未听清本轮朗读，请回听录音后再试。', 422);
 

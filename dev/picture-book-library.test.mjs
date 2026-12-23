@@ -132,81 +132,46 @@ test('all four case pages contain readable content and resolve to the existing l
   }
 });
 
-function caseFixture() {
-  const state = { editingBookId: 'previous-book', basicInfo: { age: 'previous-age' }, activityPlan: { storyTitleEn: 'Previous' },
-    pages: [{ id: 'previous-page' }], backgroundMusic: { id: 'previous-music' }, step: 3,
-    libraryTab: 'cases', searchTerm: 'previous search', message: 'previous error', saveState: 'previous saved', view: 'list' };
-  const editingBookIdRef = { current: 'previous-book' };
+function caseFixture(fail = false) {
+  const state = { bookList: [{id:'old'}], saving:false, launchError:'', addedId:null, libraryTab:'cases', searchTerm:'garden' };
   const requests = [];
-  const initialBasicInfo = actual('initialBasicInfo');
-  const initialActivityPlan = actual('initialActivityPlan');
   const setters = {};
-  for (const key of [...Object.keys(state), 'saving']) {
-    setters[`set${key[0].toUpperCase()}${key.slice(1)}`] = value => { state[key] = value; };
+  for (const key of Object.keys(state)) {
+    setters[`set${key[0].toUpperCase()}${key.slice(1)}`] = value => {
+      state[key] = typeof value === 'function' ? value(state[key]) : value;
+    };
   }
   const apiService = { async request(path, options) {
     requests.push({ path, method: options.method, body: JSON.parse(options.body) });
+    if (fail) throw Error('storage unavailable');
     return { data: { id: 'new-case-copy' } };
   } };
-  const savedContent = { current: null };
-  const useCase = actual('useBookCase', { savedContent, createPictureBookCaseDraft, initialBasicInfo, initialActivityPlan,
-    editingBookIdRef, apiService, ...setters });
-  return { state, editingBookIdRef, requests, useCase,
-    save() {
-      // Build the closure after the setters, as React does on the next render.
-      return actual('saveBook', { ...state, ...setters, savedContent, editingBookIdRef, apiService,
-        user: { id: 'current-teacher' }, t: key => key, console: { error() {} } })();
-    } };
+  const useCase = actual('useBookCase', { saving:false, t:key=>key, createPictureBookCaseDraft, apiService, ...setters });
+  return {state, requests, useCase};
 }
 
-test('useBookCase clears both previous IDs, enters the first step and opens an independent draft without an API call', () => {
-  const h = caseFixture();
+test('adding a case creates an independent draft, switches to mine and highlights its new id', async () => {
+  const { state, requests, useCase } = caseFixture();
   const book = pictureBookCases[0];
   const before = plain(book);
-  h.useCase(book);
-  assert.equal(h.editingBookIdRef.current, null);
-  assert.equal(h.state.editingBookId, null);
-  assert.equal(h.state.step, 0);
-  assert.equal(h.state.libraryTab, 'mine');
-  assert.equal(h.state.searchTerm, '');
-  assert.equal(h.state.message, '');
-  assert.equal(h.state.saveState, '');
-  assert.equal(h.state.view, 'studio');
-  assert.equal(h.state.backgroundMusic, null);
-  assert.deepEqual(h.requests, [], 'Choosing a case must not create or update a user book');
-  assert.deepEqual(plain(h.state.basicInfo), plain({ ...actual('initialBasicInfo'), ...book.book_data.basicInfo }));
-  assert.deepEqual(plain(h.state.activityPlan), plain({ ...actual('initialActivityPlan'), ...book.book_data.activityPlan }));
-  assert.deepEqual(plain(h.state.pages), plain(book.book_data.pages));
-  h.state.basicInfo.themes.push('Changed in editor');
-  h.state.activityPlan.storyTitleEn = 'Changed in editor';
-  h.state.pages[0].text = 'Changed in editor';
-  assert.deepEqual(plain(book), before);
-  const other = caseFixture();
-  other.useCase(book);
-  assert.deepEqual(plain(other.state.pages), before.book_data.pages);
-  assert.notStrictEqual(other.state.pages, h.state.pages);
+  await useCase(book);
+  assert.deepEqual(requests, [{path:'/api/picture-books',method:'POST',
+    body:{title:book.title,status:'draft',bookData:plain(createPictureBookCaseDraft(book))}}]);
+  assert.equal(state.libraryTab, 'mine');
+  assert.equal(state.addedId, 'new-case-copy');
+  assert.equal(state.searchTerm, '');
+  assert.equal(state.saving, false);
+  assert.deepEqual(plain(state.bookList.map(b=>b.id)), ['new-case-copy','old']);
+  assertIndependentTree(book.book_data, state.bookList[0].book_data);
+  assert.deepEqual(plain(book),before);
 });
 
-test('the first explicit save after choosing a case creates a new book for the current user', async () => {
-  const h = caseFixture();
-  const original = plain(pictureBookCases[0]);
-  h.useCase(pictureBookCases[0]);
-  assert.deepEqual(h.requests, []);
-  h.state.activityPlan.storyTitleEn = 'My edited case';
-  assert.equal(await h.save(), true);
-  assert.equal(h.requests.length, 1);
-  const request = h.requests[0];
-  assert.equal(request.path, '/api/picture-books');
-  assert.equal(request.method, 'POST');
-  assert.equal(request.body.userId, 'current-teacher');
-  assert.equal(request.body.title, 'My edited case');
-  assert.equal(request.body.status, 'draft');
-  assert.equal(request.body.bookData.step, 0);
-  assert.equal(request.body.bookData.pages.length, 4);
-  assert.ok(!Object.hasOwn(request.body, 'coverUrl'), 'the copy requests a cover for its own content');
-  assert.equal(request.body.bookData.pages[0].imageUrl, original.book_data.pages[0].imageUrl);
-  assert.equal(Object.hasOwn(request.body, 'id'), false);
-  assert.equal(h.editingBookIdRef.current, 'new-case-copy');
-  assert.equal(h.state.editingBookId, 'new-case-copy');
-  assert.deepEqual(plain(pictureBookCases[0]), original);
+test('a failed copy keeps the original tab and list and allows retry', async () => {
+  const { state, useCase } = caseFixture(true);
+  await useCase(pictureBookCases[0]);
+  assert.equal(state.launchError, 'storage unavailable');
+  assert.equal(state.libraryTab, 'cases');
+  assert.equal(state.addedId, null);
+  assert.equal(state.saving, false);
+  assert.deepEqual(state.bookList,[{id:'old'}]);
 });

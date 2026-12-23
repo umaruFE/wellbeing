@@ -4920,6 +4920,11 @@ function scheduleDrawingGuess(slot, state) {
       if (liveDrawings.get(slot) !== state || !liveBoard(slot)) return;
       state.failures = 0;
       state.guess = result.guess;
+      if (window.speechSynthesis && state.guess && state.lastSpoken !== state.guess) {
+        state.lastSpoken = state.guess;
+        const buddy = slot === 'solo' ? activeBuddy() : duel?.sides?.[duelSlots.indexOf(slot)]?.character;
+        try { speakGuess(buddy?.name, state.guess); } catch { /* A missing voice must not interrupt scoring. */ }
+      }
       state.status = state.guess ? 'guessing' : 'unclear';
       if (result.confidence >= .65) checkDrawingAnswer(slot);
     } catch (_) {
@@ -5260,6 +5265,20 @@ function toggleSound() {
   btn.setAttribute("aria-label", btn.title);
   if (!soundOn && window.speechSynthesis) speechSynthesis.cancel();
   showToast(soundOn ? "Sound is on" : "Sound is off");
+}
+function speakGuess(name, guess) {
+  if (!soundOn || document.hidden || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  const u=new SpeechSynthesisUtterance(guess);
+  const voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
+  const poppy=name==='Poppy';
+  const lower=voices.find(v=>/daniel|alex|david|fred|aaron|male\b/i.test(v.name)) || voices[0];
+  const brighter=voices.find(v=>v!==lower && /samantha|karen|moira|zira|victoria/i.test(v.name)) || voices.find(v=>v!==lower);
+  const voice=poppy ? brighter || lower : lower;
+  if(voice)u.voice=voice;
+  u.lang=voice?.lang || 'en-US';
+  u.pitch=poppy?1.32:.82;
+  u.rate=poppy ? .98 : .86;
+  speechSynthesis.speak(u);
 }
 function speakWord(w) {
   const t = w || target;
@@ -9031,6 +9050,7 @@ function resumeDuel() {
   paintDuel();
 }
 function toggleDuelPause() {
+  window.speechSynthesis?.cancel();
   if (duel?.phase === 'paused') resumeDuel();
   else pauseDuel();
 }
@@ -9629,6 +9649,7 @@ function resumePractice() {
   renderChars(); syncDirectorUI();
 }
 function togglePracticePause() {
+  window.speechSynthesis?.cancel();
   if (practicePaused) resumePractice(); else pausePractice();
 }
 function finishPracticeRound(outcome = 'success') {
@@ -10258,6 +10279,34 @@ document.addEventListener("keydown", event => {
   queueFit();
 })();
 
+</script>
+<style>
+.solo-task-word,.duel-word-line,.duel-shared-word,.solo-mission .word-main{min-width:0;max-width:100%}
+#wordLabel,#duelWordLabel{min-width:0!important;max-width:100%;white-space:normal!important;text-overflow:clip!important;overflow-wrap:anywhere!important;line-height:1.12!important}
+</style>
+<script>
+(()=>{
+  const nodes=['wordLabel','duelWordLabel'].map(id=>document.getElementById(id)).filter(Boolean);
+  function fit(node){
+    if(!node.offsetWidth)return;
+    node.style.removeProperty('font-size');
+    const title=node.parentElement;
+    const button=title.querySelector('button');
+    const available=title.clientWidth-(button?.offsetWidth||0)-20;
+    if(available<=0)return;
+    const range=document.createRange();range.selectNodeContents(node);
+    let size=parseFloat(getComputedStyle(node).fontSize);
+    while(size>14 && (range.getBoundingClientRect().width>available || range.getClientRects().length>1 || node.scrollWidth>node.clientWidth+1)){
+      size-=1;
+      node.style.setProperty('font-size',size+'px','important');
+    }
+  }
+  for(const node of nodes){
+    new MutationObserver(()=>fit(node)).observe(node,{childList:true,characterData:true,subtree:true});
+    new ResizeObserver(()=>fit(node)).observe(node.parentElement);
+  }
+  document.fonts.ready.then(()=>nodes.forEach(fit));
+})();
 </script>
 </body>
 </html>

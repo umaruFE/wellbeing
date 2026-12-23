@@ -168,6 +168,7 @@
     }
     $('#readingDetails').open = false;
     const verdict = game === 'volume' ? text('#volume-verdict') : '';
+    $('#readingVerdict').dataset.result = $('#volume-verdict')?.dataset.result || '';
     $('#readingVerdict').textContent = verdict;
     $('#readingVerdict').hidden = !verdict;
     if (result.local) $('#readingContext').textContent = names[game] + ' · 本地估分（按识词和停顿，未评测音素、重音）';

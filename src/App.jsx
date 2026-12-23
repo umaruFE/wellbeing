@@ -29,6 +29,8 @@ import { IntegratedModuleRoute } from './modules/integrated-workbench/ModuleHost
 import { SongLibraryPage } from './modules/song-library/SongLibraryPage';
 import { TeachingImageGenerator } from './modules/creative-workshop/TeachingImageGenerator';
 import { CreativeWorkshopPage } from './modules/creative-workshop/CreativeWorkshopPage';
+import { ActivityPacks } from './modules/collections/ActivityPacks';
+import { ImportedArtifacts } from './modules/collections/ImportedArtifacts';
 import { MyWorksPage } from './modules/creative-workshop/MyWorksPage';
 
 const HomeRoute = () => {
@@ -83,6 +85,8 @@ const router = createBrowserRouter(
           element={<CourseSquarePage />}
         />
 
+        <Route path="/workshop/activity-packs" element={<ActivityPacks />} />
+        <Route path="/workshop/import" element={<ImportedArtifacts />} />
         <Route
           path="/picture-books"
           element={

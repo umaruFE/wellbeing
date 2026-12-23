@@ -7,3 +7,12 @@
  body[data-unified-module=speak] .topbar{padding:0 16px}
  body[data-unified-module=speak] .library-navigation-toggle{display:inline-flex}
 }
+
+.speak-type-picker{padding:28px;max-width:1220px;margin:auto}
+.speak-type-picker h1{font-size:26px;margin:22px 0 6px}
+.speak-type-picker .choose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin-top:24px}
+.speak-type-picker .choice{padding:16px;min-height:130px;text-align:left}
+.speak-type-picker .choice:hover{border-color:#7652d1;background:#f7f5ff}
+.lh-card .speak-work-art{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;height:auto}
+.speak-game-badge{position:absolute;z-index:5;right:9px;bottom:9px;display:inline-flex;align-items:center;gap:4px;background:#fff;color:#33294b;padding:4px 10px 4px 4px;border-radius:24px;font-size:13px;font-weight:700;box-shadow:0 2px 8px #28194338}
+.speak-game-badge svg{width:40px;height:32px}

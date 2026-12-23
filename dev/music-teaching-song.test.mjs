@@ -377,14 +377,19 @@ test('lyric review auto-clears on edit, supports bulk acknowledge, repairs inval
   assert.deepEqual(Array.from(corrected.placements[2].actions), ['Wave']);
   assert.deepEqual(Array.from(corrected.placements[2].instruments), ['铃鼓']);
 
-  // acknowledgeAllLyricReviews clears valid pending items while skipping genuinely broken blanks.
+  // Reviews cover the visible Melody Mover activity. Hidden questions stay untouched.
   const qBlank = corrected.questions.find(q => q.type === 'blank');
   qBlank.word = 99; // invalid index
   qBlank.lyricReview = { line: qBlank.line, before: 'old', after: 'new' };
   const bulkResult = model.acknowledgeAllLyricReviews(corrected);
   assert.ok(bulkResult.acknowledged >= 1);
-  assert.equal(bulkResult.skipped.length, 1);
-  assert.equal(bulkResult.skipped[0].item.key, qBlank.id);
+  assert.equal(bulkResult.skipped.length, 0);
+  assert.equal(qBlank.lyricReview.before, 'old');
+  assert.deepEqual(Array.from(model.selectedStageIds(corrected)),['mover']);
+  model.assign(corrected,2,'instrument','铃鼓');
+  assert.deepEqual(Array.from(model.moverPlacements(corrected)[2].instruments),['铃鼓','铃鼓']);
+  model.assign(corrected,2,'instrument',['铃鼓']);
+  assert.deepEqual(Array.from(model.moverPlacements(corrected)[2].instruments),['铃鼓']);
 
   // Static regressions: openMusicReview uses app.querySelector after closing modal, locateMusicIssue maps placement.
   const openReviewBody = html.match(/function openMusicReview\([\s\S]*?\n\}/)?.[0] || '';

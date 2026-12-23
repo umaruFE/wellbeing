@@ -1,6 +1,6 @@
 <!doctype html>
 <html data-host-module="music" lang="zh-CN">
-<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=20261210g"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=20261210c"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
+<head><script data-wb-backend-asset="workbench-api.js" src="workbench-api.js?v=66c00154906b0584"></script><script data-wb-backend-asset="song-music-backend.js" src="song-music-backend.js?v=e75ac8ce0d1ac1c0"></script><script src="embed-adapter.js"></script><style data-build-source="design-tokens.css">
 /* V1.27 — the single source shared by all three documents and the HTML bundle.
    Module artwork stays in wb-legacy; layout never overrides shared controls. */
 @layer wb-legacy, wb-tokens, wb-layout, wb-components;
@@ -3421,12 +3421,18 @@ body[data-unified-module] #dialog.wb-review-dialog::backdrop{background:var(--ba
 
 </style>
 
-<link rel="stylesheet" href="embed-adapter.css">
+<link rel="stylesheet" href="embed-adapter.css?v=eba7f9427f0ef389">
 <style data-beat-styles>.mover-beat-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mover-beat-strip{justify-content:center;padding:12px}.mover-beat-strip>span{display:grid;place-items:center;min-width:70px;border:3px solid #cab8dd;border-radius:50%;background:#fff8ef;color:#352643;padding:7px;transition:transform .13s,background .13s}.mover-beat-strip img,.mover-beat-strip .ip-portrait{max-width:62px;height:56px;object-fit:contain}.mover-beat-strip .on{background:#ffdb71;border-color:#914734;transform:scale(1.2)}@media(prefers-reduced-motion:reduce){.mover-beat-strip .on{transform:none}}
 
 .mover-line-beats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:1 1 100%;width:100%}
-.mover-line-beats label{min-width:0;display:grid;gap:3px;font-size:12px;color:#58466c}
-.mover-line-beats select{min-width:0;width:100%;padding:4px;border-radius:6px}
+.mover-beat-slot{position:relative;display:grid;place-items:center;gap:4px;min-width:0;min-height:76px;padding:6px 4px;border:1px dashed #c7b8d7;border-radius:10px;background:#fffaf3;color:#58466c;text-align:center}
+.mover-beat-slot-number{font-size:11px;font-weight:700;color:#806b99}
+.mover-beat-selected{position:relative;display:grid;place-items:center;gap:2px;min-width:0;width:100%;font-size:11px;line-height:1.15}
+.mover-beat-selected img,.mover-beat-selected .ip-portrait{width:42px;height:38px;object-fit:contain}
+.mover-beat-selected strong{max-width:100%;overflow-wrap:anywhere}
+.mover-beat-empty{font-size:11px;color:#8d7d99}
+.mover-beat-remove{position:absolute;top:-4px;right:-2px;width:18px;height:18px;padding:0;border:1px solid #c9b5d4;border-radius:50%;background:#fff;color:#70527f;line-height:15px}
+.mover-beat-remove:hover,.mover-beat-remove:focus-visible{background:#f2deef;border-color:#8053aa}
 .mover-score-header .beat-tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mover-beat-strip {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
 .mover-beat-strip>span {min-width:0;text-align:center;border-radius:12px;overflow-wrap:anywhere}
@@ -3446,6 +3452,14 @@ body[data-unified-module] #dialog.wb-review-dialog::backdrop{background:var(--ba
 
 .mover-line-beats [data-drop-beat].mover-drop-target {outline:2px solid var(--color-selected-border, #8053aa);outline-offset:2px;border-radius:6px}
 [data-mover-source][data-type="action"] {touch-action:pan-y}
+
+.beat-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;max-height:58vh;overflow:auto}
+body.music-studio .beat-options .beat-option,body.music-studio #app .mover-line-beats button{position:relative;display:flex;flex-direction:column;height:auto;min-width:0;align-items:center;padding:6px 3px;gap:3px;border-radius:10px;border:1px solid #dcd4e8;background:#fffcff;font-size:12px;line-height:1.3;white-space:normal}
+body.music-studio .beat-options .beat-option[aria-pressed=true],body.music-studio #app .mover-line-beats button:hover{background:#f2eaff;border-color:#8760c4}
+.beat-options .beat-option :is(img,svg,b),.mover-line-beats button :is(img,svg,b){width:100%;height:56px;object-fit:contain;font-size:24px;display:grid;place-items:center}
+.mover-prep-choice:has([data-action="repeat-instrument"]){display:grid!important;grid-template-rows:auto auto;height:auto!important;gap:3px}
+.mover-line-beats label{min-width:0;display:grid;gap:3px;font-size:12px;color:#58466c}
+.mover-line-beats select{min-width:0;width:100%;padding:4px;border-radius:6px}
 @keyframes wbLocatedPulse{
   0%{box-shadow:0 0 0 0 rgba(107,78,255,.45),0 0 0 2px #6b4eff;background-color:rgba(107,78,255,.08)}
   60%{box-shadow:0 0 0 8px rgba(107,78,255,0),0 0 0 2px #6b4eff;background-color:rgba(107,78,255,.05)}
@@ -3528,6 +3542,7 @@ body.music-studio.stroke-system #dialog .correct-head,body.music-studio.stroke-s
       const catalog={actions:['Arms Circle','Make A Heart','Jump','Arms up','Knee Pat','Chest Pat','Stomp','Head Pat','Shoulder Pat','Snap','Wave','Touch Toes'],instruments:['铃铛','邦戈鼓','沙锤','响板','非洲鼓','鼓','手铃','手鼓','砂槌','雪橇铃','铃鼓','木琴','指钹','三角铁','木鱼']};
       const placement=value=>Object.fromEntries(Object.entries(catalog).map(([type,ids])=>{
         const singular=type==='actions'?'action':'instrument',explicit=Object.hasOwn(value||{},type),raw=explicit?value[type]:value?.[singular],values=raw==null&&!explicit?[]:Array.isArray(raw)?raw:[raw];
+        if(type==='instruments')return [type,values];
         return [type,ids.filter(id=>values.includes(id)).concat([...new Set(values.filter(id=>!ids.includes(id)))].sort((a,b)=>String(JSON.stringify(a)).localeCompare(String(JSON.stringify(b)))))];
       }));
       const library=globalThis.WB?.moverLibrary ? globalThis.WB.moverLibrary(result) : Object.fromEntries(Object.entries(catalog).map(([type,ids])=>{const used=(result.placements||[]).flatMap(p=>placement(p)[type]);return [type,result.moverLibrary?.[type]===undefined?ids:ids.filter(id=>(Array.isArray(result.moverLibrary[type])&&result.moverLibrary[type].includes(id))||used.includes(id))];}));
@@ -3583,7 +3598,7 @@ body.music-studio.stroke-system #dialog .correct-head,body.music-studio.stroke-s
   // This integration workspace starts from built-in cases without importing user data.
   // Module controllers own their isolated storage; platform chrome never reads or writes it.
   const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const modules=[['song','歌曲编唱屋','音乐律动'],['music','星光音乐棚','音乐律动'],['yoga','互动式情境瑜伽','体感探索'],['speak','口语翻翻乐','口语表达'],['doodle','涂鸦游戏','创意表达'],['move-match','分类游戏','分类互动']];
+  const modules=[['song','歌曲编唱屋','音乐律动'],['music','星光音乐棚','音乐律动'],['yoga','互动式情境瑜伽','体感探索'],['speak','口语翻翻乐','口语表达'],['doodle','涂鸦游戏','创意表达'],['move-match','动作答题','分类互动']];
   function navigation(active){
     const names={music:['sidebar','global-navigation','brand'],song:['sidebar','song-navigation','brand'],yoga:['portal-sidebar','yoga-navigation','portal-brand'],speak:['sidebar','speak-navigation','brand'],doodle:['sidebar','doodle-navigation','brand'],'move-match':['sidebar','move-match-navigation','brand']};
     const [cls,id,brand]=names[active];
@@ -4362,16 +4377,11 @@ return {song,yoga,music,render,open};
     {id:'echo',name:'魔法歌词跟唱',en:'Echo Master',glyph:'✦',color:'purple',purpose:'遮住关键词，边唱边回忆'},
     {id:'studio',name:'星光舞台',en:'Star Studio',glyph:'◉',color:'pink',purpose:'小组合作演唱，留下课堂作品'}
   ];
-  // Missing selections retain the legacy single/full meaning; an explicit empty list stays empty.
-  function selectedStageIds(d){
-    const selection=Array.isArray(d?.selectedStages)?d.selectedStages:d?.mode==='full'?stages.map(s=>s.id):[d?.stage];
-    return stages.filter(s=>selection.includes(s.id)).map(s=>s.id);
-  }
-  function setSelectedStages(d,ids){
-    if(!Array.isArray(ids)||ids.some(id=>!stages.some(s=>s.id===id)))throw Error('请选择有效的活动。');
-    const next=stages.filter(s=>ids.includes(s.id)).map(s=>s.id),changed=JSON.stringify(selectedStageIds(d))!==JSON.stringify(next);
-    d.selectedStages=next;d.mode=next.length===1?'single':'full';
-    if(!next.includes(d.stage))d.stage=next[0]||'hunter';
+  // Keep legacy payloads intact. Only Melody Mover is exposed in this studio.
+  function selectedStageIds(){ return ['mover']; }
+  function setSelectedStages(d){
+    const changed=d.stage!=='mover'||d.mode!=='single';
+    d.selectedStages=['mover'];d.stage='mover';d.mode='single';
     return changed;
   }
   function activityScopeLabel(d){
@@ -4505,7 +4515,7 @@ return {song,yoga,music,render,open};
   }
   function normalizeMoverSelection(values,type,{preserveUnknown=false}={}){
     const ids=type==='actions'?actionCatalog.map(item=>item.id):instrumentCatalog;
-    const known=ids.filter(id=>values.includes(id));
+    const known=type==='instruments'?values.filter(id=>ids.includes(id)):ids.filter(id=>values.includes(id));
     // Unknown stored IDs remain visible to validation and change comparison until repaired.
     return preserveUnknown?known.concat([...new Set(values.filter(id=>!ids.includes(id)))].sort((a,b)=>String(JSON.stringify(a)).localeCompare(String(JSON.stringify(b))))):known;
   }
@@ -4652,7 +4662,7 @@ return {song,yoga,music,render,open};
     checkMoverAssignment(d,line,type,value);
     const key=type==='action'?'actions':'instruments',current=storedMoverPlacement(d.placements?.[line]);
     if(type==='action')current.actions=beatSlots(d,line).filter(Boolean);
-    const values=value===null?[]:Array.isArray(value)?value:current[key].includes(value)?current[key].filter(id=>id!==value):[...current[key],value];
+    const values=value===null?[]:Array.isArray(value)?value:type==='action'&&current[key].includes(value)?current[key].filter(id=>id!==value):[...current[key],value];
     if(type==='action'){
       const slots=beatSlots(d,line).map(id=>values.includes(id)?id:'');
       for(const id of values.filter(id=>!slots.includes(id))){
@@ -5546,6 +5556,8 @@ return {song,yoga,music,render,open};
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 </script>
+<script src="starlight-art.js?v=88b62e4708007686"></script>
+<script src="song-upload.js?v=cdc95379af57b4e9"></script>
 <script data-build-source="app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 'use strict';
 const M=window.WB, L=window.WBLibrary, app=document.getElementById('app'), dialog=document.getElementById('dialog');
@@ -5560,7 +5572,14 @@ const musicServices=window.WBSongMusicBackend;
 const musicBackend=musicServices?.createCollection('music',WORKS,(row,id)=>musicServices.hydrateMusic(M,row,id),()=>syncSaveState());
 const musicLibrary=new Map();
 const caseLibrary=window.WBWorkbenchApi?.caseLibrary?.('music');
-const caseEntries=()=>caseLibrary?.items??L.presets;
+function supportsMover(item){
+ const data=item.draft||item;
+ if(Array.isArray(data.selectedStages)&&data.selectedStages.length)return data.selectedStages.includes('mover');
+ if(data.kind)return ['full','mover'].includes(data.kind);
+ return data.mode==='full'||!data.stage||data.stage==='mover';
+}
+const caseEntries=()=>(caseLibrary?.items??L.presets).filter(supportsMover);
+const visibleMusicWorks=()=>works.items.filter(supportsMover);
 const pendingMusicDraft=id=>L.load(localStorage,WORKS,KEY).items.find(item=>item.activityId===id);
 function syncMusicBackend(){return musicBackend?.flush(pendingMusicDraft)??Promise.resolve(true);}
 async function startMusicBackend(){
@@ -5645,7 +5664,10 @@ const B=(label,action,cls='',attrs='')=>{   if((action==='ai'&&['调整创作条
 const characterName=id=>groups.find(c=>c.id===id)?.name||'待选角色';
 const actionName=id=>actions.find(a=>a.id===id)?.name||id;
 function placeholder(label,kind='角色图'){return `<span class="image-placeholder" role="img" aria-label="${E(label)}${kind}占位"><svg aria-hidden="true" viewBox="0 0 40 32"><rect x="2" y="2" width="36" height="28" rx="4"/><circle cx="13" cy="11" r="3"/><path d="m4 25 10-9 8 7 6-5 9 9"/></svg><small>${kind}占位</small></span>`;}
-function roleImage(id,action){const assets=window.WBAssets,src=action?assets.actions[id+':'+action]:assets.characters[id];if(src)return `<img src="${E(src)}" alt="${E(characterName(id)+(action?' · '+actionName(action):''))}">`;const crop=assets.portraits[id];if(!crop)return placeholder(characterName(id),action?'动作图':'角色图');const [x,y,w,h]=crop;return `<span class="ip-portrait ${action?'pending-action':''}" role="img" aria-label="${E(characterName(id))} 正面参考形象${action?'，'+E(actionName(action))+'动作图待补':''}"><span style="aspect-ratio:${w}/${h}"><img src="${E(assets.reference)}" alt="" style="width:${1250/w*100}%;left:${-x/w*100}%;top:${-y/h*100}%"></span></span>`;}
+function roleImage(id,action){
+ const pose=id==='poppy' && action && window.Starlight?.poseFor(action);
+ if(pose)return window.Starlight.character(pose,'Poppy',76);
+ const assets=window.WBAssets,src=action?assets.actions[id+':'+action]:assets.characters[id];if(src)return `<img src="${E(src)}" alt="${E(characterName(id)+(action?' · '+actionName(action):''))}">`;const crop=assets.portraits[id];if(!crop)return placeholder(characterName(id),action?'动作图':'角色图');const [x,y,w,h]=crop;return `<span class="ip-portrait ${action?'pending-action':''}" role="img" aria-label="${E(characterName(id))} 正面参考形象${action?'，'+E(actionName(action))+'动作图待补':''}"><span style="aspect-ratio:${w}/${h}"><img src="${E(assets.reference)}" alt="" style="width:${1250/w*100}%;left:${-x/w*100}%;top:${-y/h*100}%"></span></span>`;}
 function moverActionDemo(action,context='',character=M.moverCharacter(d)){
   return `<div class="mover-role-example">${roleImage(character,action)}${B('查看大图','mover-asset-open','small flat',`data-kind="action" data-value="${E(action)}" data-character="${E(character)}" aria-label="查看${E(context+characterName(character)+' '+actionName(action))}动作图"`)}</div>`;
 }
@@ -5822,7 +5844,7 @@ function mark(){d.preparationStatus='draft';if(questionUndo?.draft===d&&JSON.str
 function resetAnswer(){if(typeof hunterOrderDrag!=='undefined')hunterOrderDrag?.cancel();picked=null;ordered=[];feedback='';answerRevealed=false;}
 function stopRecording(){clearInterval(recTimer);recTimer=null;}
 let reviewOriginView='edit',reviewDialogState=null;
-function move(v){if(v==='preview'&&view!=='preview')reviewOriginView=['song','type','edit'].includes(view)?view:'edit';if(view==='preview'&&v!=='preview'&&dialog.open)dialog.close();if(['edit','preview'].includes(v)&&!M.selectedStageIds(d).length){v='type';toast('请选择至少一个活动');}playing=false;stopQuestionAudio();if(v==='library')reviewReturn=null;view=v;resetAnswer();if(v!=='library'){dirty=true;queueAutoSave();}render();window.scrollTo(0,0);}
+function move(v){if(v==='type')v='edit';stage='mover';if(v==='preview'&&view!=='preview')reviewOriginView=['song','type','edit'].includes(view)?view:'edit';if(view==='preview'&&v!=='preview'&&dialog.open)dialog.close();if(['edit','preview'].includes(v)&&!M.selectedStageIds(d).length){v='type';toast('请选择至少一个活动');}playing=false;stopQuestionAudio();if(v==='library')reviewReturn=null;view=v;resetAnswer();if(v!=='library'){dirty=true;queueAutoSave();}render();window.scrollTo(0,0);}
 let musicDialogOrigin=null;
 function captureMusicFocus(){
   const element=document.activeElement;
@@ -6277,10 +6299,10 @@ function preparationHead(title,description){
   return `<div class="unified-prep-heading"><div class="unified-back-link">${B('← 返回活动库','leave','small flat')}</div><div class="pagehead unified-prep-header prep-header-compact"><div class="prep-header-title"><h1>${E(L.name(d,M))}</h1></div><div class="prep-head-actions">${preview}${d._publication?`<details class="prep-more-menu"><summary data-action="prep-more" aria-label="更多活动操作">更多</summary><div class="prep-more-menu-items">${B('使用授课版 V'+d._publication.version+'授课','teach','small flat')}${B('版本历史','version-history','small flat')}</div></details>`:''}</div>${description?`<div class="prep-header-status"><p class="prep-header-meta">${description}</p></div>`:''}</div></div>`;
 }
 function preparationActions(){
-  const previous={type:'song',edit:'type',preview:'edit'}[view],validation=view==='preview'?M.validate(d):'';
+  const previous={type:'song',edit:'song',preview:'edit'}[view],validation=view==='preview'?M.validate(d):'';
   const back=previous?B('← 上一步','go','quiet','data-view="'+previous+'"'):B('← 返回活动库','leave','flat');
   let next='';
-  if(view==='song')next=B('下一步：选择活动','go','primary',`data-view="type" ${!chosenSong?'disabled':''}`);
+  if(view==='song')next=B('下一步：编辑旋律舞者','go','primary',`data-view="edit" ${!chosenSong?'disabled':''}`);
   if(view==='type')next=B('下一步：编辑活动','go','primary',`data-view="edit" ${M.selectedStageIds(d).length?'':'disabled'}`);
   if(view==='edit')next=B('核对并确认授课版','go','primary','data-view="preview"');
   if(reviewReturn&&view!=='preview')next=B('返回核对 · '+reviewReturn.label,'review-return','primary',M.selectedStageIds(d).length?'':'disabled');
@@ -6296,7 +6318,6 @@ function musicNavigationState(){
 function steps(active){
   const n=musicNavigationState(),states=[
     {id:'song',label:'准备歌曲',status:n.songReady?'歌曲已准备':chosenSong?'歌词待校正':'待选择歌曲',complete:n.songReady},
-    {id:'type',label:'选择活动',status:chosenSong?`已选 ${n.active.length} 个活动`:'先准备歌曲',complete:!!chosenSong&&!!n.active.length},
     {id:'edit',label:'编辑活动',status:n.active.length?`${n.ready} / ${n.active.length} 项内容齐备`:'先选择活动',complete:!!n.active.length&&!n.issues.length}
   ];
   return `<nav class="steps unified-prep-steps" aria-label="备课步骤">${states.map((s,i)=>B(window.WBPlatform.prepStep?window.WBPlatform.prepStep({...s,index:i+1,current:s.id===active}):`<i>${i+1}</i><span>${s.label}</span>`,'go',`step ${s.id===active?'active':''} ${s.complete?'complete':''}`,`data-view="${s.id}" ${s.id===active?'aria-current="step"':''} ${!chosenSong&&s.id!=='song'?'disabled title="请先选择歌曲"':''}`)).join('')}</nav>`;
@@ -6365,12 +6386,12 @@ function player(){return `<div class="player unified-player" aria-label="歌曲�
 function entryKindName(kind){return kind==='full'?'完整四关':S(kind)?.name||'音乐活动';}
 function templateDraft(id){if(caseLibrary)return caseLibrary.find(id)?.draft;const p=L.presets.find(p=>p.id===id);if(!p)return null;const n=sample(p.kind,p.song);n.activityName=p.name;n.originId=p.id;n.preparationStatus='ready';return n;}
 function entryData(id,source){return source==='mine'?works.items.find(x=>x.activityId===id):templateDraft(id);}
-function entryMeta(data,source,id){const p=source==='library'&&caseLibrary?caseLibrary.find(id)?.meta:L.presets.find(x=>x.id===(source==='mine'?data.originId:id)),meta=L.metadata(data,M);return {...meta,id,source,kindName:M.activityScopeLabel(data),ready:source==='library'||!!data._publication,theme:p?.theme||(data.song==='sunny'?'sunny':'space'),roles:p?.roles||['poppy','edi'],goal:source==='library'?p?.goal:(M.selectedStageIds(data).length>1?'围绕同一首歌，串联 '+M.selectedStageIds(data).length+' 种教学活动。':S(data.stage)?.purpose||'从一首歌开始准备音乐课堂。'),targets:source==='library'?p?.targets:(data.creationConditions?.vocabulary||'')};}
+function entryMeta(data,source,id){const p=source==='library'&&caseLibrary?caseLibrary.find(id)?.meta:L.presets.find(x=>x.id===(source==='mine'?data.originId:id)),meta=L.metadata(data,M);return {...meta,id,source,coverId:source==='library'?id:data.originId,kindName:M.activityScopeLabel(data),ready:source==='library'||!!data._publication,theme:p?.theme||(data.song==='sunny'?'sunny':'space'),roles:p?.roles||['poppy','edi'],goal:S('mover').purpose,targets:source==='library'?p?.targets:(data.creationConditions?.vocabulary||'')};}
 function savedTime(value){if(!value)return '尚未保存';const date=new Date(value);return Number.isNaN(date.getTime())?'已保存':date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});}
+const musicArtIds=['sunny-move','space-journey','sunny-journey'];
 function homeCover(meta){
-  const art=window.WBAssets.musicCovers,key=meta.kind==='full'?'full-'+meta.theme:meta.kind;
-  const crop=art.crops[key]||art.crops['full-space'];
-  return `<div class="home-cover activity-art-cover ${meta.theme}" data-cover="${E(key)}" aria-hidden="true"><svg class="activity-cover-art" xmlns="http://www.w3.org/2000/svg" viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMid slice" focusable="false"><image href="${E(art.src)}" width="${art.width}" height="${art.height}"/></svg><span class="activity-cover-label">${E(meta.kindName)}</span></div>`;
+  const art=musicArtIds.includes(meta.coverId)?meta.coverId:musicArtIds[Array.from(String(meta.id)).reduce((n,ch)=>n+ch.codePointAt(0),0)%musicArtIds.length];
+  return `<div class="home-cover activity-art-cover" aria-hidden="true"><img src="/activity-covers/music-${art}.webp" style="width:100%;height:100%;object-fit:cover" alt=""></div>`;
 }
 function entryAttrs(meta){return `data-entry="${E(meta.id)}" data-source="${meta.source}"`;}
 function personalEntryActions(data,attrs,small=false){
@@ -6379,10 +6400,10 @@ function personalEntryActions(data,attrs,small=false){
   const teach=ready?B(changed?'使用授课版 V'+data._publication.version+'授课':'开始授课','entry-teach',(changed?'secondary':'primary')+size,attrs):'';
   return (ready&&!changed?teach+edit:edit+teach)+(ready&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary'+size,attrs):'');
 }
-function homeCard(data,source,id){const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);return `<article class="home-card lh-card${source==='library'?' wb-case-card':''}" aria-label="${E(meta.title)} · ${E(meta.kindName)}"><button type="button" class="home-cover-button lh-cover${source==='library'?' wb-case-cover':''}" data-action="${source==='library'?'entry-preview':'entry-edit'}" ${attrs} aria-label="${source==='library'?'预览':'编辑'}${E(meta.title)}">${homeCover(meta)}${window.WBWorkbenchApi?.cover?.('music',source==='library'?id:musicBackend?.serverId(id),source==='library'?'case':'work')||''}</button><div class="home-card-body lh-card-body${source==='library'?' wb-case-body':''}"><div class="home-card-state lh-card-state"><span class="entry-status lh-status ${source==='library'?'sample':meta.ready?'ready':'draft'}">${source==='library'?'演示案例':meta.ready?'授课版 V'+data._publication.version:'修改草稿'}</span>${source==='mine'?`<small>${savedTime(data.savedAt)}</small>`:B('详情','entry-detail','flat small lh-detail',attrs)}</div><h3 class="lh-card-heading${source==='library'?' wb-case-title':''}">${B(E(meta.title),source==='library'?'entry-preview':'entry-edit','home-card-title lh-card-title',attrs)}</h3><p class="home-song lh-card-subtitle">♫ ${E(meta.song)}</p><div class="home-audience lh-metadata"><span>${E(meta.age)}</span><span>${E(meta.level.replace('：单词与短句',''))}</span></div><p class="home-goal lh-card-description">${E(meta.goal)}</p>${M.selectedStageIds(data).length>1?`<div class="home-stage-dots" aria-label="包含 ${M.selectedStageIds(data).length} 种活动">${M.selectedStageIds(data).map(S).map(s=>`<span title="${s.name}">${s.glyph}<small>${s.name==='魔法歌词跟唱'?'魔法跟唱':s.name}</small></span>`).join('')}</div>`:''}${source==='mine'?`<div class="lh-card-extra">${meta.ready&&V.hasChanges(data)?'<small>有修改草稿</small>':''}${B('查看详情','entry-detail','flat small lh-detail',attrs)}</div>`:''}<div class="home-card-actions lh-card-actions${source==='library'?' wb-case-actions':''}">${source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"')+(caseLibrary?.deleteButton(attrs)||''):personalEntryActions(data,attrs,true)+B('⋯','entry-more','flat small entry-more lh-more',attrs+` aria-label="${E(meta.title)}的更多操作"`)}</div></div></article>`;}
-function homeStatusFilters(){const ready=works.items.filter(item=>item._publication).length;return `<div class="lh-filters" role="group" aria-label="活动状态">${[['all','全部',works.items.length],['draft','修改草稿',works.items.filter(V.hasChanges).length],['ready','可授课',ready]].map(([status,label,count])=>B(`${label} <span>${count}</span>`,'home-status',homeStatus===status?'active':'',`data-wb-filter data-status="${status}" aria-pressed="${homeStatus===status}"`)).join('')}</div>`;}
+function homeCard(data,source,id){const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);return `<article data-work-id="${E(id)}" class="home-card lh-card${source==='library'?' wb-case-card':''}" aria-label="${E(meta.title)} · ${E(meta.kindName)}"><button type="button" class="home-cover-button lh-cover${source==='library'?' wb-case-cover':''}" data-action="${source==='library'?'entry-preview':'entry-edit'}" ${attrs} aria-label="${source==='library'?'预览':'编辑'}${E(meta.title)}">${homeCover(meta)}${!musicArtIds.includes(meta.coverId)&&window.WBWorkbenchApi?.cover?.('music',source==='library'?id:musicBackend?.serverId(id),source==='library'?'case':'work')||''}</button><div class="home-card-body lh-card-body${source==='library'?' wb-case-body':''}"><div class="home-card-state lh-card-state"><span class="entry-status lh-status ${source==='library'?'sample':meta.ready?'ready':'draft'}">${source==='library'?'演示案例':meta.ready?'授课版 V'+data._publication.version:'修改草稿'}</span>${source==='mine'?`<small>${savedTime(data.savedAt)}</small>`:B('详情','entry-detail','flat small lh-detail',attrs)}</div><h3 class="lh-card-heading${source==='library'?' wb-case-title':''}">${B(E(meta.title),source==='library'?'entry-preview':'entry-edit','home-card-title lh-card-title',attrs)}</h3><p class="home-song lh-card-subtitle">♫ ${E(meta.song)}</p><div class="home-audience lh-metadata"><span>${E(meta.age)}</span><span>${E(meta.level.replace('：单词与短句',''))}</span></div><p class="home-goal lh-card-description">${E(meta.goal)}</p>${M.selectedStageIds(data).length>1?`<div class="home-stage-dots" aria-label="包含 ${M.selectedStageIds(data).length} 种活动">${M.selectedStageIds(data).map(S).map(s=>`<span title="${s.name}">${s.glyph}<small>${s.name==='魔法歌词跟唱'?'魔法跟唱':s.name}</small></span>`).join('')}</div>`:''}${source==='mine'?`<div class="lh-card-extra">${meta.ready&&V.hasChanges(data)?'<small>有修改草稿</small>':''}${B('查看详情','entry-detail','flat small lh-detail',attrs)}</div>`:''}<div class="home-card-actions lh-card-actions${source==='library'?' wb-case-actions':''}">${source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('加入我制作的','entry-copy','secondary',attrs+' data-wb-button="secondary"')+(caseLibrary?.deleteButton(attrs)||''):personalEntryActions(data,attrs,true)+B('⋯','entry-more','flat small entry-more lh-more',attrs+` aria-label="${E(meta.title)}的更多操作"`)}</div></div></article>`;}
+function homeStatusFilters(){const ready=visibleMusicWorks().filter(item=>item._publication).length;return `<div class="lh-filters" role="group" aria-label="活动状态">${[['all','全部',visibleMusicWorks().length],['draft','修改草稿',visibleMusicWorks().filter(V.hasChanges).length],['ready','可授课',ready]].map(([status,label,count])=>B(`${label} <span>${count}</span>`,'home-status',homeStatus===status?'active':'',`data-wb-filter data-status="${status}" aria-pressed="${homeStatus===status}"`)).join('')}</div>`;}
 function musicLibraryResults(){
-  const entries=homeTab==='mine'?[...works.items].sort((a,b)=>(b.savedAt||'').localeCompare(a.savedAt||'')).map(data=>({data,id:data.activityId,source:'mine'})):caseEntries().map(p=>({data:templateDraft(p.id),id:p.id,source:'library'}));
+  const entries=homeTab==='mine'?[...visibleMusicWorks()].sort((a,b)=>(b.savedAt||'').localeCompare(a.savedAt||'')).map(data=>({data,id:data.activityId,source:'mine'})):caseEntries().map(p=>({data:templateDraft(p.id),id:p.id,source:'library'}));
   const visible=entries.filter(e=>L.matches(entryMeta(e.data,e.source,e.id),{query,kind:filter,...homeFilters,status:'all'})&&(e.source!=='mine'||homeStatus==='all'||(homeStatus==='ready'?!!e.data._publication:V.hasChanges(e.data)))),filtered=!!(query.trim()||filter!=='all'||homeFilters.age||homeFilters.level||(homeTab==='mine'&&homeStatus!=='all'));
   const cases=homeTab==='library';
   if(cases&&caseLibrary?.message)return `<div class="wb-library-empty" role="status">${E(caseLibrary.message)}</div>`;
@@ -6391,11 +6412,11 @@ function musicLibraryResults(){
 }
 function library(){
   return `<div class="music-home library-home"><header class="lh-header wb-library-header"><div class="row"><h1>星光音乐棚</h1>${B('玩法说明','home-guide','quiet small','aria-haspopup="dialog"')}</div><div class="lh-header-actions">${B('新建活动','new','primary','data-wb-create data-icon="plus"')}</div></header>${libraryError?'<p class="home-storage-warning" role="alert">本地活动记录暂时无法读取，请保留当前浏览器数据。仍可预览活动库，保存时会再次尝试。</p>':''}
-  <div class="lh-library-head wb-library-tools"><div class="lh-tabs wb-library-tabs" role="tablist" aria-label="活动来源">${B(`案例库 <span>${caseEntries().length}</span>`,'home-tab',homeTab==='library'?'active':'',`data-tab="library" role="tab" id="library-tab-library" aria-controls="activity-library-results" aria-selected="${homeTab==='library'}" tabindex="${homeTab==='library'?0:-1}"`)}${B(`我制作的 <span>${works.items.length}</span>`,'home-tab',homeTab==='mine'?'active':'',`data-tab="mine" role="tab" id="library-tab-mine" aria-controls="activity-library-results" aria-selected="${homeTab==='mine'}" tabindex="${homeTab==='mine'?0:-1}"`)}</div><label class="lh-search wb-library-search">${window.WBUI?.icon('search')??''}<input type="search" placeholder="搜索活动" aria-label="搜索活动" data-input="search" value="${E(query)}"></label></div>
-  ${homeTab==='mine'?`<div class="lh-filterbar">${homeStatusFilters()}</div>`:''}<div class="lh-filterbar"><div class="lh-filters" role="group" aria-label="活动玩法">${[{id:'all',name:'全部玩法'},...M.stages,{id:'full',name:'完整四关'}].map(s=>B(s.name,'filter',filter===s.id?'active':'',`data-wb-filter data-filter="${s.id}" aria-pressed="${filter===s.id}"`)).join('')}</div>${B(`筛选${homeFilters.age||homeFilters.level?' · 已选':''}`,'home-filters','small','data-wb-button="secondary" data-wb-size="sm" aria-haspopup="dialog"')}</div>${homeFilters.age||homeFilters.level?`<div class="home-applied"><span>${E([homeFilters.age,homeFilters.level].filter(Boolean).join(' · '))}</span>${B('清除筛选','home-clear','small flat')}</div>`:''}
+  <div class="lh-library-head wb-library-tools"><div class="lh-tabs wb-library-tabs" role="tablist" aria-label="活动来源">${B(`案例库 <span>${caseEntries().length}</span>`,'home-tab',homeTab==='library'?'active':'',`data-tab="library" role="tab" id="library-tab-library" aria-controls="activity-library-results" aria-selected="${homeTab==='library'}" tabindex="${homeTab==='library'?0:-1}"`)}${B(`我制作的 <span>${visibleMusicWorks().length}</span>`,'home-tab',homeTab==='mine'?'active':'',`data-tab="mine" role="tab" id="library-tab-mine" aria-controls="activity-library-results" aria-selected="${homeTab==='mine'}" tabindex="${homeTab==='mine'?0:-1}"`)}</div><label class="lh-search wb-library-search">${window.WBUI?.icon('search')??''}<input type="search" placeholder="搜索活动" aria-label="搜索活动" data-input="search" value="${E(query)}"></label></div>
+  ${homeTab==='mine'?`<div class="lh-filterbar">${homeStatusFilters()}</div>`:''}<div class="lh-filterbar"><strong>旋律舞者</strong>${B(`筛选${homeFilters.age||homeFilters.level?' · 已选':''}`,'home-filters','small','data-wb-button="secondary" data-wb-size="sm" aria-haspopup="dialog"')}</div>${homeFilters.age||homeFilters.level?`<div class="home-applied"><span>${E([homeFilters.age,homeFilters.level].filter(Boolean).join(' · '))}</span>${B('清除筛选','home-clear','small flat')}</div>`:''}
   <section id="activity-library-results" role="tabpanel" aria-labelledby="library-tab-${homeTab}">${musicLibraryResults()}</section>${homeTab==='library'&&!musicBackend?'<p class="home-footnote">整曲播放与录制为演示，逐句试听需要对应歌曲的原唱音频。</p>':''}</div>`;
 }
-function openEntryDetail(id,source){const data=entryData(id,source);if(!data)return;const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);modal(E(meta.title),`${homeCover(meta)}<p>${E(meta.goal)}</p>${source!=='library'&&V.summary(data)?`<p class="notice">${E(V.summary(data))}</p>`:''}`,source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('制作同款','entry-copy','secondary',attrs+' data-wb-button="secondary"'):personalEntryActions(data,attrs));}
+function openEntryDetail(id,source){const data=entryData(id,source);if(!data)return;const meta=entryMeta(data,source,id),attrs=entryAttrs(meta);modal(E(meta.title),`${homeCover(meta)}<p>${E(meta.goal)}</p>${source!=='library'&&V.summary(data)?`<p class="notice">${E(V.summary(data))}</p>`:''}`,source==='library'?B('预览案例','entry-preview','primary',attrs+' data-wb-button="primary"')+B('加入我制作的','entry-copy','secondary',attrs+' data-wb-button="secondary"'):personalEntryActions(data,attrs));}
 function openActivity(data,copying=false){
   reviewReturn=null;
   if(!copying){try{const latest=L.load(localStorage,WORKS,KEY),current=latest.items.find(x=>x.activityId===data.activityId);if(current){data=current;works=latest;}}catch(error){return toast(error.message);}}
@@ -6405,8 +6426,33 @@ function openActivity(data,copying=false){
   dialog.close();move(copying?(chosenSong?'edit':'song'):L.resumeView(d));
 }
 function openHomeFilters(){modal('筛选活动',`<div class="form-stack"><label>学生年龄<select id="home-age"><option value="">全部年龄</option>${M.creationOptions.age.map(x=>`<option ${homeFilters.age===x?'selected':''}>${E(x)}</option>`).join('')}</select></label><label>英语水平<select id="home-level"><option value="">全部水平</option>${M.creationOptions.level.map(x=>`<option ${homeFilters.level===x?'selected':''}>${E(x)}</option>`).join('')}</select></label></div>`,B('取消','close')+B('应用筛选','apply-home-filters','primary'));}
-function openEntryMore(id){const item=entryData(id,'mine');if(!item)return;modal('活动操作',`<p>${E(L.name(item,M))}</p>`,(musicBackend?.readOnly?'':B('删除作品','entry-delete','danger',`data-entry="${E(id)}"`))+B('重命名','entry-rename','',`data-entry="${E(id)}"`)+B('制作同款','entry-copy','primary',`data-entry="${E(id)}" data-source="mine"`));}
-function songSources(){return `<div class="song-sources">${B('<span class="source-symbol" aria-hidden="true">♫</span><strong>从曲库选择</strong>','song-library','song-source','aria-label="从曲库选择"')}${B('<span class="source-symbol" aria-hidden="true">✧</span><strong>AI 创作新歌</strong>','ai','song-source','aria-label="AI 创作新歌"')}</div>`;}
+function openEntryMore(id){const item=entryData(id,'mine');if(!item)return;modal('活动操作',`<p>${E(L.name(item,M))}</p>`,(musicBackend?.readOnly?'':B('删除作品','entry-delete','danger',`data-entry="${E(id)}"`))+B('重命名','entry-rename','',`data-entry="${E(id)}"`)+B('制作副本','entry-copy','primary',`data-entry="${E(id)}" data-source="mine"`));}
+async function uploadOwnSong(){
+ const picker=document.createElement('input');
+ picker.type='file';picker.accept='.mp3,.wav,.m4a,.flac,.ogg,.aac';
+ picker.onchange=async()=>{
+   const file=picker.files[0];if(!file||remoteSongJob)return;
+   const controller=remoteSongJob=new AbortController();
+   modal('上传歌曲','<p id="song-progress" role="status">正在读取歌曲…</p>',B('取消','abort-upload','secondary'));
+   const abort=()=>controller.abort();
+   dialog.addEventListener('cancel',abort);
+   try{
+     const entry=await window.WBTranscribeSong(file,controller.signal,message=>{
+       const status=document.getElementById('song-progress');if(status)status.textContent=message;
+     });
+     if(controller.signal.aborted)return;
+     musicLibrary.set(entry.id,entry);
+     modal('核对逐句歌词',`<p>${E(entry.name)} · ${entry.lyrics.length} 句。采用后可校正歌词和时间。</p><div style="max-height:38vh;overflow:auto">${entry.lyrics.map(row=>`<p><strong>${time(row.start)} – ${time(row.end)}</strong>　${E(row.text)}</p>`).join('')}</div>${chosenSong?songReplacementImpact():''}`,B('取消','close')+B(chosenSong?'确认更换':'采用歌曲','confirm-song','primary',`data-song="${entry.id}"`));
+   }catch(error){
+     if(!controller.signal.aborted)modal('歌曲未导入',`<p role="alert">${E(error.message)}</p>`,B('返回','close')+B('重新上传','upload-song','primary'));
+   }finally{
+     dialog.removeEventListener('cancel',abort);
+     if(remoteSongJob===controller)remoteSongJob=null;
+   }
+ };
+ picker.click();
+}
+function songSources(){return `<div class="song-sources">${B('<span class="source-symbol" aria-hidden="true">↑</span><strong>上传歌曲</strong><small>自动识别英文歌词并切句</small>','upload-song','song-source')}${B('<span class="source-symbol" aria-hidden="true">♫</span><strong>从曲库选择</strong>','song-library','song-source','aria-label="从曲库选择"')}${B('<span class="source-symbol" aria-hidden="true">✧</span><strong>AI 创作新歌</strong>','ai','song-source','aria-label="AI 创作新歌"')}</div>`;}
 async function openSongLibrary(){
   if(musicBackend){
     modal('从曲库选择','<p role="status">正在读取后台曲库…</p>',B('返回','close'));
@@ -6425,7 +6471,7 @@ function songPreparation(){
   if(!chosenSong)return `<div class="sectionhead"><h2>为活动准备歌曲</h2></div>${songSources()}<p class="notice">${musicBackend?'可从后台曲库选歌，也可按教学目标生成。':'曲库与 AI 创作均使用演示素材。'}</p>`;
   const generated=!!d.creationConditions;
   const description=d.backendAudio?`${d.lines.length} 行歌词 · ${time(M.songDuration(d))}`:generated?`${d.lines.length} 行歌词 · 样例时长 48 秒`:songChoices.find(s=>s.id===d.song)?.desc||`${d.lines.length} 行歌词 · 演示时长 48 秒`;
-  return `<div class="sectionhead"><h2>当前歌曲</h2>${B('更换歌曲','song-sources','small')}</div><div class="current-song"><span class="current-song-symbol" aria-hidden="true">♫</span><div><span class="badge">${generated?(d.backendAudio?'AI 创作':'AI 创作 · 演示'):'曲库歌曲'}</span><h3>${E(d.title)}</h3><p>${E(description)}</p></div></div>${creationSummaryCard()}`;
+  return `<div class="sectionhead"><h2>当前歌曲</h2>${B('更换歌曲','song-sources','small')}</div><div class="current-song"><span class="current-song-symbol" aria-hidden="true">♫</span><div><span class="badge">${generated?(d.backendAudio?'AI 创作':'AI 创作 · 演示'):d.uploadedSong?'上传歌曲':'曲库歌曲'}</span><h3>${E(d.title)}</h3><p>${E(description)}</p></div></div>${creationSummaryCard()}`;
 }
 function pendingSongCard(){return d.generatedPreview?`<div class="pending-song row between"><div><strong>有一首生成歌曲待确认</strong></div>${B('查看生成结果','ai-result','small')}</div>`:'';}
 function stopQuestionAudio(){audioContext=null;reviewAudioContext=null;questionAudio.stop();}
@@ -6857,14 +6903,14 @@ function moverEditor(){
 
   const characterControl=`<section class="mover-character-panel" id="mover-character" tabindex="-1" aria-label="整首舞动角色"><div class="mover-character-summary">${B(`<span class="thumb">${roleImage(character)}</span><strong>${E(characterName(character))}</strong><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>`,'toggle-mover-character','mover-character-trigger small',`aria-expanded="${moverCharacterOpen}" aria-controls="mover-character-options" aria-label="${moverCharacterOpen?'收起角色选择':'更换整首角色'}，当前 ${E(characterName(character))}"`)}${previousMoverCharacter?B('撤销换角色','undo-mover-character','small flat'):''}</div>${moverCharacterOpen?`<div class="character-strip" id="mover-character-options" role="group" aria-label="整首舞动角色">${groups.map(c=>B(`${roleImage(c.id)}<strong>${E(c.name)}</strong>`,'mover-character',character===c.id?'selected':'',`data-character="${c.id}" aria-label="选择 ${c.name} 作为整首舞动角色" aria-pressed="${character===c.id}"`)).join('')}</div>`:''}</section>`;
   const paletteSection=type=>{
-    const key=type==='action'?'actions':'instruments',label=type==='action'?'动作':'乐器',choices=type==='action' && character==='poppy' ? [...library[key]].sort((a,b)=>Number(!!actions.find(item=>item.id===b)?.description)-Number(!!actions.find(item=>item.id===a)?.description)) : library[key],managing=moverLibraryOpen===key;
-    return `<section class="mover-palette-section" id="mover-palette-${key}" role="tabpanel" aria-labelledby="mover-palette-tab-${type}" ${paletteType===type?'':'hidden'}>${type==='action'?characterControl:''}${managing?section(key):`<div class="mover-prep-choices resource-library-grid" role="group" aria-label="${label}素材，点击看大图，拖到歌词行添加">${choices.map(value=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-choice">${B(`${type==='action'?roleImage(character,value):instrumentImage(value)}<span class="resource-card-name">${E(name)}</span>`,'mover-asset-open','image-card mover-source-card resource-library-card',`data-mover-source data-name="${E(name)}" data-row="${row}" data-type="${type}" data-value="${E(value)}" data-kind="${type}" data-character="${character}" aria-haspopup="dialog" aria-label="查看${label}：${E(name)}" title="点击看大图，拖到歌词行添加" ${d.lines[row]?'':'disabled'}`)}</div>`;}).join('')||`<div class="mover-picker-empty"><p>本课还没有${label}。</p>${B('添加'+label,'mover-library-manage','small',`data-type="${key}"`)}</div>`}</div>`}${previousMoverLibrary?.type===key?`<div class="mover-manager-undo">${B('撤销'+E(previousMoverLibrary.label),'mover-library-undo','small flat')}</div>`:''}</section>`;
+    const key=type==='action'?'actions':'instruments',label=type==='action'?'动作':'乐器',choices=type==='action'?M.arrangementActionIds(d):library[key],managing=moverLibraryOpen===key;
+    return `<section class="mover-palette-section" id="mover-palette-${key}" role="tabpanel" aria-labelledby="mover-palette-tab-${type}" ${paletteType===type?'':'hidden'}>${type==='action'?characterControl:''}${managing?section(key):`<div class="mover-prep-choices resource-library-grid" role="group" aria-label="${label}素材，点击看大图，拖到歌词行添加">${choices.map(value=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-choice">${B(`${type==='action'?roleImage(character,value):instrumentImage(value)}<span class="resource-card-name">${E(name)}</span>`,'mover-asset-open','image-card mover-source-card resource-library-card',`data-mover-source data-name="${E(name)}" data-row="${row}" data-type="${type}" data-value="${E(value)}" data-kind="${type}" data-character="${character}" aria-haspopup="dialog" aria-label="查看${label}：${E(name)}" title="点击看大图，拖到歌词行添加" ${d.lines[row]?'':'disabled'}`)}${type==='instrument'?B('+ 添加','repeat-instrument','small',`data-value="${E(value)}" data-row="${row}" aria-label="为第 ${row+1} 句添加${E(value)}"`):''}</div>`;}).join('')||`<div class="mover-picker-empty"><p>本课还没有${label}。</p>${B('添加'+label,'mover-library-manage','small',`data-type="${key}"`)}</div>`}</div>`}${previousMoverLibrary?.type===key?`<div class="mover-manager-undo">${B('撤销'+E(previousMoverLibrary.label),'mover-library-undo','small flat')}</div>`:''}</section>`;
   };
   return `<div class="mover-workspace ${d.mode==='full'?'full-activity':''}" data-mover-workspace><div class="mover-prep-layout"><section class="mover-lyrics-reference lyric-score" id="mover-lyrics" aria-labelledby="mover-score-heading"><header class="mover-score-header lyric-score-header" tabindex="-1"><h2 id="mover-score-heading">歌词与动作</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title="整首歌曲使用同一对动作，每句按 1、2、1、2 排列"')}</div></header><ol class="lyric-score-lines" data-mover-scroll="lyrics">${d.lines.map((l,i)=>{
     const placement=placements[i];
     const slot=type=>{
       const values=placement[type==='action'?'actions':'instruments'],label=type==='action'?'动作':'乐器',empty=type==='action'?'自由动作':'无乐器';
-      return `<section class="mover-prep-cell" data-mover-kind="${type}" aria-label="第 ${i+1} 句已选${label}"><span class="mover-cell-label">${label}</span><div class="mover-prep-items">${values.map(value=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-selected-item lyric-assignment" title="${E(name)}">${B(`<span>${type==='action'?roleImage(character,value):instrumentImage(value)}</span>`,'mover-asset-open','mover-prep-item-preview flat',`data-kind="${type}" data-value="${E(value)}" data-character="${character}" aria-label="查看第 ${i+1} 句${label}：${E(name)}"`)}${B('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>','mover-prep-remove','mover-prep-item-remove lyric-assignment-remove flat',`data-row="${i}" data-type="${type}" data-value="${E(value)}" data-origin="score" aria-label="移除第 ${i+1} 句${label}：${E(name)}"`)}</div>`;}).join('')}${B(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>添加${label}</span>`,'mover-prep-picker','mover-prep-add lyric-assignment-add small flat',`data-row="${i}" data-type="${type}" aria-label="第 ${i+1} 句添加${label}" aria-controls="mover-prep-palette" title="${values.length?'添加'+label:empty+' · 添加'+label}"`)}</div></section>`;
+      return `<section class="mover-prep-cell" data-mover-kind="${type}" aria-label="第 ${i+1} 句已选${label}"><span class="mover-cell-label">${label}</span><div class="mover-prep-items">${values.map((value,itemIndex)=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-selected-item lyric-assignment" title="${E(name)}">${B(`<span>${type==='action'?roleImage(character,value):instrumentImage(value)}</span>`,'mover-asset-open','mover-prep-item-preview flat',`data-kind="${type}" data-value="${E(value)}" data-character="${character}" aria-label="查看第 ${i+1} 句${label}：${E(name)}"`)}${B('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>','mover-prep-remove','mover-prep-item-remove lyric-assignment-remove flat',`data-row="${i}" data-type="${type}" data-value="${E(value)}" data-item-index="${itemIndex}" data-origin="score" aria-label="移除第 ${i+1} 句${label}：${E(name)}"`)}</div>`;}).join('')}${B(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>添加${label}</span>`,'mover-prep-picker','mover-prep-add lyric-assignment-add small flat',`data-row="${i}" data-type="${type}" aria-label="第 ${i+1} 句添加${label}" aria-controls="mover-prep-palette" title="${values.length?'添加'+label:empty+' · 添加'+label}"`)}</div></section>`;
     };
     const rowError=M.moverPlacementError(d,i),rowPending=d.lyricReview?.placements?.[i];
     const rowNotice=rowError?`<div class="mover-line-issue is-error" role="alert"><span>${E(rowError)}</span>${B('清除无效项','repair-mover-placement','small',`data-line="${i}"`)}</div>`:rowPending?`<div class="mover-line-issue is-pending" role="status"><span>歌词已调整，请确认本句动作与乐器</span>${B('确认无误','acknowledge-lyric-review','small',`data-kind="placement" data-key="${i}"`)}</div>`:'';
@@ -6878,9 +6924,10 @@ function applyPreparedPlacement(el,clear=false,remove=false,append=false){
   const selected=M.moverPlacements(d)[row][key],raw=d.placements?.[row];
   const clearable=raw&&(Object.hasOwn(raw,key)?!Array.isArray(raw[key])||raw[key].length>0:raw[type]!=null);
   if(clear&&!clearable||remove&&!selected.includes(value))return;
-  if(append&&selected.includes(value)){toast('第 '+(row+1)+' 句已有'+(type==='action'?actionName(value):value),true);return false;}
+  if(append&&type==='action'&&selected.includes(value)){toast('第 '+(row+1)+' 句已有'+(type==='action'?actionName(value):value),true);return false;}
   const inlineRemove=remove&&el.dataset.origin==='score';
-  if(!assignMoverFromUi(row,type,value))return;if(!inlineRemove){selectedRow=row;moverPicker={row,type};}mark();
+  const next=remove&&type==='instrument'?selected.filter((_,index)=>index!==(el.dataset.itemIndex==null?selected.indexOf(value):Number(el.dataset.itemIndex))):value;
+  if(!assignMoverFromUi(row,type,next))return;if(!inlineRemove){selectedRow=row;moverPicker={row,type};}mark();
   if(inlineRemove){refreshMoverWorkspace(`[data-action="mover-prep-picker"][data-row="${row}"][data-type="${type}"]`);return;}
   refreshMoverWorkspace(clear?`[data-action="mover-prep-row"][data-row="${row}"]`:`[data-mover-source][data-type="${type}"][data-value="${CSS.escape(value)}"]`);
   if(append)toast('已为第 '+(row+1)+' 句添加'+(type==='action'?actionName(value):value),true);
@@ -6915,18 +6962,27 @@ function fillBeatSlots() {
   toast('已为 ' + d.lines.length + ' 行歌词编排动作', true);
 }
 function beatSlotEditor(row) {
-  const slots = M.beatSlots(d,row), options = M.moverLibrary(d).actions;
-  const catalog = M.moverActions(d);
-  const extra = M.moverCharacter(d)==='poppy' ? catalog.filter(a=>a.description && !options.includes(a.id)) : [];
-  const option = (a,id) => '<option value="'+E(a.id)+'"'+(a.id===id?' selected':'')+'>'+E(a.name)+'</option>';
-  return '<div class="mover-line-beats" role="group" aria-label="第 '+(row+1)+' 行动作编排">'+slots.map((id,i)=>
-    '<label data-drop-beat="'+i+'"><span>动作位 '+(i+1)+'</span><select data-beat-slot="'+i+'" data-row="'+row+'" aria-label="第 '+(row+1)+' 行动作位 '+(i+1)+'动作"><option value="">待填</option>'+
-    catalog.filter(a=>options.includes(a.id)).map(a=>option(a,id)).join('')+
-    (extra.length?'<optgroup label="更多 Poppy 动作">'+extra.map(a=>option(a,id)).join('')+'</optgroup>':'')+
-    '</select></label>').join('')+'</div>';
+  const character=M.moverCharacter(d);
+  return `<div class="mover-line-beats">${M.beatSlots(d,row).map((id,beat)=>
+    `<button type="button" data-action="open-beat-options" data-drop-beat="${beat}" data-row="${row}" data-beat-slot="${beat}" aria-haspopup="dialog" aria-label="第 ${row+1} 句第 ${beat+1} 拍，${E(id?actionName(id):'选择动作')}">
+      <small>${beat+1} ▾</small>${id?roleImage(character,id):'<b>＋</b>'}<span>${E(id?actionName(id):'选动作')}</span>
+    </button>`).join('')}</div>`;
+}
+function showBeatOptions(row,beat){
+  const character=M.moverCharacter(d),current=M.beatSlots(d,row)[beat];
+  const button=(id,name)=>B((id?roleImage(character,id):'<b>×</b>')+'<span>'+E(name)+'</span>','choose-beat','beat-option',`data-row="${row}" data-beat="${beat}" data-value="${E(id)}" aria-pressed="${current===id}"`);
+  modal('第 '+(row+1)+' 句 · 第 '+(beat+1)+' 拍',`<div class="beat-options">${button('','清空')}${M.arrangementActionIds(d).map(id=>button(id,actionName(id))).join('')}</div>`,B('取消','close'));
 }
 function changeBeatSlot(el) {
   setMoverBeat(Number(el.dataset.row), Number(el.dataset.beatSlot), el.value);
+}
+function clearMoverBeat(row, beat) {
+  const slots = M.beatSlots(d, row);
+  if (!Number.isInteger(row) || !Number.isInteger(beat) || !slots[beat]) return;
+  slots[beat] = '';
+  M.writeBeatSlots(d, row, slots);
+  mark();
+  refreshMoverWorkspace('[data-drop-beat="'+beat+'"]');
 }
 function setMoverBeat(row, beat, value) {
   if (classroom || view !== 'edit' || stage !== 'mover' || !d.lines[row]) return;
@@ -6989,7 +7045,8 @@ function applyClassroomPlacement(el,clear=false,remove=false){
   const row=Number(el.dataset.row),type=el.dataset.type,key=type==='action'?'actions':'instruments',value=clear?null:el.dataset.value,library=M.moverLibrary(d);
   if(!Number.isInteger(row)||!d.lines[row]||!['action','instrument'].includes(type)||value&&!library[key].includes(value))return;
   const selected=M.moverPlacements(d)[row][key];if(clear&&!selected.length||remove&&!selected.includes(value))return;
-  if(!assignMoverFromUi(row,type,value))return;moverClassRow=row;moverClassType=type;
+  const next=remove&&type==='instrument'?selected.filter((_,index)=>index!==(el.dataset.itemIndex==null?selected.indexOf(value):Number(el.dataset.itemIndex))):value;
+  if(!assignMoverFromUi(row,type,next))return;moverClassRow=row;moverClassType=type;
   refreshMoverClassroom(clear?`[data-action="mover-class-row"][data-row="${row}"][data-type="${type}"]`:`[data-action="mover-class-assign"][data-row="${row}"][data-type="${type}"][data-value="${CSS.escape(value)}"]`);
 }
 
@@ -7240,11 +7297,10 @@ function starlightCasePreview(draft) {
   const character = M.moverCharacter(draft);
   const library = M.moverLibrary(draft);
   const assets = window.WBAssets;
-  const actionArt = {'Arms Circle':'circle','Make A Heart':'heart',Jump:'jump','Arms up':'arms','Knee Pat':'knees','Chest Pat':'chest',Stomp:'stamp',Wave:'wave'};
   const instrumentArt = {'沙锤':'maraca','响板':'castanet','鼓':'drum','手铃':'bell','铃鼓':'tambourine','木琴':'xylophone','三角铁':'triangle','木鱼':'woodblock'};
   const actionIds = M.arrangementActionIds(draft);
   const actions = M.moverActions(draft).filter(a => actionIds.includes(a.id)).map(a => ({
-    id:a.id, label:a.name, en:a.id, art:character === 'poppy' ? actionArt[a.id] : null, src:assets.actions[character + ':' + a.id]
+    id:a.id, label:a.name, en:a.id, art:character === 'poppy' ? window.Starlight.poseFor(a.id) : null, src:assets.actions[character + ':' + a.id]
   }));
   const instruments = library.instruments.map(id => ({id, label:id, en:'', art:instrumentArt[id], src:assets.instruments[id]}));
   const placements = M.moverPlacements(draft);
@@ -7320,7 +7376,7 @@ function openStarlightPreview(data){
   overlay.innerHTML='<header class="music-reference-bar"><div><strong id="music-reference-title">A Sunny Day · 示例预览</strong><span>本次试玩进度仅在预览中保留</span></div><button type="button" class="music-reference-exit">退出预览</button></header><div class="music-reference-content"><p class="music-reference-loading" role="status">正在打开活动预览…</p><div class="music-reference-error" role="alert" hidden><p>活动预览暂时无法打开</p><button type="button">重新加载</button></div><iframe title="星光音乐棚活动示例预览" allow="camera \'self\'; fullscreen" allowfullscreen></iframe></div>';
   const frame=overlay.querySelector('iframe'),loading=overlay.querySelector('.music-reference-loading'),error=overlay.querySelector('.music-reference-error');
   const teaching=!classReturn.preview;
-  if(teaching||classReturn.view==='library'){
+  if(teaching||classReturn.preview){
     frame.starlightCase=starlightCasePreview(data);
     overlay.querySelector('#music-reference-title').textContent=frame.starlightCase.name+' · '+(teaching?classReturn.label:'案例预览');
     frame.title=frame.starlightCase.name+' · 活动舞台';
@@ -7377,8 +7433,8 @@ function openStarlightPreview(data){
   function load(){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
     if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
-    const route=frame.starlightCase?.resumeState?.lastRoute||(selected.length===1?gameRoutes[selected[0]]:'map');
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','20261210d');
+    const route='composer';
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','ae14de71808c1f78');
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
@@ -7394,7 +7450,7 @@ function openStarlightPreview(data){
   openStarlightPreview.active={close,dispose,requestExit(){overlay.querySelector('.music-reference-bar span').textContent=(teaching?'请先退出授课，再切换模块。':'请先退出预览，再切换模块。');overlay.querySelector('.music-reference-exit').focus();}};overlay.showModal();load();overlay.querySelector('.music-reference-exit').focus();
 }
 let renderedView='';
-function render(){if(classroom&&classReturn&&(!classReturn.preview||!musicBackend||classReturn.view==='library')){openStarlightPreview(d);return;}if(!classroom&&view==='preview'){view=reviewOriginView;render();view='preview';openMusicReviewDialog();return;}if(typeof finishQuestionListDrag==='function')finishQuestionListDrag();if(typeof hunterOrderDrag!=='undefined')hunterOrderDrag?.cancel();moverPrepDrag?.cancel();if(reviewAudioContext)stopQuestionAudio();clearContextToast();const focusOrigin=captureMusicFocus();finishWordDrag();finishSingerDrag();if(audioContext&&(audioContext.draft!==d||(audioContext.kind==='mover'?audioContext.text!==d.lines[audioContext.row]?.text:audioContext.id!==d.questions[qIndex]?.id)||audioContext.classroom!==classroom||audioContext.view!==view||audioContext.stage!==stage||complete))stopQuestionAudio();const key=`${classroom}:${view}:${stage}`;const scrolls=key===renderedView?[...app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]')].map(el=>el.scrollTop):[];app.innerHTML=classroom?classPage():shell(({library,song,type:typePage,edit:editor,preview}[view])());if(scrolls.length)app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]').forEach((el,i)=>el.scrollTop=scrolls[i]||0);renderedView=key;syncPlayback();if(focusOrigin?.data.action==='stage'&&view==='edit'&&!classroom)app.querySelector(`[data-action="stage"][data-stage="${stage}"]`)?.focus({preventScroll:true});else restoreMusicFocus(focusOrigin);}
+function render(){if(classroom&&classReturn&&(!classReturn.preview||classReturn.previewTrigger!=='mover-line-preview')){openStarlightPreview(d);return;}if(!classroom&&view==='preview'){view=reviewOriginView;render();view='preview';openMusicReviewDialog();return;}if(typeof finishQuestionListDrag==='function')finishQuestionListDrag();if(typeof hunterOrderDrag!=='undefined')hunterOrderDrag?.cancel();moverPrepDrag?.cancel();if(reviewAudioContext)stopQuestionAudio();clearContextToast();const focusOrigin=captureMusicFocus();finishWordDrag();finishSingerDrag();if(audioContext&&(audioContext.draft!==d||(audioContext.kind==='mover'?audioContext.text!==d.lines[audioContext.row]?.text:audioContext.id!==d.questions[qIndex]?.id)||audioContext.classroom!==classroom||audioContext.view!==view||audioContext.stage!==stage||complete))stopQuestionAudio();const key=`${classroom}:${view}:${stage}`;const scrolls=key===renderedView?[...app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]')].map(el=>el.scrollTop):[];app.innerHTML=classroom?classPage():shell(({library,song,type:typePage,edit:editor,preview}[view])());if(scrolls.length)app.querySelectorAll('.scrollarea,.lyriclist,.question-list,.fullscreen-preview-main,.mover-score-lines,[data-mover-scroll]').forEach((el,i)=>el.scrollTop=scrolls[i]||0);renderedView=key;syncPlayback();if(focusOrigin?.data.action==='stage'&&view==='edit'&&!classroom)app.querySelector(`[data-action="stage"][data-stage="${stage}"]`)?.focus({preventScroll:true});else restoreMusicFocus(focusOrigin);}
 function syncPlayback(){
   syncBeatCircles();
   syncBackedPlayback();
@@ -7519,7 +7575,7 @@ function handle(e){const el=e.target.closest('[data-action]');if(!el||el.disable
 
 case 'close-review':closeMusicReview();break;
 case 'close':{openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
-case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 制作同款 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿会自动保存。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
+case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 加入我制作的 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿会自动保存。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
 case 'notes':notesDialog();break;
 case 'save-notes':try{localStorage.setItem(NOTE,JSON.stringify(notes));dialog.close();toast('讨论记录已保存在当前浏览器',true);}catch{toast('无法保存本地记录');}break;
 case 'fail-save':failSave=true;notesDialogClose();notesDialog();break;
@@ -7536,14 +7592,21 @@ case 'home-tab':homeTab=el.dataset.tab;homeStatus='all';filter='all';homeFilters
 case 'home-clear':homeStatus='all';filter='all';homeFilters={age:'',level:''};render();break;
 case 'home-filters':openHomeFilters();break;
 case 'apply-home-filters':homeFilters={age:document.getElementById('home-age').value,level:document.getElementById('home-level').value};dialog.close();render();break;
-case 'home-guide':modal('四种音乐课堂玩法',`<div class="home-guide">${M.stages.map(s=>`<section><span>${s.glyph}</span><div><h3>${s.name}</h3><p>${s.purpose}</p></div></section>`).join('')}</div><p class="notice">勾选本课需要的活动，可自由组合。</p>`,B('知道了','close','primary'));break;
+case 'home-guide':modal('旋律舞者','<p>选择或上传歌曲，按歌词为每句安排四拍动作，添加乐器后即可预览和授课。</p>',B('知道了','close','primary'));break;
 case 'entry-detail':openEntryDetail(el.dataset.entry,el.dataset.source);break;
 case 'entry-edit':{const data=entryData(el.dataset.entry,el.dataset.source);if(data)openActivity(data);break;}
 case 'delete-case':void caseLibrary?.remove(el.dataset.entry).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));break;
 case 'publish-case':void caseLibrary?.publish(el.dataset.entry).then(ok=>{
   if(ok){homeTab='library';query='';filter='all';homeFilters={age:'',level:''};render();toast('已发布到平台案例库。');}
 }).catch(error=>toast(error.message));break;
-case 'entry-copy':{const data=entryData(el.dataset.entry,el.dataset.source);if(data)openActivity(data,true);break;}
+case 'entry-copy':{const data=entryData(el.dataset.entry,el.dataset.source);if(data){
+  openActivity(data,true);
+  if(el.dataset.source==='library'){
+    d.originId=el.dataset.entry;
+    query='';homeFilters={age:'',level:''};homeStatus='all';
+    if(save('library'))window.WBWorkbenchApi?.highlightWork?.(d.activityId);
+  }
+}break;}
 case 'entry-preview':{const data=entryData(el.dataset.entry,el.dataset.source);if(data){const error=M.validate(data);if(error){toast(error);break;}dialog.close();qIndex=0;enterClass(data,true,'案例预览');}break;}
 case 'entry-teach':{const data=entryData(el.dataset.entry,el.dataset.source);if(data&&entryMeta(data,el.dataset.source,el.dataset.entry).ready){dialog.close();launch(el.dataset.source==='mine'?data._publication.draft:data,el.dataset.source==='mine'?'授课版 V'+data._publication.version:'案例演示');}break;}
 case 'entry-delete':{
@@ -7570,6 +7633,8 @@ case 'version-preview':{const version=[...(d._history||[]),d._publication].find(
 case 'save-conflict':showSaveConflict();break;
 case 'save-conflict-load':{try{const latest=L.load(localStorage,WORKS,KEY),record=latest.items.find(x=>x.activityId===d.activityId);if(!record)throw Error('未找到最新记录，请先另存副本。');works=latest;openActivity(record);}catch(error){toast(error.message);}break;}
 case 'save-conflict-copy':d=V.fork(d,crypto.randomUUID(),'activityName');baseline=null;saveState='saving';libraryError='';dirty=true;dialog.close();save();break;
+case 'upload-song':uploadOwnSong();break;
+case 'abort-upload':remoteSongJob?.abort();dialog.close();break;
 case 'song-sources':modal('更换歌曲',`<p class="notice">当前使用：<strong>${E(d.title)}</strong>。</p>${songSources()}`,B('保留当前歌曲','close'));break;
 case 'song-library':openSongLibrary();break;
 case 'song-select':if(chosenSong&&d.song===el.dataset.song){dialog.close();toast('继续使用当前歌曲',true);break;}if(chosenSong){modal('确认更换歌曲',`<p>将使用 <strong>${E(musicLibrary.get(el.dataset.song)?.name||songChoices.find(s=>s.id===el.dataset.song)?.title)}</strong> 替换当前歌曲。</p>${songReplacementImpact()}`,B('保留当前歌曲','close')+B('确认更换','confirm-song','primary',`data-song="${el.dataset.song}"`));}else{dialog.close();chooseSong(el.dataset.song);}break;
@@ -7775,6 +7840,9 @@ case 'mover-library-manage':if(!classroom&&view==='edit'&&stage==='mover'&&['act
 case 'mover-library-manage-close':moverLibraryOpen=false;moverLibraryPicker=null;refreshMoverWorkspace(`[data-action="mover-library-manage"][data-type="${el.dataset.type}"]`);break;
 case 'mover-prep-row':case 'mover-prep-picker':if(!classroom&&view==='edit'&&stage==='mover'){const row=Number(el.dataset.row),type=el.dataset.type||moverPicker?.type||'action';if(!Number.isInteger(row)||!d.lines[row]||!['action','instrument'].includes(type))break;selectedRow=row;moverPicker={row,type};if(el.dataset.action==='mover-prep-picker'){moverLibraryOpen=false;moverLibraryPicker=null;}refreshMoverWorkspace(`[data-action="mover-prep-row"][data-row="${row}"]`);if(el.dataset.action==='mover-prep-picker'){const source=app.querySelector(`[data-mover-source][data-type="${type}"]`);source?.focus({preventScroll:true});const section=app.querySelector(`#mover-palette-${type==='action'?'actions':'instruments'}`);section?.scrollIntoView?.({block:'nearest'});}}break;
 case 'mover-prep-prev':case 'mover-prep-next':if(!classroom&&view==='edit'&&stage==='mover'){const row=Number(el.dataset.row)+(el.dataset.action==='mover-prep-prev'?-1:1);if(!Number.isInteger(row)||!d.lines[row])break;selectedRow=row;moverPicker={row,type:moverPicker?.type||'action'};refreshMoverWorkspace(`[data-action="${el.dataset.action}"]`);app.querySelector(`[data-mover-row="${row}"]`)?.scrollIntoView({block:'nearest'});}break;
+case 'open-beat-options':showBeatOptions(+el.dataset.row,+el.dataset.beatSlot);break;
+case 'choose-beat':dialog.close();setMoverBeat(+el.dataset.row,+el.dataset.beat,el.dataset.value);break;
+case 'repeat-instrument':dropMoverPlacement(+el.dataset.row,'instrument',el.dataset.value);break;
 case 'mover-prep-remove':applyPreparedPlacement(el,false,true);break;
 case 'mover-beat-remove':clearMoverBeat(Number(el.dataset.row),Number(el.dataset.beat));break;
 case 'mover-prep-clear':applyPreparedPlacement(el,true);break;
@@ -7852,8 +7920,8 @@ case 'force-exit':stopRecording();if(!recSaved)recState='idle';dialog.close();ex
 }}
 function notesDialogClose(){dialog.close();}
 function resetSongPlayback(){moverPrepDrag?.cancel();previousMoverLibrary=null;moverLibraryPicker=null;moverLibraryOpen=false;finishSingerDrag();singerInlineRow=null;moverPicker=null;moverCharacterOpen=false;stopRecording();playing=false;playSeconds=0;stopQuestionAudio();qIndex=0;selectedRow=0;selectedCharacter=M.moverCharacter(d);previousMoverCharacter=null;previousMasks=null;revealed=false;recState='idle';recSeconds=0;recPlayback=false;recSaved=false;}
-function startNew(){reviewReturn=null;clearTimeout(autoSaveTimer);baseline=null;saveState='saved';libraryError='';d=M.createDraft();d.activityId=crypto.randomUUID();d.song=null;stage='hunter';chosenSong=false;dirty=false;resetSongPlayback();move('song');}
-function chooseSong(id){const previous=d,mode=d.mode,previousStage=d.stage,creationDraft=d.creationDraft,generatedPreview=d.generatedPreview;const entry=musicLibrary.get(id);let song;try{song=entry?musicServices.libraryMusic(M,previous,entry):M.createDraft(id);}catch(e){toast(e.message);return;}d=L.replaceSong(previous,song);if(previous._publication)d._publication=clone(previous._publication);if(previous._history)d._history=clone(previous._history);d.mode=mode;d.stage=previousStage;if(creationDraft)d.creationDraft=clone(creationDraft);if(generatedPreview)d.generatedPreview=clone(generatedPreview);chosenSong=true;mark();resetSongPlayback();render();}
+function startNew(){reviewReturn=null;clearTimeout(autoSaveTimer);baseline=null;saveState='saved';libraryError='';d=M.createDraft();d.activityId=crypto.randomUUID();d.song=null;M.setSelectedStages(d,['mover']);stage='mover';chosenSong=false;dirty=false;resetSongPlayback();move('song');}
+function chooseSong(id){const previous=d,mode=d.mode,previousStage=d.stage,creationDraft=d.creationDraft,generatedPreview=d.generatedPreview;const entry=musicLibrary.get(id);let song;try{song=entry?musicServices.libraryMusic(M,previous,entry):M.createDraft(id);}catch(e){toast(e.message);return;}d=L.replaceSong(previous,song);if(entry?.vocal_url&&entry.id===id&&entry.lyrics?.[0]?.start!=null)d.uploadedSong=true;if(previous._publication)d._publication=clone(previous._publication);if(previous._history)d._history=clone(previous._history);d.mode=mode;d.stage=previousStage;if(creationDraft)d.creationDraft=clone(creationDraft);if(generatedPreview)d.generatedPreview=clone(generatedPreview);chosenSong=true;mark();resetSongPlayback();render();}
 function finishStage(){rememberClassPosition();stopQuestionAudio();playing=false;playSeconds=0;resetAnswer();revealed=false;magic=false;const selected=M.selectedStageIds(d),next=selected[selected.indexOf(stage)+1];if(next)stage=next;else complete=true;qIndex=0;render();window.scrollTo(0,0);persistClassSession();}
 function exitClass(skipSave=false){
   if(!skipSave&&!persistClassSession()){modal('课堂进度尚未保存','<p>可以留在课堂重试，或退出并放弃尚未保存的继续点。</p>',B('返回课堂','close')+B('重试并返回','retry-class-exit','primary')+B('放弃本次进度并返回','discard-class-exit','flat'));return;}playing=false;stopQuestionAudio();stopRecording();
@@ -7910,7 +7978,7 @@ dialog.addEventListener('input',e=>{if(e.target.matches('[data-result-seek]')){r
 dialog.addEventListener('close',()=>{stopCorrectionAudio();requestAnimationFrame(()=>{if(!dialog.open){restoreMusicFocus(musicDialogOrigin);}});});
 dialog.addEventListener('cancel',e=>{stopCorrectionAudio();if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){e.preventDefault();closeMusicReview();return;}if(view==='preview'){e.preventDefault();dialog.close();render();return;}hintPickerSession=null;if(dialog.dataset.creationPhase==='form')collectCreation();questionRun++;questionCandidate=null;resultPlayback.playing=false;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();if(dialog.dataset.questionRun)render();});
 // Registered before module-bridge.js so transport stops before its capture handler opens the iframe.
-moverPrepDrag=window.WBMoverPrepDrag?.install({app,isEnabled:()=>!classroom&&view==='edit'&&stage==='mover'&&!dialog.open,isDuplicate:(row,type,value)=>type==='instrument' && M.moverPlacements(d)[row]?.instruments.includes(value),onDrop:dropMoverPlacement})||null;
+moverPrepDrag=window.WBMoverPrepDrag?.install({app,isEnabled:()=>!classroom&&view==='edit'&&stage==='mover'&&!dialog.open,isDuplicate:()=>false,onDrop:dropMoverPlacement})||null;
 hunterOrderDrag=window.WBHunterOrderDrag?.install({app,getState:hunterOrderState,onDrop:(next,word)=>{const expected=hunterOrderState();return withWriteLock(()=>applyHunterOrderDrop(next,word,expected));}})||null;
 // The bridge pauses media only after the active module has saved successfully.
 document.addEventListener('toggle',handleMusicEvidenceToggle,true);

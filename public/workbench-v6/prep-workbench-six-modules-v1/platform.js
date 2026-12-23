@@ -4,7 +4,7 @@
   // This integration workspace starts from built-in cases without importing user data.
   // Module controllers own their isolated storage; platform chrome never reads or writes it.
   const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const modules=[['song','歌曲编唱屋','音乐律动'],['music','星光音乐棚','音乐律动'],['yoga','互动式情境瑜伽','体感探索'],['speak','口语翻翻乐','口语表达'],['doodle','涂鸦游戏','创意表达'],['move-match','分类游戏','分类互动']];
+  const modules=[['song','歌曲编唱屋','音乐律动'],['music','星光音乐棚','音乐律动'],['yoga','互动式情境瑜伽','体感探索'],['speak','口语翻翻乐','口语表达'],['doodle','涂鸦游戏','创意表达'],['move-match','动作答题','分类互动']];
   function navigation(active){
     const names={music:['sidebar','global-navigation','brand'],song:['sidebar','song-navigation','brand'],yoga:['portal-sidebar','yoga-navigation','portal-brand'],speak:['sidebar','speak-navigation','brand'],doodle:['sidebar','doodle-navigation','brand'],'move-match':['sidebar','move-match-navigation','brand']};
     const [cls,id,brand]=names[active];

@@ -19,7 +19,7 @@
 
   function createCollection(kind, key, convert, onStatus) {
     const api = root.WBWorkbenchApi;
-    if (!api || api.offline) return null;
+    if (!api || api.packed || api.offline) return null;
     const song = kind === 'song';
     const base = song ? '/api/song-writing-works' : '/api/creative-works';
     const listUrl = song ? base : `${base}?moduleId=${musicModule}`;

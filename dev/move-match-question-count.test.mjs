@@ -185,6 +185,7 @@ for (const packaged of [false, true]) {
   test(`${label}: deep links select the requested activity and teach its confirmed version`, async () => {
     const author = fixture(packaged);
     await author.click('create', { id: 'articles-two' });
+    await author.click('edit', { id: author.activities()[0].id });
     await author.click('confirm');
     const [original] = author.activities();
     await author.click('home');
@@ -209,6 +210,7 @@ for (const packaged of [false, true]) {
     const f = fixture(packaged, { activityStore: () => cloud });
     await settle();
     await f.click('create', { id: 'articles-two' });
+    await f.click('edit', { id: f.activities()[0].id });
     await f.click('confirm');
     assert.match(f.nodes['#modal'].innerHTML, /正在等待后台确认/);
     assert.doesNotMatch(f.nodes['#modal'].innerHTML, /start-release/);
@@ -292,6 +294,8 @@ for (const packaged of [false, true]) {
     assert.equal(activity.draft.lesson.preparation.questionCount, 20);
     assert.equal(activity.releases.length, 0);
     assert.equal(activity.editor.step, 2);
+    assert.match(f.nodes['#app'].innerHTML, /aria-labelledby="wb-mine-tab"/);
+    await f.click('edit', { id: activity.id });
     await f.click('step', { value: '1' });
     assert.deepEqual(selectValues(f.nodes['#app'].innerHTML, 'prep-question-count'), quantities);
     await f.click('home');
@@ -448,6 +452,7 @@ for (const packaged of [false, true]) {
 
   test(`${label}: a pending image cannot save and a cancelled image result cannot change the draft`, async () => {
     const f=fixture(packaged);await f.click('create',{id:'articles-two'});
+    await f.click('edit', { id: f.activities()[0].id });
     const original=JSON.stringify(f.activities()[0].draft.lesson),id=f.activities()[0].draft.lesson.items[0].id;
     let resolve;f.context.AbortSignal=AbortSignal;f.context.fetch=()=>new Promise(r=>{resolve=r;});
     await f.click('edit-item',{id});await f.click('generate-image',{id});
@@ -460,6 +465,7 @@ for (const packaged of [false, true]) {
 
   test(`${label}: sentence validation and copy preserve the source until explicitly saved`, async () => {
     const f=fixture(packaged);await f.click('create',{id:'articles-two'});
+    await f.click('edit', { id: f.activities()[0].id });
     const original=f.activities()[0].draft.lesson.items[0];
     await f.click('copy-item',{id:original.id});
     const id=f.nodes['#modal'].innerHTML.match(/data-item-id="([^"]+)"/)[1];
@@ -528,6 +534,7 @@ for (const packaged of [false, true]) {
   test(`${label}: readding images to legacy pending or review cards shows an empty placeholder`, async () => {
     for(const status of ['pending','review']){
       const f=fixture(packaged);await f.click('create',{id:'articles-two'});
+    await f.click('edit', { id: f.activities()[0].id });
       const activityId=f.activities()[0].id;
       f.run(`(()=>{
         const repo=new MMModel.Repository(localStorage),activity=repo.get(${JSON.stringify(activityId)});
@@ -559,6 +566,7 @@ for (const packaged of [false, true]) {
 
   test(`${label}: changing defaults pins legacy cards and preserves candidate edits`, async () => {
     const f=fixture(packaged);await f.click('create',{id:'articles-two'});
+    await f.click('edit', { id: f.activities()[0].id });
     const before=f.activities()[0].draft.lesson.items;
     assert.ok(before.every(item=>item.imageEnabled===undefined));
     await f.input({id:'show-question-images',dataset:{},value:'no'});f.tickSave();
@@ -577,6 +585,7 @@ for (const packaged of [false, true]) {
 
   test(`${label}: removing an image invalidates late AI and upload results`, async () => {
     const f=fixture(packaged);await f.click('create',{id:'articles-two'});
+    await f.click('edit', { id: f.activities()[0].id });
     const id=f.activities()[0].draft.lesson.items[0].id;
     let resolve;f.context.AbortSignal=AbortSignal;f.context.fetch=()=>new Promise(r=>{resolve=r;});
     await f.click('edit-item',{id});await f.click('generate-image',{id});await f.click('remove-image');

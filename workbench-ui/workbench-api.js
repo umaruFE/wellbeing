@@ -45,7 +45,17 @@
     return data;
   }
 
+  // A published pack supplies exactly one immutable classroom snapshot.
+  // Use the module's own case player so published lessons need no author record.
+  const packed = window.frameElement?.wbPackedCase;
   function caseLibrary(moduleId) {
+    if (packed) {
+      const item = JSON.parse(JSON.stringify(packed));
+      const style=document.createElement('style');
+      style.textContent='.wb-library-header,.wb-library-tools,.lh-filterbar,.wb-case-actions button:not([data-wb-button="primary"]),[data-action="session-copy"],[data-action="create-from-preview"]{display:none!important}';
+      document.head.append(style);
+      return {items:[item], load:async()=>{}, find:id=>id===item.id?item:null, deleteButton:()=>''};
+    }
     if (offline) return null;
     if (!document.getElementById('wb-case-action-style')) {
       const style = document.createElement('style');
@@ -206,7 +216,7 @@
   // A card can disappear while a cover is rendering (search, tabs or navigation).
   // Bind each subscription to its element, and leave the original card usable.
   function cover(moduleId, id, scope) {
-    if (offline || !id) return '';
+    if (packed || offline || !id) return '';
     const escape = value => String(value).replace(/[&<>"']/g, c => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
@@ -306,7 +316,7 @@
   }
 
   function activityStore(moduleId, key, onStateChange = () => {}) {
-    if (offline) return null;
+    if (packed || offline) return null;
     const scopedPreviewWrite = readOnlyPreview && previewWriteModules.has(moduleId);
     const readOnly = readOnlyPreview && !scopedPreviewWrite;
     const token = localStorage.getItem('token');
@@ -451,5 +461,15 @@
     };
   }
 
-  window.WBWorkbenchApi = { offline, readOnly: readOnlyPreview, request, upload, generateImage, activityStore, caseLibrary, cover };
+  function highlightWork(id) {
+    const card = Array.from(document.querySelectorAll('article[data-work-id]')).find(node => node.dataset.workId === String(id));
+    if (!card) return;
+    card.tabIndex = -1;
+    card.focus({preventScroll:true});
+    card.scrollIntoView?.({block:'center', behavior:'smooth'});
+    card.classList.add('wb-added-work');
+    setTimeout(() => card.classList.remove('wb-added-work'), 4500);
+  }
+
+  window.WBWorkbenchApi = { highlightWork, offline, packed:!!packed, readOnly: !!packed || readOnlyPreview, request, upload, generateImage, activityStore, caseLibrary, cover };
 })();

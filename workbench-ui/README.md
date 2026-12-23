@@ -17,7 +17,7 @@
 
 ## 情境瑜伽新版案例
 
-`yoga/` 由 `npm run package:workbench` 单独打包，维护冻结 V6 的 `model.js`、`library.js`、`app.js` 以及新增的 `wonder-case.js`、`wonder-scene.js/css`、`wonder-motion.js`、`wonder-motion-renderer.js`。案例库用 11 页 **A Walk in Wonder** 替换森林案例，预览和制作同款使用同一套原稿内容。`wonder-source.css` 仅为原版式参考，不直接注入页面。
+`yoga/` 由 `npm run package:workbench` 单独打包，维护冻结 V6 的 `model.js`、`library.js`、`app.js` 以及新增的 `wonder-case.js`、`wonder-scene.js/css`、`wonder-motion.js`、`wonder-motion-renderer.js`。案例库用 11 页 **A Walk in Wonder** 替换森林案例，预览案例与「加入我制作的」共用同一套原稿。`wonder-source.css` 仅为原版式参考，不直接注入页面。
 
 素材来自 `output/yoga-wonder-visual-v2-2-20261119/` 已选定的 A 淡晴蓝版本；`wonder-assets.json` 登记 24 份图片与字体的来源和哈希。重打包先验证冻结 V6，再应用本地维护源和账号隔离转换，最后复制登记素材。原型目录与原案例交付均不修改。运行包自带素材，不依赖 8802 服务。
 

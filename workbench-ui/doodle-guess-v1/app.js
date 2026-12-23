@@ -82,11 +82,15 @@
     const attrs = `data-id="${id}"`;
     let actions;
     if (isCase) actions = B('预览案例','case-preview','primary',attrs+' data-wb-button="primary"')
-      + B('制作同款','copy-case','secondary',attrs+' data-wb-button="secondary"')
+      + B('加入我制作的','copy-case','secondary',attrs+' data-wb-button="secondary"')
       + (caseLibrary?.deleteButton(attrs) || '');
     else actions = (published && !changed ? B(`开始授课 · V${published.version}`,'teach','primary',attrs) : B(published ? '更新授课版' : '确认授课版','review-saved','primary',attrs))
       + B('继续备课','edit','secondary',attrs) + (published&&caseLibrary?.canPublish?B('发布为案例','publish-case','secondary',attrs):'') + B(icon('more'),'more','quiet',`${attrs} class="lh-more" aria-label="${E(config.title || '未命名活动')}的更多操作"`);
-    return `<article class="lh-card${isCase?' wb-case-card':''}" aria-label="${E(config.title || '未命名活动')}"><button type="button" class="lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs} aria-label="${isCase ? '预览案例' : '编辑'}：${E(config.title || '未命名活动')}">${isCase&&M.CASES.some(item=>item.id===config.id)?`<img src="assets/case-${config.id}.jpg" alt="${modeName(config.mode)}画板界面" loading="lazy">`:`<div class="doodle-word-cover">${config.words.slice(0,3).map(word=>`<span>${E(word)}</span>`).join('')||'<span>添加目标词</span>'}</div>`}${api?.cover?.('doodle',config.id,isCase?'case':'work')||''}</button><div class="lh-card-body${isCase?' wb-case-body':''}">${!isCase ? `<div class="lh-card-state"><span class="lh-status ${published ? 'ready' : 'draft'}">${published ? `授课版 V${published.version}` : '修改草稿'}</span><small>${changed ? '有修改未更新' : timeName(config.updatedAt)}</small></div>` : ''}<h2 class="lh-card-heading${isCase?' wb-case-title':''}"><button type="button" class="lh-card-title" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs}>${E(config.title || '未命名活动')}</button></h2><div class="lh-metadata">${isCase?`<span>${E(config.age)}</span>`:''}<span>${config.words.length} 个目标词</span></div><div class="lh-word-tags">${config.words.slice(0,5).map(word=>`<span>${E(word)}</span>`).join('')}${config.words.length>5?`<span>+${config.words.length-5}</span>`:''}</div><div class="lh-card-actions${isCase?' wb-case-actions':''}">${actions}</div></div></article>`;
+    const coverId=isCase?config.id:config.sourceCaseId;
+    const art=['animals','food','everyday'];
+    const illustrated=art.includes(coverId);
+    const poster=illustrated?coverId:art[Array.from(String(config.id)).reduce((n,ch)=>n+ch.codePointAt(0),0)%art.length];
+    return `<article data-work-id="${E(config.id)}" class="lh-card${isCase?' wb-case-card':''}" aria-label="${E(config.title || '未命名活动')}"><button type="button" class="lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs} aria-label="${isCase ? '预览案例' : '编辑'}：${E(config.title || '未命名活动')}"><img src="/activity-covers/doodle-${poster}.webp" alt="" loading="lazy">${!illustrated&&api?.cover?.('doodle',config.id,isCase?'case':'work')||''}</button><div class="lh-card-body${isCase?' wb-case-body':''}">${!isCase ? `<div class="lh-card-state"><span class="lh-status ${published ? 'ready' : 'draft'}">${published ? `授课版 V${published.version}` : '修改草稿'}</span><small>${changed ? '有修改未更新' : timeName(config.updatedAt)}</small></div>` : ''}<h2 class="lh-card-heading${isCase?' wb-case-title':''}"><button type="button" class="lh-card-title" data-action="${isCase ? 'case-preview' : 'edit'}" ${attrs}>${E(config.title || '未命名活动')}</button></h2><div class="lh-metadata">${isCase?`<span>${E(config.age)}</span>`:''}<span>${config.words.length} 个目标词</span></div><div class="lh-word-tags">${config.words.slice(0,5).map(word=>`<span>${E(word)}</span>`).join('')}${config.words.length>5?`<span>+${config.words.length-5}</span>`:''}</div><div class="lh-card-actions${isCase?' wb-case-actions':''}">${actions}</div></div></article>`;
   }
   function results() {
     const cases = ui.tab === 'cases', query = ui.query.trim().toLowerCase();
@@ -128,6 +132,7 @@
           <p class="image-caption ${error?'image-error':''}" role="status">${E(error||(busy?'':asset?.kind==='upload'?'已上传':asset?.kind==='ai'?'已生成':asset?.kind==='demo'?'':'待配图'))}</p>
           <div class="word-card-actions">
             ${busy ? B('取消配图','image-cancel','quiet',`class="small" data-word="${E(word)}"`) : B(asset?'重新生成':'生成图片','image-generate','quiet',`class="small" data-word="${E(word)}"`)}
+            ${asset&&!busy&&asset.kind!=='demo'&&W.picture(word)?B('无字图示','image-symbol','quiet',`class="small" data-word="${E(word)}" title="改用内置无字图示"`):''}
             ${B('上传替换','image-upload','secondary',`class="small" data-word="${E(word)}" ${busy?'disabled':''} aria-label="上传 ${E(word)} 的替换图片"`)}
           </div>
         </article>`;
@@ -165,7 +170,7 @@
   }
   async function generateLiveImage(word,job) {
     try {
-      const src=await api.generateImage({prompt:`A single child-friendly English flashcard illustration of ${word}, centered subject, uncluttered light background, no text, no letters, no logo.`,width:512,height:512},{signal:job.controller.signal});
+      const src=await api.generateImage({prompt:`A wordless children's gouache painting. A single ${word} in its natural setting, recognizable silhouette centered against a simple pale backdrop. Nothing else in the scene. Plain unmarked surfaces, edge-to-edge art.`,negative_prompt:'text, words, writing, ABC, typography, flashcard, alphabet, caption, numbers, letters, title, watermark, signature, logos, signs, labels, book cover',width:512,height:512},{signal:job.controller.signal});
       if(!currentImageJob(word,job))return;
       draft.wordImages={...draft.wordImages,[word]:remoteImage(word,'ai',src)};
       scheduleSave();
@@ -335,6 +340,12 @@
     if(cloud?.dirty && !await cloud.flush()){toast('授课版尚未同步，请重试保存后再开课。');return;}
     startSession(item._publication.draft,'classroom');
   }
+  function addExample(id) {
+    const copy=M.fromCase(id,casesList());
+    if(!save() || !persist([copy,...items]))return toast(storageError||'保存失败，请重试。');
+    Object.assign(ui,{page:'home',tab:'mine',query:'',filter:'all'});
+    render();window.WBWorkbenchApi?.highlightWork?.(copy.id);
+  }
   function leaveEditor() {
     if(!save()){if(storageError)toast(storageError);return;}
     stopWordSpeech();clearImages();draft=null;ui.page='home';ui.tab='mine';ui.query='';ui.filter='all';ui.errors={};render();window.scrollTo(0,0);
@@ -351,7 +362,7 @@
     const returnFocus=document.activeElement, scrollY=window.scrollY, overflow=document.body.style.overflow;
     const root=document.createElement('section');root.className='doodle-session';root.setAttribute('aria-label',kind==='classroom'?'涂鸦课堂':'涂鸦预览');
     const label=kind==='case'?'预览 · 案例':kind==='classroom'?'授课 · 已确认版本':'预览 · 当前草稿';
-    root.innerHTML=`<header class="doodle-session-header unified-experience-header"><div><h1>${E(config.title)}</h1><p>${label} · 玩法可在课堂切换</p></div><div class="row"><div class="doodle-tablet-control"><div class="doodle-tablet-readout"><span id="doodle-tablet-state" data-tablet-status role="status">正在准备手写板连接…</span><span data-tablet-signal hidden></span></div>${B('连接手写板','session-tablet','secondary','disabled aria-describedby="doodle-tablet-state"')}</div>${kind==='case'?B('制作同款','session-copy','secondary',`data-id="${E(config.id)}"`):''}${B(icon('arrow-left')+(kind==='case'?'返回案例库':ui.page==='editor'?'返回备课':'返回活动库'),'session-exit','primary')}</div></header><div class="doodle-session-stage"><div class="doodle-game-host" style="position:absolute;inset:0"></div><div class="session-feedback" role="status"><div class="loading-line"></div><p>正在打开画板…</p></div></div>`;
+    root.innerHTML=`<header class="doodle-session-header unified-experience-header"><div><h1>${E(config.title)}</h1><p>${label} · 玩法可在课堂切换</p></div><div class="row"><div class="doodle-tablet-control"><div class="doodle-tablet-readout"><span id="doodle-tablet-state" data-tablet-status role="status">正在准备手写板连接…</span><span data-tablet-signal hidden></span></div>${B('连接手写板','session-tablet','secondary','disabled aria-describedby="doodle-tablet-state"')}</div>${kind==='case'?B('加入我制作的','session-copy','secondary',`data-id="${E(config.id)}"`):''}${B(icon('arrow-left')+(kind==='case'?'返回案例库':ui.page==='editor'?'返回备课':'返回活动库'),'session-exit','primary')}</div></header><div class="doodle-session-stage"><div class="doodle-game-host" style="position:absolute;inset:0"></div><div class="session-feedback" role="status"><div class="loading-line"></div><p>正在打开画板…</p></div></div>`;
     app.inert=true;document.body.style.overflow='hidden';document.body.appendChild(root);decorate();
     session={root,config:M.clone(config),kind,returnFocus,scrollY,overflow,handle:null};
     mountSession(); root.querySelector('[data-action="session-exit"]').focus();
@@ -441,6 +452,13 @@
     if(savingRelease)return;
     if(action==='word-add')addWord();
     else if(action==='image-cancel'){cancelImage(button.dataset.word);refreshWords();}
+    else if(action==='image-symbol'){
+      const word=button.dataset.word;
+      if(draft?.words.includes(word)&&W.picture(word)&&!imageJobs.has(word)){
+        draft.wordImages={...draft.wordImages,[word]:{kind:'demo',variant:0}};
+        imageErrors.delete(word);scheduleSave();refreshWords();
+      }
+    }
     else if(action==='image-generate')generateImage(button.dataset.word);
     else if(action==='images-generate')generateMissingImages();
     else if(action==='image-upload')uploadImage(button.dataset.word);
@@ -448,7 +466,7 @@
     else if(action==='word-undo'){const undo=ui.wordUndo;if(undo&&undo.after===JSON.stringify(draft.words)){draft.wordImages={...undo.images,...draft.wordImages};setWords(undo.before,'已恢复删除的单词。');document.getElementById('word-add-input')?.focus();}}
     else if(action==='word-say')sayWord(draft.words[Number(button.dataset.index)]);
     else if(action==='new'){if(save())edit(M.blank());}
-    else if(action==='copy-case')edit(M.fromCase(id,casesList()),true);
+    else if(action==='copy-case')addExample(id);
     else if(action==='delete-case')void caseLibrary?.remove(id).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));
     else if(action==='publish-case')void caseLibrary?.publish(id).then(published=>{
       if(published){ui.tab='cases';ui.query='';ui.filter='all';render();toast('已发布到平台案例库。');}
@@ -470,7 +488,7 @@
     else if(action==='teach'){const item=items.find(item=>item.id===id);void teach(item);}
     else if(action==='session-exit')exitSession();
     else if(action==='session-retry')mountSession();
-    else if(action==='session-copy'){exitSession();edit(M.fromCase(id,casesList()),true);}
+    else if(action==='session-copy'){exitSession();addExample(id);}
     else if(action==='more')more(id);
     else if(action==='duplicate'){
       const source=items.find(item=>item.id===id);if(source){const copy=M.clone(source);copy.id=M.blank().id;copy.title=(copy.title||'未命名活动')+'（副本）';delete copy._publication;edit(copy,true);}
@@ -486,7 +504,7 @@
       else navigate('music');
     }
     else if(action==='retry-load')location.reload();
-    else if(action==='help')showDialog('涂鸦游戏 · 使用说明',`<p>从案例库预览玩法，点击“制作同款”修改目标词；也可以新增空白活动。手填课堂单词，生成图片示意；图片可重新生成或上传替换。${live?'配图使用平台图片服务。':'当前配图为离线交互演示。'}课堂词库支持添加和删除。Solo/PK 在课堂切换。</p><p>草稿自动保存。核对并确认授课版后，可从“我制作的”开始课堂。后续修改草稿不会改变已确认内容。</p><p>案例和备课预览中的画作、词库及设置不会回写备课内容。请老师根据学生的现场回答确认是否猜中。</p>`);
+    else if(action==='help')showDialog('涂鸦游戏 · 使用说明',`<p>从案例库预览玩法，点击“加入我制作的”修改目标词；也可以新增空白活动。手填课堂单词，生成图片示意；图片可重新生成或上传替换。${live?'配图使用平台图片服务。':'当前配图为离线交互演示。'}课堂词库支持添加和删除。Solo/PK 在课堂切换。</p><p>草稿自动保存。核对并确认授课版后，可从“我制作的”开始课堂。后续修改草稿不会改变已确认内容。</p><p>案例和备课预览中的画作、词库及设置不会回写备课内容。请老师根据学生的现场回答确认是否猜中。</p>`);
   });
   window.addEventListener('message',event=>{
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='wellbeing:visibility')return;

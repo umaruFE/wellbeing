@@ -5,7 +5,7 @@ export const coverDirections: Record<string, [string, string]> = {
   yoga: ['情境瑜伽', 'Create a serene storybook landscape from the lesson with one main character demonstrating an actual pose named in the activity. Keep the whole body, balanced limbs and points of contact clearly visible.'],
   'spin-speak': ['口语翻翻乐', 'Illustrate the moment of speaking or responding in this particular language challenge. Show what the speakers are talking about through expressive faces, gestures and a concrete object or setting.'],
   doodle: ['涂鸦游戏', 'Illustrate a drawing coming to life: anchor the composition on a real target object from the vocabulary, with a few playful crayon marks around it.'],
-  'move-match': ['分类游戏', 'Stage a playful visual comparison with one or two recognizable examples from the actual groups. For grammar, depict a concrete situation illustrating the distinction.'],
+  'move-match': ['动作答题', 'Stage a playful visual comparison with one or two recognizable examples from the actual groups. For grammar, depict a concrete situation illustrating the distinction.'],
   'picture-books': ['艺术表达 · 绘本', 'Compose the opening cover of a children’s picture book. Show the story’s main character at a specific turning point in their own world, keeping described character details consistent.'],
   courses: ['完整课程', 'Select one concrete experience linking the course theme and learning goal. Create a memorable landscape or tabletop narrative that suggests what learners will explore.'],
   'complete-course': ['整课教案作品', 'Frame the central inquiry of the lesson as a single discovery scene. Choose the setting and props from the actual lesson subject.'],

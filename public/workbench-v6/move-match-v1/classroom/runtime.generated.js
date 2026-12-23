@@ -1436,7 +1436,7 @@ function MM35Game({lesson,onLesson}){
 
 function MM35Root(){
  const adapter=window.MMClassroom;
- if(!adapter.valid)return MM35_EL('section',{className:'mm-adapter-error',role:'alert'},MM35_EL('h1',{},'课堂暂时无法打开'),MM35_EL('p',{},adapter.error),MM35_EL('a',{href:'../index.html',target:'_top'},'返回分类游戏'));
+ if(!adapter.valid)return MM35_EL('section',{className:'mm-adapter-error',role:'alert'},MM35_EL('h1',{},'课堂暂时无法打开'),MM35_EL('p',{},adapter.error),MM35_EL('a',{href:'../index.html',target:'_top'},'返回动作答题'));
  return MM35_EL(MM35Game,{lesson:adapter.lesson,onLesson:id=>adapter.requestCase(id)});
 }
 function jd(){return MM35_EL(MM35Root,{})}var Nh=W(ge());(0,Hh.createRoot)(document.getElementById('root')).render((0,Nh.jsx)(jd,{}));})();

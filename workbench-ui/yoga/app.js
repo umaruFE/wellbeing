@@ -208,12 +208,14 @@ function newCourse(caseId){
   if(!caseId)Object.assign(settings,{title:'',theme:'',context:'',goal:''});
   ui.homeTab='mine';ui.page='editor';
   const saved=save();
+  if(saved&&caseId)Object.assign(ui,{page:'home',query:'',filter:'all'});
   render();window.scrollTo(0,0);
   if(!saved)return notify(storageError);
-  const message=caseId?'同款已保存到“我制作的”，可以继续调整。':'草稿已保存到“我制作的”。';
+  if(caseId)window.WBWorkbenchApi?.highlightWork?.(record.id);
+  const message=caseId?'已加入“我制作的”。':'草稿已保存到“我制作的”。';
   if(!cloud)return notify(message);
   void cloud.flush().then(ok=>{
-    if(activeId===record.id&&ui.page==='editor')notify(ok?message:cloud.error?.message||'后台保存失败，请重试。');
+    if(activeId===record.id)notify(ok?message:cloud.error?.message||'后台保存失败，请重试。');
   });
 }
 function commit(next,message){state=next;settings=clone(state.settings);const saved=save();ui.error='';render();if(!saved)notify(storageError||'修改仍保留在页面中，请重试保存。');else if(message)notify(message);return saved;}
@@ -369,13 +371,13 @@ function libraryCard(item){
   const description=isCase?item.meta.description:shownCourse?conf.goal:'基本信息已保留，补充课程设定后生成内容。';
   const identity=`data-id="${E(item.id)}"`;
   const draftSummary=ready&&hasDraft?`<div class="library-draft-status"><strong>修改草稿 · ${E(draftRecordStatus(item))}</strong>${draft&&draft.title!==shownCourse.title?`<small class="library-draft-title">草稿课程名：${E(draft.title)}</small>`:''}</div>`:'';
-  return `<article class="yoga-library-card lh-card${item.archived?' archived':''}${isCase?' wb-case-card':''}" aria-label="${E(title)}">
+  return `<article data-work-id="${E(item.id)}" class="yoga-library-card lh-card${item.archived?' archived':''}${isCase?' wb-case-card':''}" aria-label="${E(title)}">
     <button class="library-cover-button lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase?'case-preview':'open-course'}" ${identity} aria-label="${isCase?'预览案例':'打开课程'}：${E(title)}"><div class="library-cover ${/海|ocean/i.test(theme)?'ocean':'forest'}">${coverReady?renderScene(cover,conf,{compact:true,showLabel:false}):`<div class="library-blank-cover"><span>✧</span><strong>${cover?(pageAssetStatus(cover,'background',coverState)==='stale'?'背景需更新':'背景尚未生成'):'故事即将开始'}</strong><small>${cover?'课程内容已保留，可继续准备素材':'补充设定，生成你的课程'}</small></div>`}<span class="library-cover-tag">${E(theme)}</span></div>${coverReady?'':window.WBWorkbenchApi?.cover?.('yoga',item.id,isCase?'case':'work')||''}</button>
     <div class="library-card-body lh-card-body${isCase?' wb-case-body':''}"><div class="library-card-state lh-card-state"><span class="library-entry-status lh-status ${isCase?'':ready?'ready':'draft'}">${E(kind)}</span><small>${item.archived?'已归档 · ':''}${isCase?'':E(item.updatedAt.slice(0,10))}</small></div>
     <h3 class="lh-card-heading${isCase?' wb-case-title':''}"><button class="library-card-title lh-card-title" data-action="${isCase?'case-preview':'open-course'}" ${identity}>${E(title)}</button></h3>
     ${ready&&item.displayTitle&&item.displayTitle!==shownCourse.title?`<small class="library-published-title">授课课程名：${E(shownCourse.title)}</small>`:''}
     <div class="row course-metadata lh-metadata"><span>${E(conf.age||'年龄待设置')}</span><span>${shownCourse?shownCourse.pages.length+' 页':'内容待生成'}</span><span>${E(characterName(conf.characterId))}</span></div>
-    <p class="library-card-description lh-card-description">${E(description)}</p>${!isCase&&!ready?`<small class="lh-version-note">${E(draftRecordStatus(item))}</small>`:''}${draftSummary}<div class="library-card-actions lh-card-actions${isCase?' wb-case-actions':''}">${isCase?btn('预览案例','case-preview','primary',false,identity+' data-wb-button="primary"')+btn('制作同款','copy-case','secondary',false,identity+' data-wb-button="secondary"')+(caseLibrary?.deleteButton(identity)||''):libraryPersonalActions(item)+(ready&&caseLibrary?.canPublish?btn('发布为案例','publish-case','secondary',false,identity):'')+courseMenu(item)}</div></div></article>`;
+    <p class="library-card-description lh-card-description">${E(description)}</p>${!isCase&&!ready?`<small class="lh-version-note">${E(draftRecordStatus(item))}</small>`:''}${draftSummary}<div class="library-card-actions lh-card-actions${isCase?' wb-case-actions':''}">${isCase?btn('预览案例','case-preview','primary',false,identity+' data-wb-button="primary"')+btn('加入我制作的','copy-case','secondary',false,identity+' data-wb-button="secondary"')+(caseLibrary?.deleteButton?.(identity)||''):libraryPersonalActions(item)+(ready&&caseLibrary?.canPublish?btn('发布为案例','publish-case','secondary',false,identity):'')+courseMenu(item)}</div></div></article>`;
 }
 function libraryResults(){
   const isCase=ui.homeTab==='cases';

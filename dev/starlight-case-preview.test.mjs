@@ -44,6 +44,7 @@ test('the designed stage uses each saved song and its own questions, masks, timi
   for (const name of ['language-goals','happy-beat','model','instrument-art','catalog','lyric-audio']) {
     vm.runInContext(scripts.get(name + '.js'), scope);
   }
+  vm.runInContext(readFileSync(new URL('../public/workbench-v6/starlight-art.js', import.meta.url), 'utf8'), scope);
   scope.M = scope.WB;
   const adapter = app.slice(app.indexOf('function starlightCasePreview('), app.indexOf('function openStarlightPreview('));
   vm.runInContext(adapter, scope);
@@ -51,6 +52,9 @@ test('the designed stage uses each saved song and its own questions, masks, timi
     const before = JSON.stringify(draft);
     const preview = scope.starlightCasePreview(draft);
     assert.equal(preview.title, draft.title);
+    if(scope.M.moverCharacter(draft)==='poppy'){
+      for(const action of preview.actions)assert.equal(action.art,scope.Starlight.poseFor(action.id));
+    }
     assert.deepEqual(Array.from(preview.lines, line => line.text), draft.lines.map(line => line.text));
     if (scope.M.selectedStageIds(draft).includes('hunter')) {
       assert.equal(preview.questions.length, draft.questions.length);
@@ -82,4 +86,12 @@ test('the designed stage uses each saved song and its own questions, masks, timi
   const outroPreview = scope.starlightCasePreview(outroDraft);
   assert.equal(outroPreview.duration, 60);
   assert.equal(outroPreview.beatScore.rows.at(-1).end, 44.5);
+});
+
+test('Melody Mover teacher tools describe only controls that remain available', () => {
+  const stage = readFileSync(new URL('../public/workbench-v6/starlight-preview.html', import.meta.url), 'utf8');
+  const controls = stage.slice(stage.indexOf('function showGuide(){'),stage.indexOf('async function toggleFullscreen(){',stage.indexOf('function showGuide(){')));
+  assert.match(controls,/旋律舞者玩法说明/);
+  assert.match(controls,/重唱本句/);
+  assert.doesNotMatch(controls,/teacher-notes|showNotes|原型说明|歌词猎人|魔法笔遮词|晴日合唱舞台/);
 });

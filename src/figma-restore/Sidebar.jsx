@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   BookOpen, ChevronDown, ChevronRight, Compass, Dumbbell, FolderOpen,
   Gamepad2, GraduationCap, Image, LayoutDashboard, Library, MessageCircle, Mic2, Music, Palette, Settings,
-  Sparkles, Star, Users,
+  Sparkles, Star, Users, Package, FileUp,
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -119,6 +119,8 @@ export const Sidebar = () => {
           { id: 'move-match', label: t('sidebar.moveMatch'), icon: Gamepad2, path: '/workshop/move-match' },
         ].filter((item) => item.id !== 'song-workshop' || user?.role !== 'viewer'),
       },
+      { id:'activity-packs', label:t('sidebar.activityPacks'), icon:Package, path:'/workshop/activity-packs' },
+      { id:'import-artifacts', label:t('sidebar.importArtifacts'), icon:FileUp, path:'/workshop/import' },
       { id: 'skills-training', hidden: true, label: t('sidebar.skillsTraining'), icon: GraduationCap, path: '/workshop/skills-training' },
       { id: 'fun-practice', hidden: true, label: t('sidebar.funPractice'), icon: Gamepad2, path: '/workshop/fun-practice' },
       { id: 'complete-course', label: t('sidebar.completeCourse'), icon: BookOpen, path: '/figma-courses' },
@@ -144,7 +146,7 @@ export const Sidebar = () => {
 
   const restrictedCreationWorkshop = {
     ...creationWorkshop,
-    children: creationWorkshop.children.filter((item) => item.id === 'english-plus'),
+    children: creationWorkshop.children.filter((item) => ['english-plus','activity-packs','import-artifacts'].includes(item.id)),
   };
   const menuItems = user?.role === PICTURE_SONG_CREATOR ? [restrictedCreationWorkshop] : fullMenu;
 

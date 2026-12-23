@@ -8,15 +8,16 @@ function fillBeatSlots() {
   toast('已为 ' + d.lines.length + ' 行歌词编排动作', true);
 }
 function beatSlotEditor(row) {
-  const slots = M.beatSlots(d,row), catalog = M.moverActions(d);
-  const action = id => catalog.find(item => item.id === id);
-  return '<div class="mover-line-beats" role="group" aria-label="第 '+(row+1)+' 行四拍动作，拖动右侧动作卡片到动作位">'+slots.map((id,i)=>{
-    const item = action(id), name = item ? actionName(id) : '拖入动作';
-    return '<div class="mover-beat-slot" data-drop-beat="'+i+'" aria-label="第 '+(row+1)+' 行第 '+(i+1)+' 拍动作">'+
-      '<span class="mover-beat-slot-number">'+(i+1)+'</span>'+
-      (item ? '<div class="mover-beat-selected">'+roleImage(M.moverCharacter(d),id)+'<strong>'+E(name)+'</strong><button type="button" class="mover-beat-remove" data-action="mover-beat-remove" data-row="'+row+'" data-beat="'+i+'" aria-label="移除第 '+(row+1)+' 行第 '+(i+1)+' 拍动作">×</button></div>' : '<span class="mover-beat-empty">拖入动作卡片</span>')+
-      '</div>';
-  }).join('')+'</div>';
+  const character=M.moverCharacter(d);
+  return `<div class="mover-line-beats">${M.beatSlots(d,row).map((id,beat)=>
+    `<button type="button" data-action="open-beat-options" data-drop-beat="${beat}" data-row="${row}" data-beat-slot="${beat}" aria-haspopup="dialog" aria-label="第 ${row+1} 句第 ${beat+1} 拍，${E(id?actionName(id):'选择动作')}">
+      <small>${beat+1} ▾</small>${id?roleImage(character,id):'<b>＋</b>'}<span>${E(id?actionName(id):'选动作')}</span>
+    </button>`).join('')}</div>`;
+}
+function showBeatOptions(row,beat){
+  const character=M.moverCharacter(d),current=M.beatSlots(d,row)[beat];
+  const button=(id,name)=>B((id?roleImage(character,id):'<b>×</b>')+'<span>'+E(name)+'</span>','choose-beat','beat-option',`data-row="${row}" data-beat="${beat}" data-value="${E(id)}" aria-pressed="${current===id}"`);
+  modal('第 '+(row+1)+' 句 · 第 '+(beat+1)+' 拍',`<div class="beat-options">${button('','清空')}${M.arrangementActionIds(d).map(id=>button(id,actionName(id))).join('')}</div>`,B('取消','close'));
 }
 function changeBeatSlot(el) {
   setMoverBeat(Number(el.dataset.row), Number(el.dataset.beatSlot), el.value);
