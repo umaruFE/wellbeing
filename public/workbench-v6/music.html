@@ -5558,7 +5558,7 @@ return {song,yoga,music,render,open};
 
 </script>
 <script src="starlight-art.js?v=88b62e4708007686"></script>
-<script src="song-upload.js?v=01ef21912f2204c8"></script>
+<script src="song-upload.js?v=5592308e78e5dca6"></script>
 <script data-build-source="app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 'use strict';
 const M=window.WB, L=window.WBLibrary, app=document.getElementById('app'), dialog=document.getElementById('dialog');
@@ -5606,22 +5606,29 @@ function openRequestedWork(){
 }
 let remoteSongJob=null,remoteQuestionJob=null,backingPlayer=null,backingSource='',backingOwner=null;
 function sourceForCurrentTrack(){return d.backendAudio&&d.media?.[track]?.src;}
+let previewLine=-1;
+function updateSongClock(){
+ playSeconds=backingPlayer.currentTime;
+ if(previewLine<0)return;
+ const end=d.lines[previewLine]?.end??d.lines[previewLine+1]?.time??M.songDuration(d);
+ if(playSeconds>=end){playSeconds=end;playing=false;}
+}
 function syncBackedPlayback(){
  const source=sourceForCurrentTrack();
- if(!source||!playing){backingPlayer?.pause();return;}
+ if(!source||!playing){previewLine=-1;backingPlayer?.pause();return;}
  if(!backingPlayer){
   backingPlayer=new Audio();
   let frame;
   const syncFrame=()=>{
     if(!playing || backingPlayer.paused || backingOwner!==d)return;
     const previous=currentLyricIndex();
-    playSeconds=backingPlayer.currentTime;
-    if(currentLyricIndex()!==previous)syncPlayback();else syncBeatCircles();
+    updateSongClock();
+    if(!playing||currentLyricIndex()!==previous)syncPlayback();else syncBeatCircles();
     frame=requestAnimationFrame(syncFrame);
   };
   backingPlayer.addEventListener('playing',()=>{cancelAnimationFrame(frame);syncFrame();});
   backingPlayer.addEventListener('pause',()=>cancelAnimationFrame(frame));
-  backingPlayer.addEventListener('timeupdate',()=>{if(playing&&backingOwner===d){playSeconds=backingPlayer.currentTime;syncPlayback();}});
+  backingPlayer.addEventListener('timeupdate',()=>{if(playing&&backingOwner===d){updateSongClock();syncPlayback();}});
   backingPlayer.addEventListener('ended',()=>{if(backingOwner===d){playing=false;syncPlayback();}});
  }
  if(backingSource!==source||backingOwner!==d){
@@ -6383,7 +6390,7 @@ function locateMusicIssue(id){
   (panel||target)?.scrollIntoView?.({block:'center',behavior:'smooth'});
   highlightLocatedElement(panel||target);
 }
-function player(){return `<div class="player unified-player" aria-label="歌曲播放器">${B(playing?'Ⅱ':'▶','play','round',`aria-label="${playing?'暂停播放演示':'播放进度演示'}" aria-pressed="${playing}"`)}<div><strong>${E(d.title)}</strong></div><div class="progress"><span data-play-progress style="width:${playSeconds/M.songDuration(d)*100}%"></span></div><small data-play-time>${time(playSeconds)} / ${time(M.songDuration(d))}</small>${d.uploadedSong&&!d.media?.backing?'<span class="badge">原曲</span>':`<div class="track unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','track',track==='backing'?'selected':'',`data-track="backing" aria-pressed="${track==='backing'}"`)}${B('原曲示唱','track',track==='vocal'?'selected':'',`data-track="vocal" aria-pressed="${track==='vocal'}"`)}</div>`}</div>`;}
+function player(){return `<div class="player unified-player" aria-label="歌曲播放器">${B(playing?'Ⅱ':'▶','play','round',`aria-label="${playing?'暂停播放演示':'播放进度演示'}" aria-pressed="${playing}"`)}<div><strong>${E(d.title)}</strong></div><div class="progress"><span data-play-progress style="width:${playSeconds/M.songDuration(d)*100}%"></span></div><small data-play-time>${time(playSeconds)} / ${time(M.songDuration(d))}</small>${d.uploadedSong&&!d.media?.backing?'<span class="badge">原曲</span>':`<div class="track unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','track',track==='backing'?'selected':'',`data-track="backing" aria-pressed="${track==='backing'}"`)}${B(d.uploadedSong?'原唱':'原曲示唱','track',track==='vocal'?'selected':'',`data-track="vocal" aria-pressed="${track==='vocal'}"`)}</div>`}</div>`;}
 function entryKindName(kind){return kind==='full'?'完整四关':S(kind)?.name||'音乐活动';}
 function templateDraft(id){if(caseLibrary)return caseLibrary.find(id)?.draft;const p=L.presets.find(p=>p.id===id);if(!p)return null;const n=sample(p.kind,p.song);n.activityName=p.name;n.originId=p.id;n.preparationStatus='ready';return n;}
 function entryData(id,source){return source==='mine'?works.items.find(x=>x.activityId===id):templateDraft(id);}
@@ -6443,12 +6450,16 @@ async function uploadOwnSong(){
      });
      if(controller.signal.aborted)return;
      musicLibrary.set(entry.id,entry);
-     if(chosenSong){
-       modal('确认更换歌曲',`<p>将使用 <strong>${E(entry.name)}</strong>（${time(entry.duration)}）替换当前歌曲。</p>${songReplacementImpact()}`,B('保留当前歌曲','close')+B('确认更换','confirm-song','primary',`data-song="${entry.id}"`));
-     }else{
-       dialog.close();
-       chooseSong(entry.id);
-     }
+     const rows=entry.lyrics.map(row=>`<p><strong>${time(row.start)} – ${time(row.end)}</strong>　${E(row.text)}</p>`).join('');
+     const tracks=entry.instrumental_url?'原唱和伴奏已就绪':'仅原曲';
+     modal(entry.wholeTrack?'核对歌曲':'核对逐句歌词',
+       `<p><strong>${E(entry.name)}</strong> · ${time(entry.duration)} · ${tracks}</p>
+       ${entry.warning?`<p class="notice" role="alert">${E(entry.warning)}</p>`:''}
+       ${rows?`<p>共 ${entry.lyrics.length} 句，采用后可试听并校正歌词和时间。</p><div style="max-height:38vh;overflow:auto">${rows}</div>`:''}
+       ${chosenSong?songReplacementImpact():''}`,
+       B(chosenSong?'保留当前歌曲':'取消','close')+
+       (entry.warning?B('重新上传','upload-song','secondary'):'')+
+       B(chosenSong?'确认更换':entry.wholeTrack?'按整曲使用':'采用歌曲','confirm-song','primary',`data-song="${entry.id}"`));
    }catch(error){
      if(!controller.signal.aborted)modal('歌曲未导入',`<p role="alert">${E(error.message)}</p>`,B('返回','close')+B('重新上传','upload-song','primary'));
    }finally{
@@ -7441,7 +7452,7 @@ function openStarlightPreview(data){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
     if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
     const route='composer';
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','247f09bd567ca667');
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','bb7f2af6284fc9d5');
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
@@ -7461,6 +7472,14 @@ function render(){if(classroom&&classReturn&&(!classReturn.preview||classReturn.
 function syncPlayback(){
   syncBeatCircles();
   syncBackedPlayback();
+  if(view==='song'&&d.uploadedSong&&!d.wholeTrack){
+    app.querySelectorAll('[data-action="line-play"]').forEach(button=>{
+      const row=Number(button.dataset.line),active=playing&&previewLine===row;
+      button.textContent=active?'■':'▶';
+      button.setAttribute('aria-label',`${active?'停止试听':'试听'}第 ${row+1} 句`);
+      button.setAttribute('aria-pressed',String(active));
+    });
+  }
   app.querySelectorAll('[data-action="play"]').forEach(el=>{el.textContent=playing?'Ⅱ':'▶';el.setAttribute('aria-label',playing?'暂停播放演示':'播放进度演示');el.setAttribute('aria-pressed',String(playing));});
   app.querySelectorAll('[data-play-progress]').forEach(el=>el.style.width=playSeconds/M.songDuration(d)*100+'%');
   app.querySelectorAll('[data-play-time]').forEach(el=>el.textContent=time(playSeconds)+' / '+time(M.songDuration(d)));
@@ -7581,7 +7600,7 @@ function handle(e){const el=e.target.closest('[data-action]');if(!el||el.disable
 
 
 case 'close-review':closeMusicReview();break;
-case 'close':{openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
+case 'close':{if(dialog.querySelector('#song-progress'))remoteSongJob?.abort();openSongLibrary.request=null;if(view==='preview'&&dialog.classList.contains('wb-review-dialog')){closeMusicReview();break;}hintPickerSession=null;if(view==='preview')reviewReturn=null;if(dialog.dataset.creationPhase==='form')collectCreation();const cancelled=!!dialog.dataset.questionRun;questionRun++;questionCandidate=null;if(dialog.dataset.creationPhase==='generating'){creationRun++;stopCreationTimer();remoteSongJob?.abort();}remoteQuestionJob?.abort();resultPlayback.playing=false;dialog.close();if(cancelled||view==='preview')render();break;}
 case 'help':modal('使用说明','<div class="form-stack"><p><strong>推荐路线：</strong>预览案例 → 加入我制作的 → 编辑和预览 → 核对并确认授课版 → 开始授课。</p><p>修改草稿会自动保存。确认授课版后，后续修改会留在草稿，课堂继续使用已确认版。保存失败会显示重试入口；另一窗口更新时，可载入最新版本或另存副本。</p><p>连词成句可在题目总览临时试做，不影响备课内容或课堂作答。完整预览使用独立临时副本；从顶部退出后返回原位置和总览试答。</p><p>魔法跟唱中，“临时显示答案”只改变当前显示；“清除全部遮盖设置”会修改草稿，可用“撤销清除”恢复。</p><p class="notice">本原型不连接真实 AI、正式录制或云端保存。逐句试听使用歌曲原唱；当前示例歌尚未提供原唱，整曲播放与录制为演示。换浏览器、端口或打开文件的方式，不会自动搬运已保存作品。</p></div>');break;
 case 'notes':notesDialog();break;
 case 'save-notes':try{localStorage.setItem(NOTE,JSON.stringify(notes));dialog.close();toast('讨论记录已保存在当前浏览器',true);}catch{toast('无法保存本地记录');}break;
@@ -7599,7 +7618,7 @@ case 'home-tab':homeTab=el.dataset.tab;homeStatus='all';filter='all';homeFilters
 case 'home-clear':homeStatus='all';filter='all';homeFilters={age:'',level:''};render();break;
 case 'home-filters':openHomeFilters();break;
 case 'apply-home-filters':homeFilters={age:document.getElementById('home-age').value,level:document.getElementById('home-level').value};dialog.close();render();break;
-case 'home-guide':modal('旋律舞者','<p>上传歌曲后，可让四拍动作整曲循环，也可手动添加歌词和时间点，分段编排动作与乐器。</p>',B('知道了','close','primary'));break;
+case 'home-guide':modal('旋律舞者','<p>上传歌曲后，核对歌词与时间，逐句编排动作和乐器。授课时可切换原唱和伴奏。没有歌词时可整曲编排。</p>',B('知道了','close','primary'));break;
 case 'entry-detail':openEntryDetail(el.dataset.entry,el.dataset.source);break;
 case 'entry-edit':{const data=entryData(el.dataset.entry,el.dataset.source);if(data)openActivity(data);break;}
 case 'delete-case':void caseLibrary?.remove(el.dataset.entry).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));break;
@@ -7888,12 +7907,17 @@ case 'clear-masks':if(d.masks.length){previousMasks=[...d.masks];d.masks=[];reve
 case 'undo-masks':if(previousMasks){d.masks=previousMasks;previousMasks=null;mark();render();app.querySelector('[data-action="clear-masks"]')?.focus({preventScroll:true});}break;
 case 'magic':magic=!magic;render();break;
 case 'track':track=el.dataset.track;render();break;
-case 'play':stopQuestionAudio();playing=!playing;if(playSeconds>=M.songDuration(d))playSeconds=0;if(classroom&&stage==='mover'&&playing&&moverClassView==='arrange')moverClassView='score';render();break;
+case 'play':previewLine=-1;stopQuestionAudio();playing=!playing;if(playSeconds>=M.songDuration(d))playSeconds=0;if(classroom&&stage==='mover'&&playing&&moverClassView==='arrange')moverClassView='score';render();break;
 case 'performance-view':performanceView=el.dataset.display==='overview'?'overview':'focus';render();break;
 case 'preview-activity':if(recordingGuard('force-preview-activity')){dialog.dataset.destination=el.dataset.stage;break;}switchPreviewActivity(el.dataset.stage);break;
 case 'force-preview-activity':{const destination=dialog.dataset.destination;stopRecording();if(!recSaved)recState='idle';dialog.close();switchPreviewActivity(destination);break;}
 case 'preview-line':{const i=Math.max(0,Math.min(d.lines.length-1,currentLyricIndex()+Number(el.dataset.direction)));playSeconds=d.lines[i].time;if(classroom&&stage==='mover'){moverClassRow=i;refreshMoverClassroom();if(moverClassView==='score')app.querySelector(`[data-mover-score-row="${i}"]`)?.scrollIntoView?.({block:'nearest'});}syncPlayback();break;}
-case 'line-play':playSeconds=d.lines[Number(el.dataset.line)].time;playing=true;render();break;
+case 'line-play':{
+  const row=Number(el.dataset.line);
+  if(playing&&previewLine===row){playing=false;syncPlayback();break;}
+  previewLine=d.uploadedSong&&!d.wholeTrack?row:-1;
+  playSeconds=d.lines[row].time;playing=true;render();break;
+}
 case 'preview-stage':if(!M.selectedStageIds(d).includes(el.dataset.stage))break;stage=el.dataset.stage;move('edit');break;
 case 'student-preview-stage':if(recordingGuard('force-student-preview')){dialog.dataset.destination=el.dataset.stage;break;}startStudentPreview(el.dataset.stage);break;
 case 'force-student-preview':{const dest=dialog.dataset.destination;stopRecording();recState='idle';dialog.close();startStudentPreview(dest);break;}
@@ -7926,7 +7950,7 @@ case 'exit-class':if(recordingGuard('force-exit'))break;exitClass();break;
 case 'force-exit':stopRecording();if(!recSaved)recState='idle';dialog.close();exitClass();break;
 }}
 function notesDialogClose(){dialog.close();}
-function resetSongPlayback(){if(d.uploadedSong&&!d.media?.backing)track='vocal';moverPrepDrag?.cancel();previousMoverLibrary=null;moverLibraryPicker=null;moverLibraryOpen=false;finishSingerDrag();singerInlineRow=null;moverPicker=null;moverCharacterOpen=false;stopRecording();playing=false;playSeconds=0;stopQuestionAudio();qIndex=0;selectedRow=0;selectedCharacter=M.moverCharacter(d);previousMoverCharacter=null;previousMasks=null;revealed=false;recState='idle';recSeconds=0;recPlayback=false;recSaved=false;}
+function resetSongPlayback(){previewLine=-1;track='vocal';moverPrepDrag?.cancel();previousMoverLibrary=null;moverLibraryPicker=null;moverLibraryOpen=false;finishSingerDrag();singerInlineRow=null;moverPicker=null;moverCharacterOpen=false;stopRecording();playing=false;playSeconds=0;stopQuestionAudio();qIndex=0;selectedRow=0;selectedCharacter=M.moverCharacter(d);previousMoverCharacter=null;previousMasks=null;revealed=false;recState='idle';recSeconds=0;recPlayback=false;recSaved=false;}
 function startNew(){reviewReturn=null;clearTimeout(autoSaveTimer);baseline=null;saveState='saved';libraryError='';d=M.createDraft();d.activityId=crypto.randomUUID();d.song=null;M.setSelectedStages(d,['mover']);stage='mover';chosenSong=false;dirty=false;resetSongPlayback();move('song');}
 function chooseSong(id){
   const previous=d,entry=musicLibrary.get(id);
@@ -7940,7 +7964,8 @@ function chooseSong(id){
     song=source?musicServices.libraryMusic(M,previous,source):M.createDraft(id);
   }catch(e){toast(e.message);return;}
   d=L.replaceSong(previous,song);
-  if(entry?.wholeTrack){d.uploadedSong=true;d.wholeTrack=true;}
+  if(entry?.uploadedSong||entry?.wholeTrack)d.uploadedSong=true;
+  if(entry?.wholeTrack)d.wholeTrack=true;
   if(previous._publication)d._publication=clone(previous._publication);
   if(previous._history)d._history=clone(previous._history);
   d.mode=previous.mode;d.stage=previous.stage;

@@ -25,10 +25,13 @@ if ! "$music_python" -c 'import demucs, torch, torchaudio, soundfile, julius; as
     "$music_python" -m pip install 'torch==2.7.1' 'torchaudio==2.7.1'
   fi
   "$music_python" -m pip install -r "$music_api_dir/music/requirements.txt"
+elif ! "$music_python" -c 'import imageio_ffmpeg' >/dev/null 2>&1; then
+  "$music_python" -m pip install -r "$music_api_dir/music/requirements.txt"
 fi
 mkdir -p "$music_runtime/models" "$music_runtime/jobs" "$music_runtime/audio"
 TORCH_HOME="$music_runtime/models" "$music_python" - <<'PY'
-import torch
+import imageio_ffmpeg, torch
+assert imageio_ffmpeg.get_ffmpeg_version()
 from demucs.pretrained import get_model
 from demucs.apply import apply_model
 model = get_model('htdemucs').eval()

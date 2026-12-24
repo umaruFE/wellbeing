@@ -40,6 +40,7 @@ api/.env
 # Local same-song source separation runtime
 /api/.venv-music/
 /api/.music-runtime/
+/api/music/__pycache__/
 /scripts
 /.docx-qa-r3
 /.docx-qa

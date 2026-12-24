@@ -474,7 +474,7 @@ test('music library loads in parallel, covers use session cache, and temporary d
   assert.match(workbenchApi, /wb-activity-cover-cache-v1/);
 });
 
-test('a long instrumental upload stays in one editable row, and manual timing restores per-line actions', () => {
+test('long uploads preserve timed lyrics and both tracks, with editable whole-song fallback', () => {
   const original = model.createDraft();
   original.song = null;
   original.activityId = 'upload-test';
@@ -504,4 +504,40 @@ test('a long instrumental upload stays in one editable row, and manual timing re
   assert.equal(updated.placements.length, 2);
   assert.equal(updated.lines[1].time, 321);
   assert.equal(model.songDuration(updated), entry.duration);
+
+  const timed = { ...entry, id:'timed', uploadedSong:true, wholeTrack:false,
+    instrumental_url:'/uploads/music-audio/backing.mp3', lyrics:[
+      {text:'Start',start:2,end:5}, {text:'Finish',start:321,end:325},
+    ] };
+  context.musicLibrary.set(timed.id,timed);
+  context.chooseSong(timed.id);
+  const restored = model.upgradeDraft(JSON.parse(JSON.stringify(context.d)));
+  assert.equal(restored.uploadedSong,true);
+  assert.ok(!restored.wholeTrack);
+  assert.equal(restored.media.vocal.src, timed.vocal_url);
+  assert.equal(restored.media.backing.src,timed.instrumental_url);
+  assert.equal(model.songDuration(restored), timed.duration);
+  assert.equal(restored.lines[1].time,321);
+  assert.equal(restored.lines[1].end,325);
+  assert.equal(restored.placements.length,2);
+});
+
+test('an uploaded lyric audition stops at the phrase end even through a long interlude', () => {
+  const app = scripts.get('app.js');
+  const clock = vm.createContext({
+    previewLine:0, playing:true, backingPlayer:{currentTime:4.99},
+    d:{lines:[{time:2,end:5},{time:321,end:325}]},
+  });
+  vm.runInContext(app.slice(app.indexOf('function updateSongClock('),app.indexOf('function syncBackedPlayback(')),clock);
+  clock.updateSongClock();
+  assert.equal(clock.playing,true);
+  clock.backingPlayer.currentTime=5.01;
+  clock.updateSongClock();
+  assert.equal(clock.playing,false);
+  assert.equal(clock.playSeconds,5);
+  clock.playing=true;
+  clock.previewLine=-1;
+  clock.updateSongClock();
+  assert.equal(clock.playing,true);
+  assert.equal(clock.playSeconds,5.01);
 });

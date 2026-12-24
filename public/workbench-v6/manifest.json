@@ -144,8 +144,8 @@
     },
     "music": {
       "file": "music.html",
-      "sha256": "af9e9fceb02cd6c528b6462f22f8b8a5dff273563208169ea11ba48aa52d75bd",
-      "bytes": 4649929,
+      "sha256": "06bf03d6de7a3afbfb7a93a26e3653905735b814be96319c3250aafed569456f",
+      "bytes": 4651448,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -1297,8 +1297,8 @@
     {
       "path": "starlight-preview.html",
       "source": "prototype/prep-workbench-six-modules-v1/starlight-preview.html",
-      "sha256": "247f09bd567ca6678e8b6efa9abd909cc8b3091f30980a1649b8c12bc72b52a9",
-      "bytes": 3015356,
+      "sha256": "bb7f2af6284fc9d5d6fddcd061555a514f1b7ddd6f25390a29bc942dcc7333c2",
+      "bytes": 3016071,
       "maintainedSource": "public/workbench-v6/starlight-preview.html"
     }
   ],
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97714652,
+    "bytesExcludingManifest": 97716886,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },

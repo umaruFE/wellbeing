@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const { code } = transformSync(source('api/src/lib/experience/song-segments.ts'), { loader:'ts',format:'esm' });
-const { songSegments } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+const { songSegments, transcribeSongPcm } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 test('song clips trim overlaps, skip invalid lyrics, respect duration and keep repeated lines', () => {
   const segments = [
@@ -58,16 +58,27 @@ function songUpload(duration, options = {}) {
     removeAttribute(key) { assert.equal(key, 'src'); }
     load() {}
   }
+  class FormData extends Map {
+    append(key,value) { this.set(key,value); }
+  }
   const api = {
-    async request() { assert.fail('Uploads must not call transcription or lyric services'); },
-    async upload(original, folder, { signal }) {
-      assert.equal(original, file);
-      assert.equal(signal, controller.signal);
-      calls.push(folder);
-      return '/uploads/movie.wav';
+    async request(url, { body, signal }) {
+      assert.equal(url, '/api/ai/transcribe-song');
+      if (body instanceof FormData) {
+        assert.equal(body.get('mode'), 'import');
+        assert.equal(body.get('audio'), file);
+        assert.equal(signal, controller.signal);
+        calls.push('import');
+        return {jobId:'job'};
+      }
+      assert.equal(body.jobId,'job');
+      calls.push(body.action);
+      if (options.cancelJob && body.action==='status') controller.abort();
+      return {data:{status:'ready', duration, vocal_url:'/uploads/movie.wav',instrumental_url:'/uploads/backing.mp3',
+        lyrics:options.noLyrics ? [] : [{text:'Test',start:0,end:duration}],warning:options.noLyrics?'无歌词':''}};
     },
   };
-  const scope = vm.createContext({ Audio, crypto, WBWorkbenchApi:api, URL:{
+  const scope = vm.createContext({ Audio, FormData, WBWorkbenchApi:api, URL:{
     createObjectURL(value) { assert.equal(value, file); return 'blob:test'; },
     revokeObjectURL(url) { revoked.push(url); },
   }});
@@ -76,19 +87,43 @@ function songUpload(duration, options = {}) {
   return { calls, revoked, progress, run:()=>scope.WBUploadSong(file,controller.signal,text=>progress.push(text)) };
 }
 
-test('short and long recordings upload unchanged without lyrics, resampling or a 5-minute cutoff', async () => {
+test('upload sends the original song once and returns both tracks with timed lyrics at any duration', async () => {
   for (const seconds of [4.25, 300, 300.1, 617.75, 7200]) {
     const attempt = songUpload(seconds);
     const entry = await attempt.run();
     assert.equal(entry.duration, seconds);
     assert.equal(entry.name, 'Class recording');
-    assert.equal(entry.wholeTrack, true);
-    assert.equal(entry.lyrics, undefined);
+    assert.equal(entry.wholeTrack, false);
+    assert.equal(entry.lyrics[0].end,seconds);
     assert.equal(entry.vocal_url, '/uploads/movie.wav');
-    assert.deepEqual(attempt.calls, ['music-audio']);
+    assert.equal(entry.instrumental_url, '/uploads/backing.mp3');
+    assert.deepEqual(attempt.calls, ['import','status']);
     assert.deepEqual(attempt.revoked, ['blob:test']);
-    assert.doesNotMatch(attempt.progress.join(''), /识别|切句|转写/);
   }
+  const fallback = await songUpload(372,{noLyrics:true}).run();
+  assert.equal(fallback.wholeTrack,true);
+  assert.equal(fallback.warning,'无歌词');
+  const pending = songUpload(372,{cancelJob:true});
+  await assert.rejects(pending.run,/abort/i);
+  assert.deepEqual(pending.calls,['import','status','cancel']);
+});
+
+test('silence is skipped and word offsets stay on the source timeline across windows', async () => {
+  const pcm = Buffer.alloc(372*32000);
+  const times = [2, 36, 337, 349];
+  for (const time of times) pcm.writeInt16LE(9000,time*32000);
+  const progress = [];
+  const lines = await transcribeSongPcm([pcm.subarray(0,13333),pcm.subarray(13333)],async encoded=>{
+    const wav = Buffer.from(encoded,'base64');
+    assert.equal(wav.toString('ascii',0,4),'RIFF');
+    assert.equal(wav.readUInt32LE(40),wav.length-44);
+    assert.ok(wav.length<=60*32000+44);
+    const start = (wav.indexOf(Buffer.from([40,35]),44)-44)/32000;
+    assert.ok(start>=0);
+    return {segments:[{text:'Test',start,end:start+0.25}]};
+  },new AbortController().signal,n=>progress.push(n));
+  assert.deepEqual(lines.map(line=>line.start),times);
+  assert.equal(progress.at(-1),372);
 });
 
 test('invalid or cancelled uploads release the metadata URL, and the upload file size limit still applies', async () => {

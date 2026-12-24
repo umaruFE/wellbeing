@@ -6953,6 +6953,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   var speed = 1;
   var volume = 0.85;
   var pacing = 'auto';
+  var songTrack = 'vocal';
   var stageQuietPreference = null;
   var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var motionObserver = null;
@@ -7032,6 +7033,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     speed = 1;
     volume = 0.85;
     pacing = 'auto';
+    songTrack = 'vocal';
     stageQuietPreference = null;
   }
   const slotCount = 4;
@@ -7475,6 +7477,9 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
       (wholeTrack ? '' : '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="replay">' + icon('rotate-ccw', 16) + '<span>重唱本句</span></button>') +
       '<button type="button" class="button secondary cmp-subtle-btn" data-cmp="restart">' + icon('rotate-ccw', 16) + '<span>重新播放</span></button></div>' +
       '<div class="cmp-show-settings">' +
+      (S.audioTracks?.vocal?.url && S.audioTracks?.backing?.url ?
+        '<label>音轨<select data-cmp-change="track"><option value="vocal"' + (songTrack === 'vocal' ? ' selected' : '') +
+        '>原唱</option><option value="backing"' + (songTrack === 'backing' ? ' selected' : '') + '>伴奏</option></select></label>' : '') +
       (wholeTrack ? '' : '<label>播放方式<select data-cmp-change="pacing"><option value="auto"' + (pacing === 'auto' ? ' selected' : '') + '>逐句连续</option><option value="teacher"' + (pacing === 'teacher' ? ' selected' : '') + '>教师控场</option></select></label>') +
       '<label>速度<select data-cmp-change="speed">' + [0.5, 0.75, 1, 1.25, 1.5].map(function (value) { return '<option value="' + value + '"' + (value === speed ? ' selected' : '') + '>' + value + '×</option>'; }).join('') + '</select></label>' +
       '<label class="cmp-volume">' + icon('volume-2', 17) + '<input type="range" min="0" max="1" step=".05" value="' + volume + '" data-cmp-change="volume" aria-label="朗读音量"></label>' +
@@ -7535,7 +7540,7 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
   }
   function lineAudio(index) {
     const row = timedRow(index);
-    const track = S.audioTracks?.vocal || S.audioTracks?.backing;
+    const track = (performance && S.audioTracks?.[songTrack]) || S.audioTracks?.vocal || S.audioTracks?.backing;
     if (track?.url && row && Number.isFinite(row.start) && row.end > row.start) {
       return {src:track.url, start:row.start, end:row.end, fullSong:true};
     }
@@ -7782,6 +7787,13 @@ body[data-case-preview] :is(.hunter-album h2,.journey-prologue h1,.journey-subti
     }
     var control = event.target.closest('[data-cmp-change]');
     if (!control) return;
+    if (control.dataset.cmpChange === 'track' && S.audioTracks?.[control.value]?.url) {
+      songTrack = control.value;
+      const position = progressTime;
+      if (playing) playLine(true, position);
+      else { stop(); progressTime = position; paintAll(); }
+      return;
+    }
     if (control.dataset.cmpChange === 'pacing') pacing = control.value;
     if (control.dataset.cmpChange === 'speed') {
       const rate = Number(control.value) || 1;
