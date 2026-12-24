@@ -34,13 +34,17 @@ async function separate(input: string, job: Job) {
     env: { ...process.env, TORCH_HOME: path.join(musicRuntimeDirectory(), 'models') },
     stdio: ['ignore', 'pipe', 'inherit'], signal,
   });
-  let duration = 0, hasBacking = false;
+  let duration = 0, hasBacking = false, hasVocals = true;
   const lines = createInterface({input:child.stdout});
   lines.on('line', text => {
     try {
       const state = JSON.parse(text);
       if (state.processed > 0) job.result.processed = state.processed;
-      if (state.duration > 0) { duration = state.duration; hasBacking = state.hasBacking; }
+      if (state.duration > 0) {
+        duration = state.duration;
+        hasBacking = state.hasBacking;
+        hasVocals = state.hasVocals !== false;
+      }
     } catch { /* Ignore informational Python output. */ }
   });
   await new Promise<void>((resolve, reject) => {
@@ -48,19 +52,27 @@ async function separate(input: string, job: Job) {
     child.once('close', code => code === 0 ? resolve() : reject(Error('Song separation failed')));
   });
   if (!Number.isFinite(duration) || duration <= 0) throw Error('Missing decoded duration');
-  return { duration, hasBacking };
+  return { duration, hasBacking, hasVocals };
 }
 
 async function processSong(input: string, job: Job) {
   const { signal } = job.controller;
   const dir = path.dirname(input), result = job.result;
   result.message = '正在分离原唱和伴奏…';
-  const { duration, hasBacking } = await separate(input, job);
+  const { duration, hasBacking, hasVocals } = await separate(input, job);
   signal.throwIfAborted();
   result.duration = duration;
   result.processed = 0;
-  result.message = '正在保存原曲和伴奏…';
+  result.message = hasVocals ? '正在保存原曲和伴奏…' : '正在保存原曲…';
   result.vocal_url = await uploadFile(await fs.readFile(input), 'music-audio', path.basename(input));
+  signal.throwIfAborted();
+  if (!hasVocals) {
+    result.lyrics = [];
+    result.warning = '未检测到清晰人声，可能是伴奏版。请上传有人演唱的版本以自动切句，或使用整曲后手动编辑歌词和时间。';
+    result.status = 'ready';
+    result.message = '原曲已就绪';
+    return;
+  }
   const warnings: string[] = [];
   if (hasBacking) {
     signal.throwIfAborted();

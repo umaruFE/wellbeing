@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 193,
-    "outputBytes": 62599679,
+    "outputBytes": 62603132,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -781,8 +781,8 @@
         "bytes": 1351048
       },
       "outputRecord": {
-        "sha256": "56ec1be3715ad6744801507bec4a8926ff98768d4ef42b11969ca9b44781ddd2",
-        "bytes": 1375059
+        "sha256": "2457a911dd44fd0f8251261c0f5dde0d48db41f8fa590df0ec395f761ff1ea34",
+        "bytes": 1378512
       },
       "transformations": [
         {
@@ -858,8 +858,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/classroom-v1.7.2.html",
           "sourceRecord": {
-            "sha256": "3119419e5f409ea7a9afcf3de7464af2eb1f673c702a385dce3d9e0964b2ff78",
-            "bytes": 1373699
+            "sha256": "6c1f72fca23a7b7b32daf2af6f4154e9fb73aae2be9d1f2540d0dc2dde960de1",
+            "bytes": 1377152
           },
           "scope": "portable local authoring update"
         }
@@ -4586,8 +4586,8 @@
       },
       {
         "path": "doodle-guess-v1/classroom-v1.7.2.html",
-        "sha256": "3119419e5f409ea7a9afcf3de7464af2eb1f673c702a385dce3d9e0964b2ff78",
-        "bytes": 1373699
+        "sha256": "6c1f72fca23a7b7b32daf2af6f4154e9fb73aae2be9d1f2540d0dc2dde960de1",
+        "bytes": 1377152
       },
       {
         "path": "doodle-guess-v1/classroom-wordbank.js",
