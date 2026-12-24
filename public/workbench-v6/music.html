@@ -4082,6 +4082,7 @@ return {song,yoga,music,render,open};
     }
     const oldLastEnd=oldLines[oldLines.length-1]?.end;
     const countChanged=next.lines.length!==oldLines.length;
+    if(next.wholeTrack && (countChanged || hasOutroMarker || next.lines[0].time !== 0 || next.lines[0].text !== oldLines[0].text)) delete next.wholeTrack;
     for(let i=0;i<next.lines.length;i++){
       const src=sources[i];
       if(countChanged||src===null||!oldLines[src]||oldLines[src].time!==next.lines[i].time||(oldLines[src+1]?.time!==next.lines[i+1]?.time)){
@@ -5557,7 +5558,7 @@ return {song,yoga,music,render,open};
 
 </script>
 <script src="starlight-art.js?v=88b62e4708007686"></script>
-<script src="song-upload.js?v=cdc95379af57b4e9"></script>
+<script src="song-upload.js?v=01ef21912f2204c8"></script>
 <script data-build-source="app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 'use strict';
 const M=window.WB, L=window.WBLibrary, app=document.getElementById('app'), dialog=document.getElementById('dialog');
@@ -6382,7 +6383,7 @@ function locateMusicIssue(id){
   (panel||target)?.scrollIntoView?.({block:'center',behavior:'smooth'});
   highlightLocatedElement(panel||target);
 }
-function player(){return `<div class="player unified-player" aria-label="歌曲播放器">${B(playing?'Ⅱ':'▶','play','round',`aria-label="${playing?'暂停播放演示':'播放进度演示'}" aria-pressed="${playing}"`)}<div><strong>${E(d.title)}</strong></div><div class="progress"><span data-play-progress style="width:${playSeconds/M.songDuration(d)*100}%"></span></div><small data-play-time>${time(playSeconds)} / ${time(M.songDuration(d))}</small><div class="track unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','track',track==='backing'?'selected':'',`data-track="backing" aria-pressed="${track==='backing'}"`)}${B('原曲示唱','track',track==='vocal'?'selected':'',`data-track="vocal" aria-pressed="${track==='vocal'}"`)}</div></div>`;}
+function player(){return `<div class="player unified-player" aria-label="歌曲播放器">${B(playing?'Ⅱ':'▶','play','round',`aria-label="${playing?'暂停播放演示':'播放进度演示'}" aria-pressed="${playing}"`)}<div><strong>${E(d.title)}</strong></div><div class="progress"><span data-play-progress style="width:${playSeconds/M.songDuration(d)*100}%"></span></div><small data-play-time>${time(playSeconds)} / ${time(M.songDuration(d))}</small>${d.uploadedSong&&!d.media?.backing?'<span class="badge">原曲</span>':`<div class="track unified-audio-modes" role="group" aria-label="歌曲播放模式">${B('伴奏','track',track==='backing'?'selected':'',`data-track="backing" aria-pressed="${track==='backing'}"`)}${B('原曲示唱','track',track==='vocal'?'selected':'',`data-track="vocal" aria-pressed="${track==='vocal'}"`)}</div>`}</div>`;}
 function entryKindName(kind){return kind==='full'?'完整四关':S(kind)?.name||'音乐活动';}
 function templateDraft(id){if(caseLibrary)return caseLibrary.find(id)?.draft;const p=L.presets.find(p=>p.id===id);if(!p)return null;const n=sample(p.kind,p.song);n.activityName=p.name;n.originId=p.id;n.preparationStatus='ready';return n;}
 function entryData(id,source){return source==='mine'?works.items.find(x=>x.activityId===id):templateDraft(id);}
@@ -6437,12 +6438,17 @@ async function uploadOwnSong(){
    const abort=()=>controller.abort();
    dialog.addEventListener('cancel',abort);
    try{
-     const entry=await window.WBTranscribeSong(file,controller.signal,message=>{
+     const entry=await window.WBUploadSong(file,controller.signal,message=>{
        const status=document.getElementById('song-progress');if(status)status.textContent=message;
      });
      if(controller.signal.aborted)return;
      musicLibrary.set(entry.id,entry);
-     modal('核对逐句歌词',`<p>${E(entry.name)} · ${entry.lyrics.length} 句。采用后可校正歌词和时间。</p><div style="max-height:38vh;overflow:auto">${entry.lyrics.map(row=>`<p><strong>${time(row.start)} – ${time(row.end)}</strong>　${E(row.text)}</p>`).join('')}</div>${chosenSong?songReplacementImpact():''}`,B('取消','close')+B(chosenSong?'确认更换':'采用歌曲','confirm-song','primary',`data-song="${entry.id}"`));
+     if(chosenSong){
+       modal('确认更换歌曲',`<p>将使用 <strong>${E(entry.name)}</strong>（${time(entry.duration)}）替换当前歌曲。</p>${songReplacementImpact()}`,B('保留当前歌曲','close')+B('确认更换','confirm-song','primary',`data-song="${entry.id}"`));
+     }else{
+       dialog.close();
+       chooseSong(entry.id);
+     }
    }catch(error){
      if(!controller.signal.aborted)modal('歌曲未导入',`<p role="alert">${E(error.message)}</p>`,B('返回','close')+B('重新上传','upload-song','primary'));
    }finally{
@@ -6452,7 +6458,7 @@ async function uploadOwnSong(){
  };
  picker.click();
 }
-function songSources(){return `<div class="song-sources">${B('<span class="source-symbol" aria-hidden="true">↑</span><strong>上传歌曲</strong><small>自动识别英文歌词并切句</small>','upload-song','song-source')}${B('<span class="source-symbol" aria-hidden="true">♫</span><strong>从曲库选择</strong>','song-library','song-source','aria-label="从曲库选择"')}${B('<span class="source-symbol" aria-hidden="true">✧</span><strong>AI 创作新歌</strong>','ai','song-source','aria-label="AI 创作新歌"')}</div>`;}
+function songSources(){return `<div class="song-sources">${B('<span class="source-symbol" aria-hidden="true">↑</span><strong>上传歌曲</strong>','upload-song','song-source')}${B('<span class="source-symbol" aria-hidden="true">♫</span><strong>从曲库选择</strong>','song-library','song-source','aria-label="从曲库选择"')}${B('<span class="source-symbol" aria-hidden="true">✧</span><strong>AI 创作新歌</strong>','ai','song-source','aria-label="AI 创作新歌"')}</div>`;}
 async function openSongLibrary(){
   if(musicBackend){
     modal('从曲库选择','<p role="status">正在读取后台曲库…</p>',B('返回','close'));
@@ -6468,9 +6474,9 @@ async function openSongLibrary(){
   modal('从曲库选择',`<div class="song-list">${choices.map(s=>{const current=chosenSong&&d.song===s.id;return B(`<span class="symbol" aria-hidden="true">♫</span><span class="body"><strong>${E(s.title)}</strong><p>${E(s.desc)}</p></span><span class="song-option-status">${current?'当前使用':'使用这首歌'}</span>`,'song-select',`song-option ${current?'selected':''}`,`data-song="${s.id}" aria-label="${current?'当前使用':'使用'} ${E(s.title)}"`);}).join('')}</div>`,B(chosenSong?'返回更换方式':'返回歌曲准备',chosenSong?'song-sources':'close'));
 }
 function songPreparation(){
-  if(!chosenSong)return `<div class="sectionhead"><h2>为活动准备歌曲</h2></div>${songSources()}<p class="notice">${musicBackend?'可从后台曲库选歌，也可按教学目标生成。':'曲库与 AI 创作均使用演示素材。'}</p>`;
+  if(!chosenSong)return `<div class="sectionhead"><h2>为活动准备歌曲</h2></div>${songSources()}<p class="notice">${musicBackend?'可上传 50 MB 以内的音频，也可从曲库选歌或按教学目标创作。':'曲库与 AI 创作均使用演示素材。'}</p>`;
   const generated=!!d.creationConditions;
-  const description=d.backendAudio?`${d.lines.length} 行歌词 · ${time(M.songDuration(d))}`:generated?`${d.lines.length} 行歌词 · 样例时长 48 秒`:songChoices.find(s=>s.id===d.song)?.desc||`${d.lines.length} 行歌词 · 演示时长 48 秒`;
+  const description=d.wholeTrack?`整曲播放 · ${time(M.songDuration(d))}`:d.backendAudio?`${d.lines.length} 行歌词 · ${time(M.songDuration(d))}`:generated?`${d.lines.length} 行歌词 · 样例时长 48 秒`:songChoices.find(s=>s.id===d.song)?.desc||`${d.lines.length} 行歌词 · 演示时长 48 秒`;
   return `<div class="sectionhead"><h2>当前歌曲</h2>${B('更换歌曲','song-sources','small')}</div><div class="current-song"><span class="current-song-symbol" aria-hidden="true">♫</span><div><span class="badge">${generated?(d.backendAudio?'AI 创作':'AI 创作 · 演示'):d.uploadedSong?'上传歌曲':'曲库歌曲'}</span><h3>${E(d.title)}</h3><p>${E(description)}</p></div></div>${creationSummaryCard()}`;
 }
 function pendingSongCard(){return d.generatedPreview?`<div class="pending-song row between"><div><strong>有一首生成歌曲待确认</strong></div>${B('查看生成结果','ai-result','small')}</div>`:'';}
@@ -6572,7 +6578,7 @@ function questionReview(q){return M.questionNeedsRefresh(d,q)?`<section class="g
 function openPlan(planStage){const conditions=M.creationConditions(d.creationConditions);window.WBLessonPlan.open(window.WBLessonPlan.music(d,{stages:M.selectedStageIds(d).map(S),goals:M.goalItems(conditions),age:conditions.age}),{section:planStage});}
 function generationNotice(q){return M.questionNeedsRefresh(d,q)?'<p class="generation-state stale" role="status">歌词已校正，请重新核对选项与答案。</p>':q.generation?`<p class="generation-state" role="status">第 ${q.generation.revision} 版选项 · 演示，可继续编辑</p>`:'';}
 
-function song(){const lastLine=d.lines[d.lines.length-1],hasOutro=lastLine&&Number.isFinite(lastLine.end)&&lastLine.end<M.songDuration(d)-0.05;return preparationHead('歌曲准备','')+steps('song')+lyricReviewPanel()+songReplacementUndo()+pendingSongCard()+`<div class="two-col song-preparation"><section class="panel">${songPreparation()}</section><section class="panel"><div class="sectionhead"><h2>歌词与时间轴</h2>${chosenSong?B('校正歌词','correct','small'):''}</div>${chosenSong?player()+`<div class="lyriclist">${d.lines.map((l,i)=>`<div class="lyricrow" data-lyric="${i}"><span class="time">${time(l.time)}</span><span class="text">${E(l.text)}</span>${B('▶','line-play','small flat',`data-line="${i}" aria-label="演示第 ${i+1} 行播放"`)}</div>`).join('')}${hasOutro?`<div class="lyricrow lyricrow-outro"><span class="time">${time(lastLine.end)}</span><span class="text">纯音乐尾奏（无歌词 · 至 ${time(M.songDuration(d))}）</span></div>`:''}</div>`:'<div class="empty">从曲库选歌，或用 AI 创作新歌后，<br>在这里核对歌词与播放时间。</div>'}</section></div>`; }
+function song(){const lastLine=d.lines[d.lines.length-1],hasOutro=lastLine&&Number.isFinite(lastLine.end)&&lastLine.end<M.songDuration(d)-0.05;return preparationHead('歌曲准备','')+steps('song')+lyricReviewPanel()+songReplacementUndo()+pendingSongCard()+`<div class="two-col song-preparation"><section class="panel">${songPreparation()}</section><section class="panel"><div class="sectionhead"><h2>${d.wholeTrack?'歌曲与时间轴':'歌词与时间轴'}</h2>${chosenSong?B(d.wholeTrack?'手动编辑歌词':'校正歌词','correct','small'):''}</div>${chosenSong?player()+`<div class="lyriclist">${d.lines.map((l,i)=>`<div class="lyricrow" data-lyric="${i}"><span class="time">${time(l.time)}</span><span class="text">${E(l.text)}</span>${B('▶','line-play','small flat',`data-line="${i}" aria-label="演示第 ${i+1} 行播放"`)}</div>`).join('')}${hasOutro?`<div class="lyricrow lyricrow-outro"><span class="time">${time(lastLine.end)}</span><span class="text">纯音乐尾奏（无歌词 · 至 ${time(M.songDuration(d))}）</span></div>`:''}</div>`:'<div class="empty">上传歌曲、从曲库选歌或创作新歌后，<br>可在这里试听和编辑时间轴。</div>'}</section></div>`; }
 function typePage(){
   const selected=M.selectedStageIds(d),subtitles={hunter:'听词与组句',mover:'动作与节拍',echo:'遮词补唱',studio:'分组演唱'};
   return preparationHead('选择活动','')+steps('type')+`<section class="panel activity-selection-panel" aria-labelledby="activity-selection-title"><div class="sectionhead"><div><h2 id="activity-selection-title">选择本课活动</h2></div><div class="row"><span class="activity-selection-count" role="status">已选 ${selected.length} 项</span>${B(selected.length===M.stages.length?'取消全选':'全选','select-all-activities','small flat')}</div></div><fieldset class="activity-selection-list"><legend class="sr-only">本课活动，可多选</legend>${M.stages.map(s=>`<article class="activity-option ${selected.includes(s.id)?'is-selected':''}"><header class="activity-option-heading"><div><h3 id="activity-name-${s.id}">${s.name}</h3><span class="activity-subtitle">${subtitles[s.id]}</span></div><label class="activity-include"><input type="checkbox" data-change="activity-selection" value="${s.id}" ${selected.includes(s.id)?'checked':''} aria-labelledby="activity-name-${s.id}" aria-describedby="activity-intro-${s.id}"><span>加入本课</span></label></header><button type="button" class="activity-scene-trigger" data-action="activity-demo" data-stage="${s.id}" aria-label="播放${s.name}演示">${window.WBActivityDemo.thumbnail(s.id,{character:M.moverCharacter(d)})}</button><p class="activity-intro" id="activity-intro-${s.id}">${s.purpose}</p></article>`).join('')}</fieldset><div class="activity-selection-summary" role="status">${selected.length?`<strong>本课顺序</strong><ol aria-label="本课活动顺序">${selected.map(id=>`<li>${E(S(id).name)}</li>`).join('')}</ol>`:'<p class="field-error">请选择至少一个活动，再进入编辑。</p>'}</div></section>`;
@@ -6906,7 +6912,7 @@ function moverEditor(){
     const key=type==='action'?'actions':'instruments',label=type==='action'?'动作':'乐器',choices=type==='action'?M.arrangementActionIds(d):library[key],managing=moverLibraryOpen===key;
     return `<section class="mover-palette-section" id="mover-palette-${key}" role="tabpanel" aria-labelledby="mover-palette-tab-${type}" ${paletteType===type?'':'hidden'}>${type==='action'?characterControl:''}${managing?section(key):`<div class="mover-prep-choices resource-library-grid" role="group" aria-label="${label}素材，点击看大图，拖到歌词行添加">${choices.map(value=>{const name=type==='action'?actionName(value):value;return `<div class="mover-prep-choice">${B(`${type==='action'?roleImage(character,value):instrumentImage(value)}<span class="resource-card-name">${E(name)}</span>`,'mover-asset-open','image-card mover-source-card resource-library-card',`data-mover-source data-name="${E(name)}" data-row="${row}" data-type="${type}" data-value="${E(value)}" data-kind="${type}" data-character="${character}" aria-haspopup="dialog" aria-label="查看${label}：${E(name)}" title="点击看大图，拖到歌词行添加" ${d.lines[row]?'':'disabled'}`)}${type==='instrument'?B('+ 添加','repeat-instrument','small',`data-value="${E(value)}" data-row="${row}" aria-label="为第 ${row+1} 句添加${E(value)}"`):''}</div>`;}).join('')||`<div class="mover-picker-empty"><p>本课还没有${label}。</p>${B('添加'+label,'mover-library-manage','small',`data-type="${key}"`)}</div>`}</div>`}${previousMoverLibrary?.type===key?`<div class="mover-manager-undo">${B('撤销'+E(previousMoverLibrary.label),'mover-library-undo','small flat')}</div>`:''}</section>`;
   };
-  return `<div class="mover-workspace ${d.mode==='full'?'full-activity':''}" data-mover-workspace><div class="mover-prep-layout"><section class="mover-lyrics-reference lyric-score" id="mover-lyrics" aria-labelledby="mover-score-heading"><header class="mover-score-header lyric-score-header" tabindex="-1"><h2 id="mover-score-heading">歌词与动作</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title="整首歌曲使用同一对动作，每句按 1、2、1、2 排列"')}</div></header><ol class="lyric-score-lines" data-mover-scroll="lyrics">${d.lines.map((l,i)=>{
+  return `<div class="mover-workspace ${d.mode==='full'?'full-activity':''}" data-mover-workspace><div class="mover-prep-layout"><section class="mover-lyrics-reference lyric-score" id="mover-lyrics" aria-labelledby="mover-score-heading"><header class="mover-score-header lyric-score-header" tabindex="-1"><h2 id="mover-score-heading">${d.wholeTrack?'整曲动作 · 四拍循环':'歌词与动作'}</h2><div class="beat-tools">${beatArrangementUndo?.draft===d && JSON.stringify(d.placements)===beatArrangementUndo.after?B('撤销编排','undo-beat-slots','small flat'):''}${B('一键添加动作','fill-beat-slots','small primary',(d.lines.length?'':'disabled ')+'title="整首歌曲使用同一对动作，每句按 1、2、1、2 排列"')}</div></header><ol class="lyric-score-lines" data-mover-scroll="lyrics">${d.lines.map((l,i)=>{
     const placement=placements[i];
     const slot=type=>{
       const values=placement[type==='action'?'actions':'instruments'],label=type==='action'?'动作':'乐器',empty=type==='action'?'自由动作':'无乐器';
@@ -6959,7 +6965,7 @@ function fillBeatSlots() {
   M.arrangeSongActions(d);
   beatArrangementUndo = {draft:d, previous, after:JSON.stringify(d.placements)};
   mark(); refreshMoverWorkspace();
-  toast('已为 ' + d.lines.length + ' 行歌词编排动作', true);
+  toast(d.wholeTrack ? '已为整首歌曲编排循环动作' : '已为 ' + d.lines.length + ' 行歌词编排动作', true);
 }
 function beatSlotEditor(row) {
   const character=M.moverCharacter(d);
@@ -7018,7 +7024,8 @@ function syncBeatCircles(){
   if (!classroom || stage !== 'mover') return;
   const row = moverClassView === 'arrange' ? moverClassRow : currentLyricIndex();
   const start = d.lines[row]?.time || 0, end = d.lines[row]?.end ?? d.lines[row+1]?.time ?? M.songDuration(d);
-  const beat = playing && playSeconds >= start && playSeconds < end ? Math.floor(4*(playSeconds-start)/(end-start)) : -1;
+  const beatSeconds = d.wholeTrack ? 1 : (end - start) / 4;
+  const beat = playing && playSeconds >= start && playSeconds < end ? Math.floor((playSeconds - start) / beatSeconds) % 4 : -1;
   const next = beat < 0 ? null : app.querySelector('[data-beat-row="'+row+'"] [data-beat-circle="'+beat+'"]');
   const previous = app.querySelector('[data-beat-circle].on');
   if (previous === next) return;
@@ -7332,7 +7339,7 @@ function starlightCasePreview(draft) {
     ? {src:line.audio.src, start:0, end:null} : window.WBLyricAudio.excerpt(draft, {line:i}));
   return {
     title:draft.title, name:draft.activityName || draft.title, duration:M.songDuration(draft), lines, questions, actions, instruments, tracks, clips,
-    beatScore:{count:draft.beatCount,bpm:draft.bpm,rows:draft.lines.map((line,i)=>({start:line.time,end:line.end??draft.lines[i+1]?.time??M.songDuration(draft),slots:M.beatSlots(draft,i)}))},
+    beatScore:{count:draft.beatCount,bpm:draft.bpm,wholeTrack:!!draft.wholeTrack,rows:draft.lines.map((line,i)=>({start:line.time,end:line.end??draft.lines[i+1]?.time??M.songDuration(draft),slots:M.beatSlots(draft,i)}))},
     state:{composer, echo:{masks, firstLetter:true, mode:'prepare', current:0}, star:{roles, assignments, current:0, mirror:true, source:'teacher'}},
     playLine(row, callbacks) {
       const player = window.WBLyricAudio.createPlayer({onChange:({status, error}) => {
@@ -7434,7 +7441,7 @@ function openStarlightPreview(data){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
     if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
     const route='composer';
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','ae14de71808c1f78');
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','247f09bd567ca667');
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
@@ -7592,7 +7599,7 @@ case 'home-tab':homeTab=el.dataset.tab;homeStatus='all';filter='all';homeFilters
 case 'home-clear':homeStatus='all';filter='all';homeFilters={age:'',level:''};render();break;
 case 'home-filters':openHomeFilters();break;
 case 'apply-home-filters':homeFilters={age:document.getElementById('home-age').value,level:document.getElementById('home-level').value};dialog.close();render();break;
-case 'home-guide':modal('旋律舞者','<p>选择或上传歌曲，按歌词为每句安排四拍动作，添加乐器后即可预览和授课。</p>',B('知道了','close','primary'));break;
+case 'home-guide':modal('旋律舞者','<p>上传歌曲后，可让四拍动作整曲循环，也可手动添加歌词和时间点，分段编排动作与乐器。</p>',B('知道了','close','primary'));break;
 case 'entry-detail':openEntryDetail(el.dataset.entry,el.dataset.source);break;
 case 'entry-edit':{const data=entryData(el.dataset.entry,el.dataset.source);if(data)openActivity(data);break;}
 case 'delete-case':void caseLibrary?.remove(el.dataset.entry).then(ok=>{if(ok)render();}).catch(error=>toast(error.message));break;
@@ -7919,9 +7926,28 @@ case 'exit-class':if(recordingGuard('force-exit'))break;exitClass();break;
 case 'force-exit':stopRecording();if(!recSaved)recState='idle';dialog.close();exitClass();break;
 }}
 function notesDialogClose(){dialog.close();}
-function resetSongPlayback(){moverPrepDrag?.cancel();previousMoverLibrary=null;moverLibraryPicker=null;moverLibraryOpen=false;finishSingerDrag();singerInlineRow=null;moverPicker=null;moverCharacterOpen=false;stopRecording();playing=false;playSeconds=0;stopQuestionAudio();qIndex=0;selectedRow=0;selectedCharacter=M.moverCharacter(d);previousMoverCharacter=null;previousMasks=null;revealed=false;recState='idle';recSeconds=0;recPlayback=false;recSaved=false;}
+function resetSongPlayback(){if(d.uploadedSong&&!d.media?.backing)track='vocal';moverPrepDrag?.cancel();previousMoverLibrary=null;moverLibraryPicker=null;moverLibraryOpen=false;finishSingerDrag();singerInlineRow=null;moverPicker=null;moverCharacterOpen=false;stopRecording();playing=false;playSeconds=0;stopQuestionAudio();qIndex=0;selectedRow=0;selectedCharacter=M.moverCharacter(d);previousMoverCharacter=null;previousMasks=null;revealed=false;recState='idle';recSeconds=0;recPlayback=false;recSaved=false;}
 function startNew(){reviewReturn=null;clearTimeout(autoSaveTimer);baseline=null;saveState='saved';libraryError='';d=M.createDraft();d.activityId=crypto.randomUUID();d.song=null;M.setSelectedStages(d,['mover']);stage='mover';chosenSong=false;dirty=false;resetSongPlayback();move('song');}
-function chooseSong(id){const previous=d,mode=d.mode,previousStage=d.stage,creationDraft=d.creationDraft,generatedPreview=d.generatedPreview;const entry=musicLibrary.get(id);let song;try{song=entry?musicServices.libraryMusic(M,previous,entry):M.createDraft(id);}catch(e){toast(e.message);return;}d=L.replaceSong(previous,song);if(entry?.vocal_url&&entry.id===id&&entry.lyrics?.[0]?.start!=null)d.uploadedSong=true;if(previous._publication)d._publication=clone(previous._publication);if(previous._history)d._history=clone(previous._history);d.mode=mode;d.stage=previousStage;if(creationDraft)d.creationDraft=clone(creationDraft);if(generatedPreview)d.generatedPreview=clone(generatedPreview);chosenSong=true;mark();resetSongPlayback();render();}
+function chooseSong(id){
+  const previous=d,entry=musicLibrary.get(id);
+  let song;
+  try{
+    // The arrangement editor needs a timeline row, even for instrumental audio.
+    // This single row spans the original file and can be edited manually.
+    const source=entry?.wholeTrack
+      ? {...entry,lyrics:[{text:'整首歌曲',start:0,end:entry.duration}]}
+      : entry;
+    song=source?musicServices.libraryMusic(M,previous,source):M.createDraft(id);
+  }catch(e){toast(e.message);return;}
+  d=L.replaceSong(previous,song);
+  if(entry?.wholeTrack){d.uploadedSong=true;d.wholeTrack=true;}
+  if(previous._publication)d._publication=clone(previous._publication);
+  if(previous._history)d._history=clone(previous._history);
+  d.mode=previous.mode;d.stage=previous.stage;
+  if(previous.creationDraft)d.creationDraft=clone(previous.creationDraft);
+  if(previous.generatedPreview)d.generatedPreview=clone(previous.generatedPreview);
+  chosenSong=true;mark();resetSongPlayback();render();
+}
 function finishStage(){rememberClassPosition();stopQuestionAudio();playing=false;playSeconds=0;resetAnswer();revealed=false;magic=false;const selected=M.selectedStageIds(d),next=selected[selected.indexOf(stage)+1];if(next)stage=next;else complete=true;qIndex=0;render();window.scrollTo(0,0);persistClassSession();}
 function exitClass(skipSave=false){
   if(!skipSave&&!persistClassSession()){modal('课堂进度尚未保存','<p>可以留在课堂重试，或退出并放弃尚未保存的继续点。</p>',B('返回课堂','close')+B('重试并返回','retry-class-exit','primary')+B('放弃本次进度并返回','discard-class-exit','flat'));return;}playing=false;stopQuestionAudio();stopRecording();

@@ -5,7 +5,7 @@ function fillBeatSlots() {
   M.arrangeSongActions(d);
   beatArrangementUndo = {draft:d, previous, after:JSON.stringify(d.placements)};
   mark(); refreshMoverWorkspace();
-  toast('已为 ' + d.lines.length + ' 行歌词编排动作', true);
+  toast(d.wholeTrack ? '已为整首歌曲编排循环动作' : '已为 ' + d.lines.length + ' 行歌词编排动作', true);
 }
 function beatSlotEditor(row) {
   const character=M.moverCharacter(d);
@@ -64,7 +64,8 @@ function syncBeatCircles(){
   if (!classroom || stage !== 'mover') return;
   const row = moverClassView === 'arrange' ? moverClassRow : currentLyricIndex();
   const start = d.lines[row]?.time || 0, end = d.lines[row]?.end ?? d.lines[row+1]?.time ?? M.songDuration(d);
-  const beat = playing && playSeconds >= start && playSeconds < end ? Math.floor(4*(playSeconds-start)/(end-start)) : -1;
+  const beatSeconds = d.wholeTrack ? 1 : (end - start) / 4;
+  const beat = playing && playSeconds >= start && playSeconds < end ? Math.floor((playSeconds - start) / beatSeconds) % 4 : -1;
   const next = beat < 0 ? null : app.querySelector('[data-beat-row="'+row+'"] [data-beat-circle="'+beat+'"]');
   const previous = app.querySelector('[data-beat-circle].on');
   if (previous === next) return;

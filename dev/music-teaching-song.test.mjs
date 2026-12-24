@@ -473,3 +473,35 @@ test('music library loads in parallel, covers use session cache, and temporary d
   const workbenchApi = readFileSync(new URL('../public/workbench-v6/workbench-api.js', import.meta.url), 'utf8');
   assert.match(workbenchApi, /wb-activity-cover-cache-v1/);
 });
+
+test('a long instrumental upload stays in one editable row, and manual timing restores per-line actions', () => {
+  const original = model.createDraft();
+  original.song = null;
+  original.activityId = 'upload-test';
+  model.setSelectedStages(original, ['mover']);
+  const entry = { id:'my-recording', name:'My recording', duration:376.5,
+    wholeTrack:true, vocal_url:'/uploads/music-audio/recording.wav' };
+  const context = vm.createContext({ window:{}, M:model, L:library, d:original, musicLibrary:new Map([[entry.id,entry]]),
+    mark(){}, resetSongPlayback(){}, render(){}, toast(message){assert.fail(message);} });
+  vm.runInContext(readFileSync(new URL('../public/workbench-v6/song-music-backend.js', import.meta.url), 'utf8'), context);
+  context.musicServices = context.window.WBSongMusicBackend;
+  const app = scripts.get('app.js');
+  vm.runInContext(app.slice(app.indexOf('function chooseSong('), app.indexOf('function finishStage(')), context);
+  context.chooseSong(entry.id);
+  const draft = context.d;
+  assert.equal(draft.uploadedSong, true);
+  assert.equal(draft.wholeTrack, true);
+  assert.equal(draft.media.vocal.src, entry.vocal_url);
+  assert.equal(model.songDuration(draft), entry.duration);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft.lines)), [{ text:'整首歌曲', time:0, end:376.5 }]);
+  assert.equal(draft.placements.length, 1);
+  assert.equal(model.upgradeDraft(JSON.parse(JSON.stringify(draft))).wholeTrack, true);
+  const updated = model.applyLyricCorrection(draft, [
+    { time:0, text:'Start', _sourceIndex:0 }, { time:321, text:'Finish', _sourceIndex:null },
+  ]);
+  assert.equal(updated.wholeTrack, undefined);
+  assert.equal(updated.uploadedSong, true);
+  assert.equal(updated.placements.length, 2);
+  assert.equal(updated.lines[1].time, 321);
+  assert.equal(model.songDuration(updated), entry.duration);
+});

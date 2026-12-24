@@ -43,60 +43,63 @@ test('guess narration distinguishes Edi and Poppy even with only one English voi
   assert.equal(heard.length,3);
 });
 
-function songUpload(rate, renderedRate=16000) {
-  const original = {size:128, name:'test.wav', arrayBuffer:async()=>new ArrayBuffer(128)};
-  const decoded = {sampleRate:rate, length:rate/2, duration:0.5, numberOfChannels:2,
-    getChannelData:index => new Float32Array(rate/2).fill(index ? 0.25 : 0.75)};
-  const calls = [];
-  class AudioContext {
-    constructor(channels, frames, sampleRate) {
-      calls.push([channels,frames,sampleRate]);
-      this.frames=frames;
+function songUpload(duration, options = {}) {
+  const file = { size: options.size ?? 1234567, name:'Class recording.wav' };
+  const calls = [], progress = [], revoked = [], controller = new AbortController();
+  class Audio {
+    set src(url) {
+      assert.equal(url, 'blob:test');
+      assert.equal(this.preload, 'metadata');
+      this.duration = duration;
+      if (options.cancel) controller.abort();
+      else if (options.broken) this.onerror();
+      else this.onloadedmetadata();
     }
-    async decodeAudioData() { return decoded; }
-    createBufferSource() {
-      return this.source={connect(){}, start(){this.started=true;}};
-    }
-    async startRendering() {
-      assert.equal(this.source.buffer,decoded);
-      assert.equal(this.source.started,true);
-      return {sampleRate:renderedRate, length:this.frames, duration:this.frames/renderedRate,
-        numberOfChannels:1, getChannelData:()=>new Float32Array(this.frames).fill(0.5)};
-    }
+    removeAttribute(key) { assert.equal(key, 'src'); }
+    load() {}
   }
   const api = {
-    async request(path,{body}) {
-      assert.equal(path,'/api/ai/transcribe-song');
-      api.wav = Buffer.from(await body.get('audio').arrayBuffer());
-      return {data:[{start:0,end:0.5,text:'Hello'}]};
+    async request() { assert.fail('Uploads must not call transcription or lyric services'); },
+    async upload(original, folder, { signal }) {
+      assert.equal(original, file);
+      assert.equal(signal, controller.signal);
+      calls.push(folder);
+      return '/uploads/movie.wav';
     },
-    async upload(file) { assert.equal(file,original); return '/original.wav'; }
   };
-  const scope=vm.createContext({OfflineAudioContext:AudioContext, FormData, Blob, crypto, WBWorkbenchApi:api});
+  const scope = vm.createContext({ Audio, crypto, WBWorkbenchApi:api, URL:{
+    createObjectURL(value) { assert.equal(value, file); return 'blob:test'; },
+    revokeObjectURL(url) { revoked.push(url); },
+  }});
   scope.window=scope;
-  vm.runInContext(source('public/workbench-v6/song-upload.js'),scope);
-  return {api, calls, run:()=>scope.WBTranscribeSong(original,new AbortController().signal,()=>{})};
+  vm.runInContext(source('public/workbench-v6/song-upload.js'), scope);
+  return { calls, revoked, progress, run:()=>scope.WBUploadSong(file,controller.signal,text=>progress.push(text)) };
 }
 
-for (const rate of [16000,44100,48000]) {
-  test('song upload uses 16 kHz mono and preserves duration for '+rate+' Hz decoder output', async () => {
-    const {api,calls,run} = songUpload(rate);
-    const song = await run();
-    assert.equal(song.duration,0.5);
-    assert.equal(song.vocal_url,'/original.wav');
-    assert.equal(calls.length,rate===16000 ? 1 : 2);
-    if (rate!==16000) assert.deepEqual(calls[1],[1,8000,16000]);
-    assert.equal(api.wav.readUInt16LE(22),1);
-    assert.equal(api.wav.readUInt32LE(24),16000);
-    assert.equal(api.wav.readUInt32LE(28),32000);
-    assert.equal(api.wav.readUInt32LE(40),16000);
-    assert.equal(api.wav.length,16044);
-    assert.equal(api.wav.readInt16LE(44),16383);
-  });
-}
+test('short and long recordings upload unchanged without lyrics, resampling or a 5-minute cutoff', async () => {
+  for (const seconds of [4.25, 300, 300.1, 617.75, 7200]) {
+    const attempt = songUpload(seconds);
+    const entry = await attempt.run();
+    assert.equal(entry.duration, seconds);
+    assert.equal(entry.name, 'Class recording');
+    assert.equal(entry.wholeTrack, true);
+    assert.equal(entry.lyrics, undefined);
+    assert.equal(entry.vocal_url, '/uploads/movie.wav');
+    assert.deepEqual(attempt.calls, ['music-audio']);
+    assert.deepEqual(attempt.revoked, ['blob:test']);
+    assert.doesNotMatch(attempt.progress.join(''), /识别|切句|转写/);
+  }
+});
 
-test('a failed song resample never uploads mislabeled audio', async () => {
-  const {api,run}=songUpload(44100,44100);
-  await assert.rejects(run,/采样率转换失败/);
-  assert.equal(api.wav,undefined);
+test('invalid or cancelled uploads release the metadata URL, and the upload file size limit still applies', async () => {
+  for (const [seconds,opts,reason] of [[0,{},/时长/], [Infinity,{},/时长/], [123,{broken:true},/读取歌曲/], [330,{cancel:true},/abort/i]]) {
+    const attempt = songUpload(seconds, opts);
+    await assert.rejects(attempt.run, reason);
+    assert.deepEqual(attempt.calls, []);
+    assert.deepEqual(attempt.revoked, ['blob:test']);
+  }
+  const large = songUpload(120, {size:50*1024*1024+1});
+  await assert.rejects(large.run, /50 MB/);
+  assert.deepEqual(large.calls, []);
+  assert.deepEqual(large.revoked, []);
 });

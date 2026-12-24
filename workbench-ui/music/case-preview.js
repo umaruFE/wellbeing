@@ -59,7 +59,7 @@ function starlightCasePreview(draft) {
     ? {src:line.audio.src, start:0, end:null} : window.WBLyricAudio.excerpt(draft, {line:i}));
   return {
     title:draft.title, name:draft.activityName || draft.title, duration:M.songDuration(draft), lines, questions, actions, instruments, tracks, clips,
-    beatScore:{count:draft.beatCount,bpm:draft.bpm,rows:draft.lines.map((line,i)=>({start:line.time,end:line.end??draft.lines[i+1]?.time??M.songDuration(draft),slots:M.beatSlots(draft,i)}))},
+    beatScore:{count:draft.beatCount,bpm:draft.bpm,wholeTrack:!!draft.wholeTrack,rows:draft.lines.map((line,i)=>({start:line.time,end:line.end??draft.lines[i+1]?.time??M.songDuration(draft),slots:M.beatSlots(draft,i)}))},
     state:{composer, echo:{masks, firstLetter:true, mode:'prepare', current:0}, star:{roles, assignments, current:0, mirror:true, source:'teacher'}},
     playLine(row, callbacks) {
       const player = window.WBLyricAudio.createPlayer({onChange:({status, error}) => {
@@ -161,7 +161,7 @@ function openStarlightPreview(data){
     cleanupFrame();loading.hidden=false;error.hidden=true;frame.hidden=true;clearTimeout(timeout);
     if(teaching)frame.starlightCase.resumeState=resumeStarlightGame(frame.starlightCase,data);
     const route='composer';
-    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','ae14de71808c1f78');
+    const url=new URL('starlight-preview.html',document.baseURI);if(frame.starlightCase)url.searchParams.set('case','1');url.searchParams.set('route',route||'map');url.searchParams.set('stages',selected.map(id=>gameRoutes[id]).join(','));url.searchParams.set('previewToken',token);url.searchParams.set('v','247f09bd567ca667');
     // A fresh document is a fresh preview, including after retry.
     url.searchParams.set('run',crypto.randomUUID());frame.src=url.href;timeout=setTimeout(failed,12000);
   }
