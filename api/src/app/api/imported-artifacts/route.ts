@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { collection, json, fail, uuid } from '@/lib/teacher-collections';
+import { maxHtmlBytes as maxSize, receiveHtmlPart } from '@/lib/artifact-upload';
 
-const maxSize = 100 * 1024 * 1024;
 const tooLarge = () => fail('HTML 文件不能超过 100 MB。', 413);
 
 // Allow complete documents and runnable HTML fragments, including leading comments.
@@ -46,14 +46,23 @@ const handle = collection('artifact', async (request, client, user) => {
 
   if (Number(request.headers.get('content-length')) > maxSize + 1024 * 1024) return tooLarge();
   const form = await request.formData().catch(() => null);
-  const file = form?.get('file');
-  if (!file || typeof file === 'string' || !/\.html?$/i.test(file.name)) return fail('请选择 .html 或 .htm 文件。');
+  const file = form?.get('part') ?? form?.get('file');
+  if (!form || !file || typeof file === 'string' || !/\.html?$/i.test(file.name)) return fail('请选择 .html 或 .htm 文件。');
   if (file.size > maxSize) return tooLarge();
   if (!file.size) return fail('请选择非空 HTML 文件。');
 
+  let bytes: ArrayBuffer | Buffer;
+  if (form.has('part')) {
+    const result = await receiveHtmlPart(form, file, user.id);
+    if (result.error) return fail(result.error);
+    if (!result.bytes) return json({ uploadId:result.uploadId, received:result.received });
+    bytes = result.bytes;
+  } else {
+    bytes = await file.arrayBuffer();
+  }
   let value: string;
   try {
-    value = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+    value = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     return fail('请使用 UTF-8 编码的 HTML 文件。');
   }
@@ -61,7 +70,7 @@ const handle = collection('artifact', async (request, client, user) => {
 
   const id = randomUUID();
   const title = (file.name.replace(/\.html?$/i, '').trim() || '未命名作品').slice(0, 120);
-  const metadata = { type: 'html', filename: file.name, size: file.size };
+  const metadata = { type: 'html', filename: file.name, size: bytes.byteLength };
   // Keep the list query independent of the size of embedded media.
   const { rows } = await client.query(`INSERT INTO teacher_collections(id,owner_id,kind,title,content)
     VALUES($1,$2,'artifact',$3,$4) RETURNING updated_at`, [id, user.id, title, metadata]);

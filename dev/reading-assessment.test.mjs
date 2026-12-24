@@ -6,7 +6,40 @@ import test from 'node:test';
 const ts = createRequire(new URL('../api/package.json', import.meta.url))('typescript');
 const source = readFileSync(new URL('../api/src/lib/experience/reading-assessment.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { assessRecording } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+const { assessRecording, transcribeRecording } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+
+test('an empty webhook response retries only the requested clip, with a single retry limit', async t => {
+  const original = process.env.N8N_API_KEY;
+  process.env.N8N_API_KEY = 'test';
+  t.after(() => {
+    if (original === undefined) delete process.env.N8N_API_KEY;
+    else process.env.N8N_API_KEY = original;
+  });
+  const calls = [];
+  const signal = new AbortController().signal;
+  let retries = 0;
+  const retry = async () => { retries++; };
+  const responses = [
+    new Response(''), Response.json({ segments:[{text:'Test',start:0,end:1}] }),
+    new Response(''), new Response(''), Response.json({ transcript:'',segments:[] }),
+    new Response(''), new Response(''), new Response('',{status:403}),
+  ];
+  t.mock.method(console,'error',()=>{});
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    calls.push(JSON.parse(options.body).audio);
+    return responses.shift();
+  });
+  const success = await transcribeRecording('first',signal,retry);
+  assert.equal(success.segments[0].text,'Test');
+  await assert.rejects(transcribeRecording('offline',signal,retry),{status:502});
+  assert.deepEqual((await transcribeRecording('silence',signal,retry)).segments,[]);
+  await assert.rejects(transcribeRecording('reading',signal),{status:502});
+  assert.equal(retries,2);
+  const cancelled = new AbortController();
+  await assert.rejects(transcribeRecording('cancel',cancelled.signal,async () => cancelled.abort()),{name:'AbortError'});
+  await assert.rejects(transcribeRecording('denied',signal,retry),{status:503,retryable:false});
+  assert.deepEqual(calls,['first','first','offline','offline','silence','reading','cancel','denied']);
+});
 
 test('transcript is independent of the target and DeepSeek receives objective metrics', async t => {
   const originalKey = process.env.N8N_API_KEY;

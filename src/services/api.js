@@ -7,13 +7,9 @@ const API_BASE_URL = '';
 // 获取认证token并添加到请求头
 function getAuthHeaders() {
   const token = localStorage.getItem('token');
-  console.log('getAuthHeaders - token from localStorage:', token ? token.substring(0, 30) + '...' : 'null');
   const headers = { 'Content-Type': 'application/json' };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
-    console.log('getAuthHeaders - Authorization header set');
-  } else {
-    console.log('getAuthHeaders - No token found');
   }
   return headers;
 }
@@ -45,7 +41,8 @@ class ApiService {
       try {
         data = responseText ? JSON.parse(responseText) : {};
       } catch {
-        data = { error: response.status >= 500 ? '服务器错误，请稍后重试' : '接口返回了无效响应' };
+        if (response.status === 413) throw Error('上传内容超过服务器单次请求的大小限制（413）。');
+        throw Error(response.status >= 500 ? '服务器错误，请稍后重试' : `接口未返回有效数据（HTTP ${response.status}）。`);
       }
 
       if (!response.ok) {

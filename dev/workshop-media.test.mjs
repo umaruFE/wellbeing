@@ -29,10 +29,15 @@ test('guess narration distinguishes Edi and Poppy even with only one English voi
     speechSynthesis:{getVoices:()=>voices, speak:utterance=>heard.push(utterance)},
     SpeechSynthesisUtterance:class {constructor(text){this.text=text;}}});
   context.window=context;
+  vm.runInContext(page.slice(page.indexOf('function guessQuestion('),page.indexOf('function guessBubble(')),context);
   vm.runInContext(page.slice(page.indexOf('function speakGuess('),page.indexOf('function speakWord(')),context);
   context.speakGuess('Edi','rabbit');
   context.speakGuess('Poppy','cat');
-  assert.equal(heard[0].text,'rabbit');
+  assert.equal(heard[0].text,'Is it a rabbit?');
+  assert.equal(heard[1].text,'Is it a cat?');
+  for (const [guess, expected] of [['pen','Is it a pen?'],['apple','Is it an apple?'],['an orange','Is it an orange?'],['water','Is it water?'],['shoes','Are they shoes?'],['unicorn','Is it a unicorn?']]) {
+    assert.equal(context.guessQuestion(guess),expected);
+  }
   assert.equal(heard[1].voice.name,'Samantha');
   assert.equal(heard[0].voice.name,'Daniel');
   voices.pop();

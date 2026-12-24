@@ -4940,11 +4940,23 @@ function scheduleDrawingGuess(slot, state) {
     }
   }, delay);
 }
+function guessQuestion(guess) {
+  const word = String(guess || '').trim().replace(/[?!.,]+$/, '').trim();
+  if (!word) return '';
+  if (/^(is it|are (?:they|these))\s/i.test(word)) return word + '?';
+  if (/^(?:a|an|the|my|your|some|this|that|\d+)\s/i.test(word)) return 'Is it ' + word + '?';
+  const noun = word.split(/\s+/).pop().toLowerCase();
+  if (/^(?:water|milk|juice|coffee|tea|bread|rice|food|snow|rain|grass|sand|hair|music|cheese|fruit|money|ice|ice cream|paper|chocolate|soup|meat|spaghetti|popcorn|sunshine|furniture|traffic|air)$/i.test(word)) return 'Is it ' + word + '?';
+  if (/^(?:children|feet|teeth|mice|people|men|women)$/.test(noun) ||
+      (/s$/.test(noun) && !/(ss|us|is|as)$/.test(noun))) return 'Are they ' + word + '?';
+  const an = /^(?:honest|hour|[aeiou])/i.test(word) && !/^(?:uni(?:corn|form|vers)|one\b|euro)/i.test(word);
+  return 'Is it ' + (an ? 'an ' : 'a ') + word + '?';
+}
 function guessBubble(slot) {
   const s = liveDrawings.get(slot);
   if (s?.status === 'unavailable') return ['I can’t see the drawing right now.', 'Keep drawing and I’ll try again.'];
   if (s?.status === 'checked') return [s.guess, 'Different from the target word. Add another detail.'];
-  if (s?.guess) return ['Is it ' + s.guess + '?', 'Keep adding details.'];
+  if (s?.guess) return [guessQuestion(s.guess), 'Keep adding details.'];
   if (s?.status === 'thinking') return ['Let me look…', 'You can keep drawing.'];
   if (s?.status === 'unclear') return ['One more clue?', 'Add another detail for me.'];
   return ['Draw a picture!', 'I’ll guess as you draw.'];
@@ -5268,10 +5280,12 @@ function toggleSound() {
 }
 function speakGuess(name, guess) {
   if (!soundOn || document.hidden || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-  const u=new SpeechSynthesisUtterance(guess);
+  const sentence = guessQuestion(guess);
+  if (!sentence) return;
+  const u=new SpeechSynthesisUtterance(sentence);
   const voices=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));
   const poppy=name==='Poppy';
-  const lower=voices.find(v=>/daniel|alex|david|fred|aaron|male\b/i.test(v.name)) || voices[0];
+  const lower=voices.find(v=>/daniel|alex|david|fred|aaron|\bmale\b/i.test(v.name)) || voices[0];
   const brighter=voices.find(v=>v!==lower && /samantha|karen|moira|zira|victoria/i.test(v.name)) || voices.find(v=>v!==lower);
   const voice=poppy ? brighter || lower : lower;
   if(voice)u.voice=voice;

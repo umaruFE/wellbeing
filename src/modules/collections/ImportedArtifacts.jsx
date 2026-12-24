@@ -5,6 +5,29 @@ import './collections.css';
 
 const endpoint = '/api/imported-artifacts';
 const maxMB = 100;
+const partSize = 8 * 1024 * 1024;
+
+async function uploadHtml(file, progress) {
+  let uploadId = '';
+  for (let offset = 0; offset < file.size; offset += partSize) {
+    const body = new FormData();
+    const end = Math.min(offset + partSize, file.size);
+    if (file.size <= partSize) {
+      body.append('file', file);
+    } else {
+      body.append('part', file.slice(offset, end), file.name);
+      body.append('uploadId', uploadId);
+      body.append('offset', String(offset));
+      body.append('size', String(file.size));
+    }
+    const { data } = await api.request(endpoint, { method:'POST', body });
+    if (end === file.size && data?.id && data.size === file.size) return data;
+    if (!data?.uploadId || data.received !== end || (uploadId && uploadId !== data.uploadId)) break;
+    uploadId = data.uploadId;
+    progress(Math.floor(end / file.size * 100));
+  }
+  throw Error('文件尚未完整上传，请重新导入。');
+}
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 });
@@ -60,6 +83,7 @@ export function ImportedArtifacts() {
   const [player, setPlayer] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('loading');
+  const [progress, setProgress] = useState(0);
   useEffect(() => {
     let active = true;
     api.request(endpoint).then(({ data }) => {
@@ -83,9 +107,8 @@ export function ImportedArtifacts() {
     run('import', async () => {
       if (!/\.html?$/i.test(file.name)) throw Error('请选择 .html 或 .htm 文件。');
       if (!file.size || file.size > maxMB * 1024 * 1024) throw Error(`请选择 ${maxMB} MB 以内的非空 HTML 文件。`);
-      const body = new FormData();
-      body.append('file', file);
-      const { data } = await api.request(endpoint, { method: 'POST', body });
+      setProgress(0);
+      const data = await uploadHtml(file, setProgress);
       setEntries(prev => [data, ...prev]);
       setPlayer({ ...data, file });
     });
@@ -114,7 +137,7 @@ export function ImportedArtifacts() {
       <input hidden ref={picker} type="file" accept=".html,.htm" aria-label="选择 HTML 文件"
         onChange={e => { upload(e.target.files[0]); e.target.value = ''; }}/>
       <button data-wb-button="primary" disabled={!!busy} onClick={() => picker.current.click()}>
-        <Upload/>{busy === 'import' ? '导入中…' : '导入作品'}
+        <Upload/>{busy === 'import' ? (progress ? `导入中 ${progress}%` : '导入中…') : '导入作品'}
       </button>
     </header>
     {error && <p role="alert" className="wb-notice warning">{error}</p>}

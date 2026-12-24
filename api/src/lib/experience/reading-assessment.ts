@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 const defaultN8nBase = 'http://117.50.218.161:5678';
 
 export class ReadingServiceError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly retryable = false) { super(message); }
 }
 
 interface TranscriptSegment {
@@ -145,9 +145,25 @@ function clampFeedback(value: unknown) {
   return cut >= 15 ? sliced.slice(0, cut + 1) : sliced;
 }
 
-export async function transcribeRecording(base64: string, signal: AbortSignal) {
+export async function transcribeRecording(
+  base64: string, signal: AbortSignal, beforeRetry?: () => Promise<void>,
+) {
+  try {
+    return await requestTranscript(base64, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    const transient = error instanceof ReadingServiceError ? error.retryable
+      : error instanceof TypeError && error.message === 'fetch failed';
+    if (!transient || !beforeRetry) throw error;
+    await beforeRetry();
+    signal.throwIfAborted();
+    return requestTranscript(base64, signal);
+  }
+}
+
+async function requestTranscript(base64: string, signal: AbortSignal) {
   const n8nKey = process.env.N8N_API_KEY;
-  if (!n8nKey) throw new ReadingServiceError('云端语音评分尚未配置。', 503);
+  if (!n8nKey) throw new ReadingServiceError('语音识别服务尚未配置。', 503);
   const n8nBase = (process.env.N8N_API_BASE_URL || defaultN8nBase).replace(/\/$/, '');
   const speechToken = createHmac('sha256', n8nKey).update('wellbeing/speaking/webhook/v1').digest('hex');
 
@@ -160,12 +176,23 @@ export async function transcribeRecording(base64: string, signal: AbortSignal) {
     signal,
   });
   if (!asrRes.ok) {
-    const detail = await asrRes.text().catch(() => '');
-    console.error('[reading-assessment] Whisper transcribe error', asrRes.status, detail.slice(0, 400));
-    throw new ReadingServiceError('语音转写服务暂不可用。', 503);
+    await asrRes.body?.cancel().catch(() => {});
+    console.error('[reading-assessment] Whisper transcribe error', asrRes.status);
+    if (asrRes.status === 401 || asrRes.status === 403) {
+      throw new ReadingServiceError('语音识别服务鉴权失败，请联系管理员。', 503);
+    }
+    throw new ReadingServiceError('语音识别服务暂不可用。', 503,
+      asrRes.status >= 500 || asrRes.status === 408 || asrRes.status === 429);
   }
-  const asrData = await asrRes.json() as { transcript?: unknown; segments?: TranscriptSegment[]; duration?: number };
-  return asrData;
+  // A failed n8n execution can close the webhook with HTTP 200 and no JSON.
+  // This is different from a successful recognition with zero audible words.
+  try {
+    const data = await asrRes.json() as { transcript?: unknown; segments?: TranscriptSegment[]; duration?: number };
+    if (typeof data?.transcript === 'string' || Array.isArray(data?.segments)) return data;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  throw new ReadingServiceError('语音识别服务未返回有效结果。', 502, true);
 }
 
 export async function assessRecording(reference: string, base64: string, task: string, signal: AbortSignal) {

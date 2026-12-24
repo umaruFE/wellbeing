@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { transcribeRecording } from './experience/reading-assessment';
+import { setTimeout as delay } from 'node:timers/promises';
+import { ReadingServiceError, transcribeRecording } from './experience/reading-assessment';
 import { songSegments, transcribeSongPcm } from './experience/song-segments';
 import { uploadFile } from './fileUpload';
 import { musicRuntimeDirectory } from './musicBacking';
@@ -71,15 +72,25 @@ async function processSong(input: string, job: Job) {
   } else warnings.push('没有分离出可播放的伴奏。');
 
   signal.throwIfAborted();
-  result.message = '正在识别英文歌词并按原曲时间切分…';
+  const recognizing = '正在识别英文歌词并按原曲时间切分…';
+  result.message = recognizing;
   try {
-    result.lyrics = await transcribeSongPcm(createReadStream(path.join(dir, 'voice.pcm')), transcribeRecording, signal,
-      seconds => { result.processed = seconds; });
+    result.lyrics = await transcribeSongPcm(createReadStream(path.join(dir, 'voice.pcm')),
+      (audio, clipSignal) => {
+        result.message = recognizing;
+        return transcribeRecording(audio, clipSignal, async () => {
+          result.message = '歌词识别连接中断，正在重试当前片段…';
+          await delay(3000, undefined, { signal: clipSignal });
+        });
+      }, signal, seconds => { result.processed = seconds; });
     if (!result.lyrics.length) warnings.push('没有识别到英文歌词，可整曲使用或手动添加歌词。');
   } catch (error) {
     signal.throwIfAborted();
     console.error('[music-import] transcription failed', error instanceof Error ? error.message : '');
-    warnings.push('歌词识别服务暂不可用，未完成切句。');
+    const reason = error instanceof ReadingServiceError ? error.message
+      : error instanceof Error && error.name === 'TimeoutError' ? '歌词识别超时。'
+      : '歌词识别中断。';
+    warnings.push(reason + '未完成切句，请在识别服务恢复后重新上传。');
   }
   signal.throwIfAborted();
   result.warning = warnings.join('');

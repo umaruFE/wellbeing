@@ -37,7 +37,7 @@ test('continuous ink coalesces into the latest frame without cancelling the pend
   assert.equal(timers.size, 0);
   assert.equal(requests[0].signal.aborted, false);
   requests[0].resolve({guess:'triangle', confidence:.9}); await first;
-  assert.equal(ctx.guessBubble('solo')[0], 'Is it triangle?');
+  assert.equal(ctx.guessBubble('solo')[0], 'Is it a triangle?');
   assert.equal(timers.size, 1);
   const second = next();
   requests[1].resolve({guess:'a house', confidence:.9}); await second;
@@ -56,7 +56,7 @@ test('clearing one board invalidates its late result while the other board stays
   requests[1].resolve({guess:'star', confidence:.98});
   await Promise.all([blue, gold]);
   assert.deepEqual(scores, []);
-  assert.equal(ctx.guessBubble('gold')[0], 'Is it star?');
+  assert.equal(ctx.guessBubble('gold')[0], 'Is it a star?');
   assert.equal(ctx.guessBubble('blue')[0], 'Draw a picture!');
 });
 
