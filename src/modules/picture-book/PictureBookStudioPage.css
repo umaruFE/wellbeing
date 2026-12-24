@@ -46,6 +46,7 @@
 .pbv2-preview { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; min-width: 0; min-height: 180px; overflow: hidden; border: 1px solid var(--wb-border-soft); border-radius: var(--wb-control-radius); background: var(--wb-page); }
 .pbv2-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pbv2-placeholder, .pbv2-generating { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--wb-muted); font-size: 14px; line-height: 1.6; }
+.pbv2-lettering-hint { margin: 0; color: var(--wb-muted); font-size: 14px; line-height: 1.5; }
 .pbv2-production-body { display: grid; min-width: 0; gap: 16px; }
 .pbv2-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pbv2-card-actions label { position: relative; }

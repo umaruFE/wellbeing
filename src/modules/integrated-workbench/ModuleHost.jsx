@@ -33,12 +33,16 @@ export function IntegratedModuleHost() {
   const [visited, setVisited] = useState(() => active ? [active] : []);
   const [workLaunches, setWorkLaunches] = useState({});
   const params = new URLSearchParams(location.search);
-  // Keep the iframe URL stable when navigating away. An explicit work link
-  // opens a fresh account-scoped snapshot even if this module was visited.
-  if (active && params.get('work') && workLaunches[active]?.key !== location.key) {
-    const target = new URLSearchParams({ work: params.get('work') });
-    if (params.get('action') === 'teach') target.set('action', 'teach');
-    setWorkLaunches({ ...workLaunches, [active]: { key: location.key, search: '&' + target.toString() } });
+  // Sidebar entries always open the library. Work links still open a specific
+  // snapshot, and internal return links may resume a retained frame.
+  const fromMenu = active && location.state?.library === INTEGRATED_MODULES[active].path;
+  if (active && (fromMenu || params.get('work')) && workLaunches[active]?.key !== location.key) {
+    const target = new URLSearchParams();
+    if (!fromMenu) {
+      target.set('work', params.get('work'));
+      if (params.get('action') === 'teach') target.set('action', 'teach');
+    }
+    setWorkLaunches({ ...workLaunches, [active]: { key: location.key, search: fromMenu ? '' : '&' + target.toString() } });
   }
   const [status, setStatus] = useState({});
   const statusRef = useRef(status);
@@ -47,15 +51,6 @@ export function IntegratedModuleHost() {
   const [notice, setNotice] = useState('');
   const [yogaLeaveTarget, setYogaLeaveTarget] = useState(null);
   const frames = useRef({});
-  useEffect(() => {
-    function returnToList(event) {
-      if (active === 'speak' && event.detail?.path === INTEGRATED_MODULES.speak.path) {
-        frames.current.speak?.contentWindow?.WBReturnToLibrary?.();
-      }
-    }
-    window.addEventListener('wellbeing:nav-same-route', returnToList);
-    return () => window.removeEventListener('wellbeing:nav-same-route', returnToList);
-  }, [active]);
   const timers = useRef({});
   const [toolbar, setToolbar] = useState(null);
   const [expanded, setExpanded] = useState(null);
@@ -169,6 +164,7 @@ export function IntegratedModuleHost() {
 
   const blocker = useBlocker(useCallback(({ nextLocation }) => (
     !!active && (active !== moduleAtPath(nextLocation.pathname)
+      || nextLocation.state?.library === INTEGRATED_MODULES[active].path
       || new URLSearchParams(nextLocation.search).has('work'))
   ), [active]));
 
@@ -176,6 +172,14 @@ export function IntegratedModuleHost() {
     setYogaLeaveTarget(null);
     setNotice('');
     setModuleVisible(frames.current[active], false, window.location.origin);
+    if (blocker.location.state?.library) {
+      const target = moduleAtPath(blocker.location.pathname);
+      if (target) {
+        frames.current[target]?.contentWindow?.WBWebModule?.dispose();
+        setExpanded(null);
+        setToolbar(null);
+      }
+    }
     blocker.proceed();
   }, [active, blocker]);
 
@@ -306,7 +310,7 @@ export function IntegratedModuleHost() {
           <iframe
             key={`${id}-${attempt[id] || 0}-${workLaunches[id]?.key || ''}`}
             ref={node => attach(id, node)}
-            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261216a' : id === 'doodle' ? '&v=a6e26d877b85' : ''}${workLaunches[id]?.search || ''}`}
+            src={`/workbench-v6/${INTEGRATED_MODULES[id].entry}?embedded=1&scope=${scope}${id === 'music' || id === 'move-match' ? '&v=20261216a' : id === 'doodle' ? '&v=a6e26d877b85' : id === 'speak' ? '&v=20261224b' : ''}${workLaunches[id]?.search || ''}`}
             title={moduleTitle(id)}
             allow={id === 'move-match' ? "camera; fullscreen 'none'" : id === 'speak' ? "microphone; fullscreen 'none'" : "fullscreen 'none'"}
             onLoad={() => loaded(id)}

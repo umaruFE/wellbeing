@@ -191,23 +191,16 @@ function containsChinese(value: unknown): boolean {
 
 function normalizeImageDescription(
   value: unknown,
-  useEnglish: boolean,
-  pageText: unknown
+  useEnglish: boolean
 ): string {
   const description = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
   if (description && (useEnglish ? !containsChinese(description) : containsChinese(description))) {
     return description;
   }
 
-  const exactText = typeof pageText === 'string' && !containsChinese(pageText)
-    ? pageText.replace(/\s+/g, ' ').trim()
-    : '';
-  const permittedText = exactText;
-
-  if (useEnglish) {
-    return `A spacious guided picture-book activity page with clear choices, visible tools, and a child response area.${permittedText ? ` The only visible English text is: ${permittedText}.` : ' Do not show any text.'}`;
-  }
-  return `一页留白充足的儿童引导绘本活动画面，展示清晰的选择、可见的工具和孩子的操作留白区。${permittedText ? `画面只允许出现这些英文文字：${permittedText}。` : '画面中不出现任何文字。'}`;
+  return useEnglish
+    ? 'Children choosing art supplies beside an open drawing area.'
+    : '孩子在画纸旁挑选画具，画面留出创作空间。';
 }
 
 function limitEnglishWords(value: unknown, fallback: string): string {
@@ -288,12 +281,11 @@ export async function POST(request: NextRequest) {
         pageType: index === 0 ? 'cover' : index === pages.length - 1 ? 'back-cover' : normalizePageType(page.pageType),
         imageDescription: normalizeImageDescription(
           page.imageDescription,
-          useEnglish,
-          page.text
+          useEnglish
         ),
         imagePrompt: typeof page.imagePrompt === 'string' && page.imagePrompt.trim() && !containsChinese(page.imagePrompt)
           ? page.imagePrompt.trim()
-          : 'Create a spacious child-friendly guided activity page with clear visual choices and tools. Do not render labels, captions, annotations, speech bubbles, symbols that resemble writing, or any typography beyond the separately supplied exact page text.',
+          : '',
         visualWords: [],
         text: index === 0
           ? limitEnglishWords(ensureEnglishTitle(activityPlan?.storyTitleEn), 'My Picture Book')

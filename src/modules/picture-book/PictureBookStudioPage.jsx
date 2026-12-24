@@ -1,3 +1,4 @@
+import { defaultLettering, illustratedPage, illustrationPrompt, pageEnglish } from './illustrationPrompt.mjs';
 import ActivityCover from '../../components/ActivityCover';
 import { ContentTabPanel, ContentTabs, CreateButton, FilterChip, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import { AuthoringSteps } from '../../components/AuthoringSteps';
@@ -59,43 +60,6 @@ const initialActivityPlan = {
   recommendedPageCount: 0,
 };
 
-// 兜底常量：后端注册表（/api/prompts/frontend.*）不可用时使用；权威版本在
-// api/src/prompts/builtin.ts 与 Wiki 页面 wellbeing/prompts/frontend.*
-const FALLBACK_VISUAL_STYLE = [
-  'Oliver Jeffers-inspired loose watercolor washes with expressive black pen-and-ink sketch lines, warm, restrained, playful, and emotionally gentle.',
-  'Use an extremely low-saturation washed palette of gray-blue, dusty gray-pink, sage gray-green, muted gray-orange, pale gray-yellow, and soft gray-purple.',
-  'Let each page-specific image prompt determine the number of elements, layout, density, and composition.',
-  'Preserve creative-process traces: faint pencil construction lines, restrained watercolor splashes, and hand-drawn tool icons such as pencils or palettes.',
-  'Illustrations only. Leave every surface unlettered.',
-  'Use a flat light warm-beige textured drawing-paper background, no border, no frame, no open-book mockup, and no photographed book.',
-  'Use one consistent landscape page ratio.',
-  'Do not invent or display any words from the visual description or generation prompt.',
-].join(' ');
-
-const FALLBACK_NEGATIVE_PROMPT = 'Chinese characters, Chinese text, non-English text, unrequested words, extra letters, captions, annotations, speech bubbles, callouts, explanatory symbols, page numbers, borders, frames, open-book mockup, photographed book, saturated colors, neon colors, gibberish typography, pseudo-text, misspelled text, duplicated title, repeated text';
-
-function sanitizeNonVisibleVisualPrompt(value) {
-  let prompt = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!prompt) return '';
-
-  const colonIndex = prompt.indexOf(':');
-  const prefix = colonIndex >= 0 ? prompt.slice(0, colonIndex) : '';
-  if (colonIndex >= 0 && prefix.length <= 180 && /arrang|show|card|thumbnail|option|item|scene|visual/i.test(prefix)) {
-    prompt = prompt.slice(colonIndex + 1).trim();
-  }
-
-  return prompt
-    .replace(/\b(?:labelled|labeled)\s+[“”"'‘’]?([a-z][a-z-]*)[“”"'‘’]?/gi, 'representing $1 without written labels')
-    .replace(/\bunlabelled\b/gi, 'without written labels')
-    .replace(/\b(?:title|heading|caption)\s*:\s*[^.;]+[.;]?/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function getPageVisualPrompt(page) {
-  return sanitizeNonVisibleVisualPrompt(page?.imagePrompt || page?.imageDescription);
-}
-
 function toggleList(list, value) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
@@ -129,15 +93,12 @@ export function PictureBookStudioPage() {
   const savedContent = React.useRef(null);
 
   // 提示词统一从后端注册表拉取（Wiki 可覆盖），本地常量仅兜底
-  const [storybookPrompts, setStorybookPrompts] = React.useState({
-    visualStyle: FALLBACK_VISUAL_STYLE,
-    negative: FALLBACK_NEGATIVE_PROMPT,
-  });
+  const [storybookPrompts, setStorybookPrompts] = React.useState(defaultLettering);
   React.useEffect(() => {
     let alive = true;
     Promise.all([
-      getPromptTemplate('frontend.storybook-visual-style', FALLBACK_VISUAL_STYLE),
-      getPromptTemplate('frontend.storybook-negative', FALLBACK_NEGATIVE_PROMPT),
+      getPromptTemplate('frontend.storybook-lettered-style', defaultLettering.visualStyle),
+      getPromptTemplate('frontend.storybook-lettered-negative', defaultLettering.negative),
     ]).then(([visualStyle, negative]) => {
       if (alive) setStorybookPrompts({ visualStyle, negative });
     });
@@ -593,18 +554,13 @@ export function PictureBookStudioPage() {
     setPages((current) => current.filter((page) => page.id !== id).map((page, index) => ({ ...page, page: index + 1 })));
   };
 
-  // The B9 workflow typesets words into the bitmap. Keep text in the
-  // editable page and its presentation caption, independent of the image.
   const illustratePage = async (page) => {
-    const style = storybookPrompts.visualStyle.replace(/Use imperfect handwritten English typography[^.]*\./gi, '');
     const result = await apiService.request('/api/ai/generate-images', {
       method: 'POST',
       body: JSON.stringify({
         workflow_type: 'scene', count: 1, width: 1024, height: 576,
         title: t('pictureBook.pageAssetName', {page:page.page}),
-        prompt: [style, getPageVisualPrompt(page) || activityPlan.storyContent,
-          'Wordless illustration. Show the actions visually. All surfaces are blank. No writing or characters of any alphabet.'].join(' '),
-        negative_prompt: 'text, letters, words, typography, handwriting, signs, watermarks, ' + storybookPrompts.negative,
+        ...illustrationPrompt(page, storybookPrompts),
       }),
     });
     const task = result.tasks?.[0];
@@ -633,7 +589,7 @@ export function PictureBookStudioPage() {
       for (let offset = 0; offset < sourcePages.length; offset += 3) {
         results.push(...await Promise.allSettled(sourcePages.slice(offset,offset+3).map(async page => {
           const url = await illustratePage(page);
-          setPages(current => current.map(row => row.id === page.id ? {...row,imageUrl:url,status:'done',error:''} : row));
+          setPages(current => current.map(row => row.id === page.id ? illustratedPage(page, url) : row));
           return {pageNumber:page.page,url};
         })));
       }
@@ -649,8 +605,8 @@ export function PictureBookStudioPage() {
       });
       const finalPages = sourcePages.map((page) => {
         const url = fulfilledByPage.get(page.page);
-        if (url) return { ...page, imageUrl: url, status: 'done', error: '' };
-        if (page.imageUrl) return { ...page, status: 'done', error: '' };
+        if (url) return illustratedPage(page, url);
+        if (page.imageUrl) return { ...page, status: 'done', error: rejectedByPage.get(page.page) || t('pictureBook.imageFailed') };
         return {
           ...page,
           status: 'placeholder',
@@ -668,38 +624,37 @@ export function PictureBookStudioPage() {
   };
 
   const generateOneImage = async (targetPage) => {
+    setGenerating(true);
     updatePage(targetPage.id, { status: 'generating', error: '' });
     try {
       const url = await illustratePage(targetPage);
-      const finalPages = pages.map((page) => (page.id === targetPage.id ? {
-        ...page,
-        imageUrl: url,
-        status: url ? 'done' : 'placeholder',
-        error: url ? '' : t('pictureBook.imageSubmitted'),
-      } : page));
+      const finalPages = pages.map(page => page.id === targetPage.id ? illustratedPage(targetPage, url) : page);
       setPages(finalPages);
-      if (url) await saveBook({ pages: finalPages, step: 3 });
+      await saveBook({ pages: finalPages, step: 3 });
     } catch (error) {
-      updatePage(targetPage.id, { status: 'placeholder', error: error.message || t('pictureBook.singleFailed') });
+      updatePage(targetPage.id, { status: targetPage.imageUrl ? 'done' : 'placeholder', error: error.message || t('pictureBook.singleFailed') });
+    } finally {
+      setGenerating(false);
     }
   };
 
   const uploadPageImage = async (page, file) => {
     if (!file) return;
+    setGenerating(true);
     updatePage(page.id, { status: 'generating', error: '' });
-    const result = await uploadService.uploadFile(file, 'picture-books');
-    if (!result.success || !result.url) {
-      updatePage(page.id, { status: 'placeholder', error: result.error || t('common.uploadFailed') });
-      return;
+    try {
+      const result = await uploadService.uploadFile(file, 'picture-books');
+      if (!result.success || !result.url) throw Error(result.error || t('common.uploadFailed'));
+      const finalPages = pages.map(item => item.id === page.id ? {
+        ...item, imageUrl: result.url, imageText: undefined, status: 'done', error: '',
+      } : item);
+      setPages(finalPages);
+      await saveBook({ pages: finalPages, step: 3 });
+    } catch (error) {
+      updatePage(page.id, { status: page.imageUrl ? 'done' : 'placeholder', error: error.message || t('common.uploadFailed') });
+    } finally {
+      setGenerating(false);
     }
-    const finalPages = pages.map((item) => (item.id === page.id ? {
-      ...item,
-      imageUrl: result.url,
-      status: 'done',
-      error: '',
-    } : item));
-    setPages(finalPages);
-    await saveBook({ pages: finalPages, step: 3 });
   };
 
   const enterMaking = async (mode) => {
@@ -734,13 +689,13 @@ export function PictureBookStudioPage() {
       ) : (
         <>
           <div className="wb-authoring-heading">
-            <button type="button" className="wb-button quiet" onClick={backToList} disabled={saving}>
+            <button type="button" className="wb-button quiet" onClick={backToList} disabled={saving || generating || generatingAll}>
               <ArrowLeft size={16} aria-hidden="true" />{t('pictureBook.backToList')}
             </button>
             <header className="wb-authoring-header">
               <h1 className="wb-authoring-title">{activityPlan.storyTitleEn || t('pictureBook.newBook')}</h1>
               <div className="wb-authoring-actions">
-                <button type="button" className="wb-button" onClick={() => saveBook()} disabled={saving}>
+                <button type="button" className="wb-button" onClick={() => saveBook()} disabled={saving || generating || generatingAll}>
                   {saving ? <Loader2 className="spin" size={16} /> : <Save size={16} />}
                   {saving ? t('pictureBook.saving') : t('pictureBook.saveProgress')}
                 </button>
@@ -789,6 +744,7 @@ export function PictureBookStudioPage() {
             <PictureBookMakingStep
               pages={pages}
               updatePage={updatePage}
+              busy={saving || generating || generatingAll}
               onGenerateOne={generateOneImage}
               onUpload={uploadPageImage}
               backgroundMusic={backgroundMusic}
@@ -805,7 +761,7 @@ export function PictureBookStudioPage() {
             {step === 1 && <button type="button" className="wb-button primary" disabled={generating || saving} onClick={buildDesign}>{generating ? <Loader2 className="spin" size={16} /> : <BookOpenText size={16} />}{generating ? t('pictureBook.generating') : t('pictureBook.generateDesign')}</button>}
             {step === 2 && <button type="button" className="wb-button primary" disabled={generatingAll || saving} onClick={() => enterMaking('all')}>{generatingAll ? <Loader2 className="spin" size={16} /> : <Sparkles size={16} />}{generatingAll ? t('pictureBook.generating') : t('pictureBook.generateBook')}</button>}
             {step === 3 && <>
-              <button type="button" className="wb-button" disabled={generatingAll || saving} onClick={generateAllImages}>{generatingAll ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}{generatingAll ? t('pictureBook.generating') : t('pictureBook.regenerateAll')}</button>
+              <button type="button" className="wb-button" disabled={generating || generatingAll || saving} onClick={generateAllImages}>{generatingAll ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}{generatingAll ? t('pictureBook.generating') : t('pictureBook.regenerateAll')}</button>
               <button type="button" className="wb-button primary" {...teachingButtonProps(
                 { pages, title: activityPlan.storyTitleEn || t('pictureBook.untitled'), music: backgroundMusic },
                 setPresentation, t('pictureBook.presentEmpty'),
@@ -1037,7 +993,7 @@ function PictureBookDesignStep({ pages, updatePage, addPage, removePage }) {
   );
 }
 
-function PictureBookMakingStep({ pages, updatePage, onGenerateOne, onUpload, backgroundMusic, onChooseMusic, onRemoveMusic }) {
+function PictureBookMakingStep({ busy, pages, updatePage, onGenerateOne, onUpload, backgroundMusic, onChooseMusic, onRemoveMusic }) {
   const { t } = useTranslation();
   return (
     <div className="pbv2-step-panel">
@@ -1053,6 +1009,7 @@ function PictureBookMakingStep({ pages, updatePage, onGenerateOne, onUpload, bac
       <div className="pbv2-production-grid">
         {pages.map((page) => (
           <ProductionCard
+            busy={busy}
             key={page.id}
             page={page}
             updatePage={updatePage}
@@ -1074,15 +1031,16 @@ function PageDesignCard({ page, updatePage, removePage }) {
         <button type="button" className="wb-button danger" onClick={() => removePage(page.id)} aria-label={`${t('common.delete')} ${t('pictureBook.pageNumber', { page: page.page })}`}><Trash2 size={16} /></button>
       </div>
       <div className="wb-form-grid">
-      <Field area label={t('pictureBook.imageDescription')} value={page.imageDescription} onChange={(value) => updatePage(page.id, { imageDescription: value })} />
-      <Field area label={t('pictureBook.pageText')} value={page.text} onChange={(value) => updatePage(page.id, { text: value })} />
+      <Field area label={t('pictureBook.imageDescription')} value={page.imageDescription} onChange={(value) => updatePage(page.id, { imageDescription: value, imagePrompt: '' })} />
+      <Field area label={t('pictureBook.pageText')} value={page.text ?? page.subtitle ?? page.englishText} onChange={(value) => updatePage(page.id, { text: value })} />
       </div>
     </article>
   );
 }
 
-function ProductionCard({ page, updatePage, onGenerateOne, onUpload }) {
+function ProductionCard({ busy, page, updatePage, onGenerateOne, onUpload }) {
   const { t } = useTranslation();
+  const changed = typeof page.imageText === 'string' && page.imageText !== pageEnglish(page);
   return (
     <article className="wb-authoring-panel pbv2-production-card" aria-busy={page.status === 'generating'}>
       <div className="pbv2-preview">
@@ -1096,18 +1054,21 @@ function ProductionCard({ page, updatePage, onGenerateOne, onUpload }) {
       </div>
       <div className="pbv2-production-body">
         <h2>{t('pictureBook.pageNumber', { page: page.page })}</h2>
-        <Field area label={t('pictureBook.imageDescription')} value={page.imageDescription} onChange={(value) => updatePage(page.id, { imageDescription: value })} />
-        <Field label={t('pictureBook.pageText')} value={page.text} onChange={(value) => updatePage(page.id, { text: value })} />
+        <Field disabled={busy} area label={t('pictureBook.imageDescription')} value={page.imageDescription} onChange={(value) => updatePage(page.id, { imageDescription: value, imagePrompt: '' })} />
+        <Field disabled={busy} label={t('pictureBook.pageText')} value={page.text ?? page.subtitle ?? page.englishText} onChange={(value) => updatePage(page.id, { text: value })} />
+        <p className={changed ? 'wb-notice warning' : 'pbv2-lettering-hint'} role="status">
+          {t(changed ? 'pictureBook.letteringChanged' : 'pictureBook.letteringHint')}
+        </p>
         {page.error && <p className="wb-notice error" role="alert">{page.error}</p>}
         <div className="pbv2-card-actions">
-          <button type="button" className="wb-button" onClick={() => onGenerateOne(page)} disabled={page.status === 'generating'}>
+          <button type="button" className="wb-button" onClick={() => onGenerateOne(page)} disabled={busy}>
             {page.status === 'generating' ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
-            {t('pictureBook.generateOrAdjust')}
+            {t(page.imageUrl ? 'pictureBook.regeneratePage' : 'pictureBook.generateOrAdjust')}
           </button>
           <label className="wb-button">
             <Upload size={14} />
             {t('pictureBook.manualUpload')}
-            <input type="file" accept="image/*" aria-label={`${t('pictureBook.manualUpload')} ${t('pictureBook.pageNumber', { page: page.page })}`} disabled={page.status === 'generating'} onChange={(event) => onUpload(page, event.target.files?.[0])} />
+            <input type="file" accept="image/*" aria-label={`${t('pictureBook.manualUpload')} ${t('pictureBook.pageNumber', { page: page.page })}`} disabled={busy} onChange={(event) => onUpload(page, event.target.files?.[0])} />
           </label>
         </div>
       </div>
@@ -1150,14 +1111,14 @@ function CheckboxGroup({ label, options, value, otherValue, onToggle, onOther })
   );
 }
 
-function Field({ label, value, onChange, placeholder, area }) {
+function Field({ label, value, onChange, placeholder, area, disabled }) {
   return (
     <label className="wb-field">
       <span>{label}</span>
       {area ? (
-        <textarea value={value || ''} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+        <textarea disabled={disabled} value={value || ''} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
       ) : (
-        <input value={value || ''} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+        <input disabled={disabled} value={value || ''} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
       )}
     </label>
   );

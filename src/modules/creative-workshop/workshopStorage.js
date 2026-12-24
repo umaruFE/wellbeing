@@ -78,7 +78,7 @@ export async function getLibraryWorks(moduleId) {
     const version = Number(item.version) || 0;
     const canTeach = game ? version > 0 : item.can_teach === true;
     return {
-      id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title, game:item.game, sourceCaseId:item.sourceCaseId,
+      id: moduleId + ':' + item.id, activityId: item.id, moduleId, title: item.title, game:item.game, topic:item.topic, sourceCaseId:item.sourceCaseId,
       canDelete: true, coverUrl: item.cover_url, parameters: { notes: item.excerpt }, canTeach,
       status: version && canTeach ? 'teaching' : item.status === 'published' ? 'published' : 'draft',
       teachingVersion: canTeach ? version : 0, createdAt: item.createdAt || item.created_at,

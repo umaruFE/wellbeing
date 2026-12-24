@@ -8,6 +8,8 @@ const modelSource = readFileSync(new URL('model.js', sourceRoot), 'utf8');
 const appSource = readFileSync(new URL('app.js', sourceRoot), 'utf8');
 const artSource = readFileSync(new URL('../public/workbench-v6/spin-speak-v1/art.js', import.meta.url), 'utf8');
 
+const topicSource = readFileSync(new URL('../public/workbench-v6/spin-speak-v1/topic-art.js',import.meta.url),'utf8');
+
 async function openActivityLibrary({ readOnly, storedActivity = false, rejectWrites = false, prepare, flush, request, search = '', items = [], catalog }) {
   const listeners = new Map();
   const writes = [];
@@ -54,6 +56,7 @@ async function openActivityLibrary({ readOnly, storedActivity = false, rejectWri
   context.window = context;
   vm.runInContext(modelSource, context);
   vm.runInContext(artSource, context);
+  vm.runInContext(topicSource, context);
   const saved = {
     ...context.SpeakModel.initial(), id: 'stored-draft',
     title: '后台口语草稿', input: 'We speak English.',
@@ -156,9 +159,8 @@ test('a real save failure in an editable activity still protects the draft on na
   const page = await openActivityLibrary({ readOnly: false, rejectWrites: true });
   assert.equal(page.control('new').disabled, false);
   await page.click('new');
-  assert.match(page.app.innerHTML, /start-game/);
-  assert.equal(page.writes.length, 0);
-  await page.click('start-game', { game:'words' });
+  assert.doesNotMatch(page.app.innerHTML, /start-game|选择活动类型|节奏挑战 · 输入/);
+  assert.match(page.app.innerHTML, /id="source"/);
   assert.match(page.app.innerHTML, /speak-authoring/);
   assert.equal(page.writes.length, 1);
   assert.equal(await page.canLeave(), false);
@@ -276,4 +278,70 @@ test('tempo sends the original goal and selected dialogue and saves all sixteen 
   assert.equal(sent.dialog.length,1);
   assert.match(sent.source,/My father/);
   assert.deepEqual(page.snapshot().draft.preview, {beats,lines:beats.map(row=>row.join(' '))});
+});
+
+test('confirming selected language recommends only playable games and keeps a teacher override', async () => {
+  const calls = [];
+  const page = await openActivityLibrary({readOnly:false,storedActivity:true,
+    prepare(draft,model) {
+      const pack = model.buildLanguage(model.samples.family.input);
+      pack.sel = {main:false,full:false,d:[true,false,false]};
+      Object.assign(draft,{pack,step:2});
+    },
+    async request(_url,{body}) {
+      calls.push(body);
+      return {data:{game:'energy',reason:'用不同语气作答。'}};
+    },
+  });
+  await page.click('resume');
+  assert.equal(calls.length,0);
+  await page.click('confirm');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls[0].mode,'recommend');
+  assert.equal(calls[0].dialog.length,1);
+  assert.deepEqual([...calls[0].candidates],['tempo','energy']);
+  assert.match(page.app.innerHTML,/AI 推荐 · 情绪应答/);
+  assert.equal(page.snapshot().draft.game,'energy');
+  await page.click('choose',{game:'tempo'});
+  await page.click('back');
+  await page.click('confirm');
+  assert.equal(page.snapshot().draft.game,'tempo');
+  assert.equal(calls.length,1);
+});
+
+test('a late AI suggestion cannot change a manual choice', async () => {
+  let finish,signal;
+  const page = await openActivityLibrary({readOnly:false,storedActivity:true,
+    prepare(draft,model) {
+      Object.assign(draft,{pack:model.buildLanguage(model.samples.family.input),step:2});
+    },
+    request:(_url,options) => {
+      signal=options.signal;
+      return new Promise(resolve => {finish=resolve;});
+    },
+  });
+  await page.click('resume');
+  await page.click('confirm');
+  await page.click('choose',{game:'role'});
+  assert.ok(signal.aborted);
+  finish({data:{game:'volume',reason:'练习发声。'}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.snapshot().draft.game,'role');
+  assert.doesNotMatch(page.app.innerHTML,/练习发声。/);
+});
+
+test('personal cards reuse the game poster and place a topic illustration beside the title', async () => {
+  const context = {window:{}};
+  vm.runInNewContext(topicSource,context);
+  const topic = context.window.WBSpeakingTopic;
+  assert.equal(topic('My Family · 节奏挑战'),topic('我的家人'));
+  assert.equal(topic('My Family','Sports'),topic('Family'));
+  assert.notEqual(topic('My Family'),topic('Sports'));
+  assert.notEqual(topic('My Family'),topic(''));
+  const page = await openActivityLibrary({storedActivity:true,readOnly:false,
+    prepare(draft) {draft.title='My Family';}
+  });
+  await page.click('mine');
+  assert.match(page.app.innerHTML,/speak-work-title"><h3>My Family<\/h3><img/);
+  assert.doesNotMatch(page.app.innerHTML,/speak-game-badge/);
 });

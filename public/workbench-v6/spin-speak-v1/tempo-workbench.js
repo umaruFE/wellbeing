@@ -35,7 +35,9 @@
   SPEEDS.forEach(({k},i)=>{
     const button=document.createElement('button');
     button.type='button';
-    button.textContent=['慢速','中速','快速'][i]+'试听';
+    button.textContent=['慢速','中速','快速'][i];
+    button.title=button.textContent+'试听';
+    button.setAttribute('aria-label',button.title);
     button.setAttribute('aria-pressed','false');
     button.onclick=()=>{
       const playing=button.getAttribute('aria-pressed')==='true';

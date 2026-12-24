@@ -47,6 +47,7 @@ export const PROMPT_META: Record<string, PromptMeta> = {
   // ── 已收编（builtin，Wiki 可覆盖）────────────────────────
   'ai.word-emojis': { description: '儿童英文词卡 emoji 匹配', caller: 'ai/generate-word-emojis', kind: 'pair', source: 'builtin' },
   'ai.speaking-language': { description: '口语翻翻乐的英文操练句与问答生成', caller: 'ai/generate-speaking-language', kind: 'pair', source: 'builtin' },
+  'ai.speaking-recommend': { description: '根据已确认的口语素材推荐可用玩法', caller: 'ai/generate-speaking-language(mode=recommend)', kind: 'pair', source: 'builtin' },
   'ai.speaking-tempo': { description: '围绕教师给定的目标生成四行四拍口语练习', caller: 'ai/generate-speaking-language(mode=tempo)', kind: 'pair', source: 'builtin' },
   'ai.speaking-energy': { description: '围绕教师确认的问答生成情绪应答练习', caller: 'ai/generate-speaking-language(mode=energy)', kind: 'pair', source: 'builtin' },
   'picture-book-activity-plan': { description: '绘本活动计划生成（step 1）', caller: 'rag/generate', kind: 'pair', source: 'builtin' },
@@ -82,6 +83,8 @@ export const PROMPT_META: Record<string, PromptMeta> = {
   'voice-emotion': { description: 'TTS 情感提示（前端组装）', caller: 'ai/generate-voice', kind: 'fragment', source: 'frontend', location: '前端语音页组装' },
 
   // ── 前端组装提示词（已收编：前端经 /api/prompts/<key> 拉取，本地常量仅兜底）──
+  'frontend.storybook-lettered-style': { description: '艺术表达带英文绘本的画风', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
+  'frontend.storybook-lettered-negative': { description: '艺术表达带英文绘本的负面提示词', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.storybook-visual-style': { description: '绘本整页视觉风格', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.storybook-negative': { description: '绘本页面生图负面提示词', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.comfyui-negative-zh': { description: 'ComfyUI 通用负面提示词（中文）', caller: '前端 services/aiAssetService', kind: 'fragment', source: 'builtin' },

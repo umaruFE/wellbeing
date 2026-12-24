@@ -92,6 +92,15 @@ function PackEditor({pack,close,saved}){
     });
     return ()=>{active=false;};
   },[user.role]);
+  useEffect(()=>{
+    const back = () => {
+      if (busy) return;
+      const changed = title !== (pack.title || '') || selected.map(key).join() !== (pack.items || []).map(key).join();
+      if (!changed || window.confirm('当前活动包有未保存的修改，确定返回列表吗？')) close();
+    };
+    window.addEventListener('wellbeing:nav-same-route',back);
+    return ()=>window.removeEventListener('wellbeing:nav-same-route',back);
+  },[busy,close,pack,selected,title]);
   const items=selected.map(item=>works.find(row=>key(row)===key(item))||item);
   const unfinished=items.filter(item=>!item.canTeach);
   const move=(i,delta)=>{

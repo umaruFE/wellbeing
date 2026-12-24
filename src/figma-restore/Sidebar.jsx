@@ -35,10 +35,12 @@ const MenuLink = ({ item, depth = 0, collapsed }) => {
   return (
     <NavLink
       to={item.path}
+      state={{ library: item.path }}
       end={item.end}
       title={collapsed ? item.label : undefined}
-      onClick={() => {
-        if (location.pathname === item.path) {
+      onClick={event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (location.pathname.replace(/\/+$/, '') === item.path) {
           window.dispatchEvent(new CustomEvent('wellbeing:nav-same-route', { detail: { path: item.path } }));
         }
       }}

@@ -95,7 +95,7 @@ ALLOWED PAGE TYPES ONLY:
 - cover: English title plus inviting group/creative tools; sparks curiosity.
 - question: one open question with visual prompts and no correct answer.
 - instruction: one clear action plus visible tools/materials/response space.
-- choice: multiple illustrated option cards with short English labels.
+- choice: multiple illustrated options distinguished by shape and color.
 - rule: a visual game mechanism plus minimal directions.
 - back-cover: one memorable landing-point sentence plus a small guide saying goodbye visually; nothing else.
 
@@ -110,8 +110,8 @@ TEXT AND VISUAL RULES:
 - pageType values must use the English enum shown in the JSON schema.
 - {{imageDescriptionLanguageRule}}
 - visualWords must always be an empty array. The text field is the single source of visible typography.
-- imageDescription must describe the child’s action, visible choices/tools, and response space—not a narrative scene. It must not request labels, headings, captions, annotations, or any writing beyond the exact text field.
-- imagePrompt must always be an English-only, non-visible scene instruction. Prefer concise visual phrases instead of display-ready headings or sentences. It must allow only the exact text field while forbidding all other typography.
+- imageDescription must describe the child’s action, visible choices/tools, and response space—not a narrative scene. It must contain only visual elements. Do not include any page text, labels, headings or captions.
+- imagePrompt must always be an English-only, non-visible scene instruction. Prefer concise visual phrases instead of display-ready headings or sentences. Never include page text, dialogue, quoted strings, written labels or typography instructions in imagePrompt. The image model will receive the exact text field separately and draw it in the illustration. Reserve uncluttered space in the upper left corner, away from faces and important objects.
 - Use exact short sentence anchors naturally when useful, such as “I pick...”, “I feel...”, or the user’s target pattern.
 
 Design every page from the activity plan and student information.
@@ -128,8 +128,8 @@ Return JSON only, using this exact shape:
       "page": 1,
       "pageType": "cover | question | instruction | choice | rule | back-cover",
       "imageDescription": "A detailed image-generation description",
-      "imagePrompt": "An English-only visual prompt with no requested labels or extra writing",
-      "visualWords": ["exact English words that this page explicitly permits, otherwise empty"],
+      "imagePrompt": "An English-only visual prompt with only physical objects, actions, and composition",
+      "visualWords": [],
       "text": "Short, child-friendly page text"
     }
   ]

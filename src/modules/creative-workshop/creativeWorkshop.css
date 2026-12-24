@@ -369,4 +369,5 @@
 @media(max-width:800px){.cw-melody-defaults-layout{grid-template-columns:1fr}.cw-melody-default-palette{position:static;max-height:none}.cw-melody-defaults-rows{max-height:420px}}
 .cw-melody-default-chip{position:relative}.cw-melody-default-chip button{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:19px;height:19px;padding:0;border:1px solid #d5cedd;border-radius:50%;background:#fff;color:#a56b6b;box-shadow:0 1px 3px #30253b26;cursor:pointer;font-size:13px;line-height:1;z-index:1}.cw-melody-default-chip button:hover{border-color:#c0392b;color:#c0392b}
 
-.cw-speaking-type{position:absolute;bottom:8px;right:8px;z-index:4;padding:6px 10px;border-radius:18px;background:white;color:#372c50;font-weight:600;font-size:13px;box-shadow:0 2px 8px #28194338}
+.work-card h2.cw-speaking-title{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.cw-speaking-title img{flex:none;width:46px;height:46px}

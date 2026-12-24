@@ -4,7 +4,7 @@ interface SpeakingDraft {
   input?: string;
   game?: string;
   sourceCaseId?: string;
-  pack?: unknown;
+  pack?: { unit?: unknown };
   createdAt?: string;
   published?: { title?: string; createdAt?: string };
   history?: unknown[];
@@ -32,6 +32,7 @@ export function speakingWorkSummaries(snapshot?: { draft?: SpeakingDraft; items?
       id,
       title: text(item.title) || text(item.published?.title) || '未命名口语活动',
       ...(item.game ? {game:item.game,sourceCaseId:item.sourceCaseId} : {}),
+      ...(text(item.pack?.unit) ? { topic: text(item.pack?.unit) } : {}),
       excerpt: text(item.input).slice(0, 160),
       version: item.published ? (Array.isArray(item.history) && item.history.length || 1) : 0,
       createdAt: createdAt || null,

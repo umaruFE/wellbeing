@@ -21,7 +21,8 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
     const pages=(Array.isArray(book?.pages)?book.pages:[]).flatMap((page:any)=>{
       const image=page?.imageUrl||page?.img||'';
       const text=String(page?.text||page?.subtitle||page?.englishText||'').trim();
-      return image||text?[{image,text}]:[];
+      const lettering=typeof page?.imageText==='string'?{imageText:page.imageText}:{};
+      return image||text?[{image,text,...lettering}]:[];
     });
     return {title,payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};
   }

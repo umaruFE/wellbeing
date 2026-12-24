@@ -13,7 +13,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
-const speakingTypes = {tempo:'🥁 节奏挑战',volume:'🎙️ 音量挑战',energy:'⚡ 情绪应答',words:'🏃 动作挑战',role:'🎭 角色扮演',silly:'🎡 离谱问答机',flip:'🃏 翻牌问答'};
 const workRoutes = {
   'spin-speak': ['/workshop/spin-speak', 'sidebar.spinSpeak'],
   doodle: ['/workshop/doodle', 'sidebar.doodleGame'],
@@ -150,7 +149,7 @@ export const MyWorksPage = () => {
               return (
                 <article className="work-card" key={work.id}>
                   {isActivity && <ActivityCover className="cw-work-cover" module={work.moduleId} workId={work.sourceCaseId || (work.activityId ?? work.id)} scope={work.sourceCaseId ? 'case' : 'work'} title={work.title}
-                    description={work.parameters?.theme || work.parameters?.goals || work.parameters?.notes} imageUrl={mediaCover}>{work.game && speakingTypes[work.game] ? <span className="cw-speaking-type">{speakingTypes[work.game]}</span> : null}</ActivityCover>}
+                    description={work.parameters?.theme || work.parameters?.goals || work.parameters?.notes} imageUrl={mediaCover} />}
                   {work.moduleId === 'teaching-image' && work.result?.url &&
                     <img className="cw-work-cover cw-material-image" src={work.result.url} alt="" loading="lazy" />}
                   <div className="work-card-top">
@@ -158,7 +157,9 @@ export const MyWorksPage = () => {
                     <MetadataTag tone={workStatusTone(work.status)}>{t(workStatusKey(work.status))}{work.teachingVersion ? ` V${work.teachingVersion}` : ''}</MetadataTag>
                   </div>
                   <small>{moduleLabel(work)}</small>
-                  <h2>{work.title}</h2>
+                  <h2 className={work.moduleId === 'spin-speak' ? 'cw-speaking-title' : undefined}>{work.title}
+                    {work.moduleId === 'spin-speak' && <img alt="" width="46" height="46" src={window.WBSpeakingTopic?.(work.title, work.topic, work.parameters?.notes)}/>}
+                  </h2>
                   <p>{work.parameters?.goals || work.parameters?.notes || work.parameters?.description || (openLabel === 'journey.openAsset' ? '' : t('myWorksUi.pendingContent'))}</p>
                   <footer>
                     <span>{created && !Number.isNaN(created.getTime()) && <><Clock size={14} aria-hidden="true" /><time dateTime={created.toISOString()}>{formatDate.format(created)}</time></>}</span>

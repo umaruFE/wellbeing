@@ -1,4 +1,5 @@
 import React from 'react';
+import { pageDisplay } from './pictureBookPages';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -40,7 +41,7 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
     event.preventDefault();
     turnPage(event.key === 'ArrowLeft' ? -1 : 1);
   };
-  const showImage = page.image && page.image !== failedImage;
+  const { showImage, failed, caption, alt } = pageDisplay(page, failedImage);
 
   return createPortal(
     <main ref={screenRef} className="picture-book-studio-v2 pbv2-presentation" tabIndex={-1}
@@ -52,13 +53,13 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
         </button>
       </header>
       <figure className={`pbv2-presentation-page${showImage ? '' : ' text-only'}`}>
-        {showImage && <img key={page.image} src={page.image} alt={t('pictureBook.pageNumber', { page: index + 1 })}
+        {showImage && <img key={page.image} src={page.image} alt={alt || t('pictureBook.pageNumber', { page: index + 1 })}
           onError={() => setFailedImage(page.image)} />}
-        {page.image && !showImage && <div className="pbv2-presentation-unavailable">
+        {failed && <div className="pbv2-presentation-unavailable">
           <span role="status">{t('pictureBook.illustrationUnavailable')}</span>
           <button type="button" data-wb-button="quiet" onClick={() => setFailedImage('')}>{t('common.retry')}</button>
         </div>}
-        {page.text && <figcaption>{page.text}</figcaption>}
+        {caption && <figcaption>{caption}</figcaption>}
       </figure>
       <footer className="pbv2-presentation-footer">
         <div className="pbv2-presentation-pagination">

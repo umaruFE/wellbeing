@@ -93,6 +93,33 @@ async function generateEnergyPreview(question: unknown, answer: unknown) {
   }
 }
 
+const gameIds = new Set(['tempo', 'volume', 'energy', 'words', 'role', 'silly', 'flip']);
+
+async function recommendGame(body: Record<string, unknown>) {
+  const { lines, dialog, acts, candidates } = body;
+  const texts = (values: unknown, limit: number, length: number) =>
+    Array.isArray(values) && values.length <= limit &&
+    values.every(value => typeof value === 'string' && value.trim() && value.length <= length);
+  if (!Array.isArray(candidates) || !candidates.length || candidates.length > gameIds.size ||
+      !candidates.every(id => gameIds.has(id)) || !Array.isArray(lines) || !texts(lines, 2, 1800) ||
+      !Array.isArray(dialog) || dialog.length > 3 || !dialog.every(pair => texts([pair?.q, pair?.a], 2, 1800)) ||
+      (!lines.length && !dialog.length) || !texts(acts, 30, 100)) {
+    return NextResponse.json({success: false, error: '请核对操练语言和可选玩法。'}, {status: 400});
+  }
+
+  try {
+    const material = JSON.stringify({lines, dialog: dialog.map(({q,a}) => ({q,a})), acts, candidates});
+    const {system, user} = await getPromptPair('ai.speaking-recommend', {}, {material});
+    const result = await generateJsonWithDeepSeek<{game?: string; reason?: string}>(system, user, 20_000);
+    if (!candidates.includes(result?.game) || typeof result?.reason !== 'string' || !result.reason.trim()) {
+      throw Error('无效推荐');
+    }
+    return NextResponse.json({success: true, data: {game: result.game, reason: result.reason.trim().slice(0, 120)}});
+  } catch (error) {
+    return generationFailure(error, '暂时无法推荐玩法，可以手动选择。');
+  }
+}
+
 async function generateTempoPreview(body: Record<string, unknown>) {
   let material: TempoMaterial;
   try {
@@ -143,6 +170,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ success: false, error: '请求需要使用 JSON 格式' }, { status: 400 });
   }
+  if (body?.mode === 'recommend') return recommendGame(body);
   if (body?.mode === 'tempo') return generateTempoPreview(body);
   if (body?.mode === 'energy') return generateEnergyPreview(body.question, body.answer);
   const input = typeof body?.input === 'string' ? body.input.trim() : '';
