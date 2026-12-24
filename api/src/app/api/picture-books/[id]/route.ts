@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { withAuthorWorkWrite } from '@/lib/author-work-write';
 import { authenticate } from '@/lib/auth';
 import { persistComfyImageUrl, persistComfyImagesInValue } from '@/lib/persistRemoteImage';
+import { withBookLettering } from '@/lib/picture-book-lettering';
 
 // GET /api/picture-books/[id]
 export async function GET(
@@ -99,7 +100,7 @@ export async function PUT(
     if (bookData !== undefined) {
       updates.push(`book_data = $${paramIndex++}`);
       const persistedBookData = await persistComfyImagesInValue(
-        bookData,
+        withBookLettering(bookData),
         'picture-book-images',
       );
       values.push(JSON.stringify(persistedBookData));

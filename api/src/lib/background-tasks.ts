@@ -3,6 +3,13 @@ import { db } from '@/lib/db';
 
 export type GenerationTaskStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
+export function imageTaskStatusUrl(id: string, apiUrl: string | undefined, workflow: string, openCenter?: boolean) {
+  const params = new URLSearchParams({ useComfyUI: 'true' });
+  if (workflow === 'doodle-word') params.set('output', openCenter ? 'doodle-open' : 'doodle-word');
+  if (apiUrl) params.set('apiUrl', apiUrl);
+  return `/api/ai/task-status/${encodeURIComponent(id)}?${params}`;
+}
+
 export interface CreateGenerationTaskInput {
   userId?: string | null;
   organizationId?: string | null;

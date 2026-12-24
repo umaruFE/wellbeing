@@ -15,7 +15,10 @@ function initialize() {
       id uuid PRIMARY KEY, owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind text NOT NULL, title text NOT NULL, content jsonb NOT NULL,
       share_id uuid UNIQUE, edition jsonb, updated_at timestamptz NOT NULL DEFAULT now());
-      CREATE INDEX IF NOT EXISTS teacher_collections_owner ON teacher_collections(owner_id,kind,updated_at DESC)`);
+      CREATE INDEX IF NOT EXISTS teacher_collections_owner ON teacher_collections(owner_id,kind,updated_at DESC);
+      CREATE TABLE IF NOT EXISTS teacher_artifact_files (
+        id uuid PRIMARY KEY REFERENCES teacher_collections(id) ON DELETE CASCADE,
+        html text NOT NULL)`);
   }).catch(error => { initialized=undefined; throw error; });
   return initialized;
 }

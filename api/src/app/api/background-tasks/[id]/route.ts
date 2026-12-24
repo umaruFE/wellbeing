@@ -1,7 +1,7 @@
 import { recordMediaJob } from '@/lib/media-job-owner';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
-import { cancelGenerationTask, createGenerationTask, finishGenerationTask, getGenerationTask } from '@/lib/background-tasks';
+import { cancelGenerationTask, createGenerationTask, finishGenerationTask, getGenerationTask, imageTaskStatusUrl } from '@/lib/background-tasks';
 import { n8nClient } from '@/lib/n8n/client';
 
 function corsHeaders() {
@@ -82,7 +82,7 @@ export async function POST(
 
       if (originalTask.type === 'image') {
         const n8nResult = await n8nClient.call('ai-image-generation', {
-          workflow_type: input.workflow_type || 'scene',
+          workflow_type: input.workflow_type === 'doodle-word' ? 'scene' : input.workflow_type || 'scene',
           prompt: input.prompt,
           negative_prompt: input.negative_prompt,
           width: input.width || 1024,
@@ -100,7 +100,7 @@ export async function POST(
         externalTaskId = resultData.executionId || resultData.id || null;
         await recordMediaJob(authResult.user!.id, 'image', externalTaskId, resultData.comfyuiUrl);
         statusUrl = externalTaskId
-          ? `/api/ai/task-status/${externalTaskId}?useComfyUI=true${resultData.comfyuiUrl ? `&apiUrl=${encodeURIComponent(resultData.comfyuiUrl)}` : ''}`
+          ? imageTaskStatusUrl(externalTaskId, resultData.comfyuiUrl, input.workflow_type, input.open_center)
           : null;
       } else if (originalTask.type === 'video') {
         const n8nResult = await n8nClient.call('gene-video', {

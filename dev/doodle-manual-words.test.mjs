@@ -34,6 +34,20 @@ function modules({ packaged = false, scope = 'teacher_A' } = {}) {
     C: load('classroom-wordbank.js'), R: load('runtime.js') };
 }
 
+test('source and packaged word art ask for a single bright unlabelled object, without scenery', () => {
+  const source = modules().I, packaged = modules({ packaged: true }).I;
+  for (const word of ['rocket', 'computer', 'key', 'envelope', 'cactus', 'necklace', 'apple', 't-shirt']) {
+    const request = source.illustrationRequest(word.toUpperCase());
+    assert.deepEqual(plain(request), plain(packaged.illustrationRequest(word)));
+    assert.equal(request.workflow_type, 'doodle-word');
+    assert.equal(request.open_center, ['key', 'necklace'].includes(word));
+    assert.ok(request.prompt.includes('A single ' + word + ' on pure white'));
+    assert.match(request.prompt, /bright.*wordless/i);
+    assert.doesNotMatch(request.prompt, /silhouette|natural setting|landscape/i);
+    assert.match(request.negative_prompt, /text.*letters.*silhouette.*scenery/);
+  }
+});
+
 function storageFixture(entries = []) {
   const data = new Map(entries);
   return { data, getItem: key => data.get(key) ?? null,

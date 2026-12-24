@@ -5,6 +5,7 @@ import { mediaFailureMessage } from '@/lib/n8n/media';
 import { uploadFile } from '@/lib/fileUpload';
 import { persistComfyImagesInValue } from '@/lib/persistRemoteImage';
 import { comfyuiAuthHeaders } from '@/lib/comfyuiAuth';
+import { doodleWordArt, IncompleteWordArt } from '@/lib/doodle-word-art';
 
 /**
  * N8N 任务状态查询路由
@@ -19,10 +20,11 @@ import { comfyuiAuthHeaders } from '@/lib/comfyuiAuth';
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 
-/**
- * 从 GPU 临时地址下载图片并上传到当前持久存储，带超时和重试
- */
-async function downloadAndPersistImage(imageUrl: string, folder: string, maxRetries = 2): Promise<string> {
+type WordArt = 'doodle-word' | 'doodle-open' | undefined;
+
+/** 从 GPU 临时地址下载图片并上传到当前持久存储，带超时和重试 */
+async function downloadAndPersistImage(imageUrl: string, folder: string, wordArt?: WordArt): Promise<string> {
+  const maxRetries = 2;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       // 下载图片，设置30秒超时
@@ -44,14 +46,16 @@ async function downloadAndPersistImage(imageUrl: string, folder: string, maxRetr
       }
       
       const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      const contentType = response.headers.get('content-type') || 'image/png';
+      const original = Buffer.from(arrayBuffer);
+      const buffer = wordArt ? await doodleWordArt(original, wordArt === 'doodle-open') : original;
       const filename = `image-${Date.now()}.png`;
       
       const persistedUrl = await uploadFile(buffer, folder, filename);
       console.log('[task-status] 图片持久化成功:', persistedUrl);
       return persistedUrl;
     } catch (error) {
+      // A second download of the same pixels cannot fix an incomplete cutout.
+      if (error instanceof IncompleteWordArt) throw error;
       console.error(`[task-status] 图片持久化失败(尝试${attempt + 1}/${maxRetries + 1}):`, error instanceof Error ? error.message : String(error));
       if (attempt < maxRetries) {
         console.log(`[task-status] 等待 ${attempt + 1} 秒后重试...`);
@@ -67,7 +71,7 @@ async function downloadAndPersistImage(imageUrl: string, folder: string, maxRetr
 /**
  * 直接查询 ComfyUI 历史记录，并将图片上传到当前环境的持久存储
  */
-async function queryComfyUIHistory(promptId: string, apiUrl: string, shouldPersist: boolean = true) {
+async function queryComfyUIHistory(promptId: string, apiUrl: string, wordArt?: WordArt) {
   const baseUrl = apiUrl.replace(/\/history\/.*$/, '');
   const historyUrl = `${baseUrl}/history/${promptId}`;
 
@@ -104,26 +108,16 @@ async function queryComfyUIHistory(promptId: string, apiUrl: string, shouldPersi
           const images = nodeOutput.images;
           const comfyUrl = `${baseUrl}/view?filename=${images[0].filename}&subfolder=${images[0].subfolder || ''}&type=${images[0].type || 'output'}`;
           
-          if (shouldPersist) {
-            try {
-              const persistedUrl = await downloadAndPersistImage(comfyUrl, 'ai-generated-images');
-              return {
-                status: 'completed',
-                url: persistedUrl,
-                filename: images[0].filename
-              };
-            } catch (uploadError) {
-              console.error('[task-status] 图片持久化失败，拒绝返回临时图片地址');
-              return {
-                status: 'error',
-                error: uploadError instanceof Error ? uploadError.message : 'Image persistence failed'
-              };
-            }
+          try {
+            const persistedUrl = await downloadAndPersistImage(comfyUrl, 'ai-generated-images', wordArt);
+            return { status: 'completed', url: persistedUrl, filename: images[0].filename };
+          } catch (uploadError) {
+            console.error('[task-status] 图片持久化失败，拒绝返回临时图片地址');
+            return {
+              status: 'error',
+              error: uploadError instanceof Error ? uploadError.message : 'Image persistence failed'
+            };
           }
-          
-          const proxyUrl = `/api/ai/proxy-image?mode=stream&url=${encodeURIComponent(comfyUrl)}`;
-          
-          return { status: 'completed', url: proxyUrl, filename: images[0].filename };
         }
       }
       return { status: 'error', error: '任务已结束，未取得生成的图片。' };
@@ -160,6 +154,8 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const workflowType = searchParams.get('workflowType') || 'image';
     const useComfyUI = searchParams.get('useComfyUI') === 'true';
+    const output = searchParams.get('output');
+    const wordArt = workflowType === 'image' && (output === 'doodle-word' || output === 'doodle-open') ? output : undefined;
     const apiUrl = job.source_url || process.env.COMFYUI_URL;
 
     if (!promptId) {
@@ -173,7 +169,7 @@ export async function GET(
     // n8n holds the scheduler credential and resolves the worker for pooled jobs.
     const pooled = /^(?:gpu_[0-9a-f]{16}__|pool_[0-9a-f-]{36}$)/.test(promptId);
     if (useComfyUI && apiUrl && !pooled) {
-      const result = await queryComfyUIHistory(promptId, apiUrl);
+      const result = await queryComfyUIHistory(promptId, apiUrl, wordArt);
       if (result) return NextResponse.json(result);
     }
 
@@ -191,7 +187,7 @@ export async function GET(
       if (workflowType === 'image') {
         // Direct requests can fall back to an authenticated n8n view URL. Save that image before returning it.
         const savedUrl = useComfyUI
-          ? await downloadAndPersistImage(url, 'ai-generated-images')
+          ? await downloadAndPersistImage(url, 'ai-generated-images', wordArt)
           : (await persistComfyImagesInValue(resultData, 'ai-generated-images')).url;
         if (!savedUrl) return NextResponse.json({ status: 'error', error: '图片保存失败，请重试。' });
         url = savedUrl;
@@ -209,6 +205,7 @@ export async function GET(
     }
 
   } catch (error) {
+    if (error instanceof IncompleteWordArt) return NextResponse.json({ status: 'error', error: error.message });
     console.error('[task-status] 查询失败:', error);
 
     return NextResponse.json(

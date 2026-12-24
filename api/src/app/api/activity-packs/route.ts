@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { collection, json, fail, uuid } from '@/lib/teacher-collections';
 import { publishedCase } from '@/lib/workbench-cases';
+import { bookTextPosition } from '@/lib/picture-book-lettering';
 
 const moduleIds = new Map([
   ['song-writing','song'],['music-star-quest','music'],['interactive-yoga','yoga'],
@@ -21,8 +22,9 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
     const pages=(Array.isArray(book?.pages)?book.pages:[]).flatMap((page:any)=>{
       const image=page?.imageUrl||page?.img||'';
       const text=String(page?.text||page?.subtitle||page?.englishText||'').trim();
-      const lettering=typeof page?.imageText==='string'?{imageText:page.imageText}:{};
-      const placement=['left','top','right','bottom'].includes(page?.textPosition)?{textPosition:page.textPosition}:{};
+      const lettering=typeof page?.imageText==='string' && page.imageText.trim()?{imageText:page.imageText}:{};
+      const textPosition=bookTextPosition(page);
+      const placement=textPosition?{textPosition}:{};
       return image||text?[{image,text,...lettering,...placement}]:[];
     });
     return {title,payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};

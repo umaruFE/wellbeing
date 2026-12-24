@@ -163,7 +163,7 @@
       "entry": "doodle-guess-v1/index.html?embedded=1",
       "sourceManifest": "V6",
       "files": 21,
-      "bytes": 1930573,
+      "bytes": 1967034,
       "runtimeFiles": [
         "doodle-guess-v1/app.js",
         "doodle-guess-v1/assets/case-animals.jpg",
@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 193,
-    "outputBytes": 62597886,
+    "outputBytes": 62599679,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -699,16 +699,16 @@
         "bytes": 38576
       },
       "outputRecord": {
-        "sha256": "75e5862be0b94e959f6b5f8c01b1565978adfd74de40c90c5b86de3eeb555c11",
-        "bytes": 42888
+        "sha256": "fda489449d0ed9c11c3b7c906835168db742f216d4fd7baaa083f4b35adfe62a",
+        "bytes": 43604
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/app.js",
           "sourceRecord": {
-            "sha256": "75e5862be0b94e959f6b5f8c01b1565978adfd74de40c90c5b86de3eeb555c11",
-            "bytes": 42888
+            "sha256": "fda489449d0ed9c11c3b7c906835168db742f216d4fd7baaa083f4b35adfe62a",
+            "bytes": 43604
           },
           "scope": "portable local authoring update"
         }
@@ -900,8 +900,8 @@
         "bytes": 1622
       },
       "outputRecord": {
-        "sha256": "a6e26d877b85c87802ebf98f7bac07beaad7e427392876bb98d2883f802c0805",
-        "bytes": 1837
+        "sha256": "24385bc6c15a36f73dc756de48c6d6994193b372d4a98d92a2a133dc4b1d8805",
+        "bytes": 1873
       },
       "transformations": [
         {
@@ -912,16 +912,17 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/index.html",
           "sourceRecord": {
-            "sha256": "6b5d2dfcfca2e5932c16523a1b9ced561f231acebec50922ec09d5bbbcbb4106",
-            "bytes": 1599
+            "sha256": "0a0ec193d27bbd5c8515709e64f9e4f15f1a9589fa225375d7296c0c8bb434d5",
+            "bytes": 1589
           },
           "scope": "portable local authoring update"
         },
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "75e5862be0b94e95",
-            "../workbench-api.js": "78af599e4296236d"
+            "app.js": "fda489449d0ed9c1",
+            "../workbench-api.js": "78af599e4296236d",
+            "word-images.js": "48ba36fa9838060d"
           }
         }
       ],
@@ -1068,16 +1069,16 @@
       "source": null,
       "sourceRecord": null,
       "outputRecord": {
-        "sha256": "9d6286cd0fe4f8edf9880c81da62a14aa6cb02d98b4c10db5d6639759f924ce3",
-        "bytes": 5009
+        "sha256": "48ba36fa9838060db200b2e8b47316f8edcf3c695b2909d8e0950bf830e2a0c2",
+        "bytes": 6050
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/doodle-guess-v1/word-images.js",
           "sourceRecord": {
-            "sha256": "9d6286cd0fe4f8edf9880c81da62a14aa6cb02d98b4c10db5d6639759f924ce3",
-            "bytes": 5009
+            "sha256": "48ba36fa9838060db200b2e8b47316f8edcf3c695b2909d8e0950bf830e2a0c2",
+            "bytes": 6050
           },
           "scope": "portable local authoring update"
         }
@@ -4580,8 +4581,8 @@
     "files": [
       {
         "path": "doodle-guess-v1/app.js",
-        "sha256": "75e5862be0b94e959f6b5f8c01b1565978adfd74de40c90c5b86de3eeb555c11",
-        "bytes": 42888
+        "sha256": "fda489449d0ed9c11c3b7c906835168db742f216d4fd7baaa083f4b35adfe62a",
+        "bytes": 43604
       },
       {
         "path": "doodle-guess-v1/classroom-v1.7.2.html",
@@ -4595,8 +4596,8 @@
       },
       {
         "path": "doodle-guess-v1/index.html",
-        "sha256": "6b5d2dfcfca2e5932c16523a1b9ced561f231acebec50922ec09d5bbbcbb4106",
-        "bytes": 1599
+        "sha256": "0a0ec193d27bbd5c8515709e64f9e4f15f1a9589fa225375d7296c0c8bb434d5",
+        "bytes": 1589
       },
       {
         "path": "doodle-guess-v1/model.js",
@@ -4620,8 +4621,8 @@
       },
       {
         "path": "doodle-guess-v1/word-images.js",
-        "sha256": "9d6286cd0fe4f8edf9880c81da62a14aa6cb02d98b4c10db5d6639759f924ce3",
-        "bytes": 5009
+        "sha256": "48ba36fa9838060db200b2e8b47316f8edcf3c695b2909d8e0950bf830e2a0c2",
+        "bytes": 6050
       },
       {
         "path": "move-match-v1/app.js",

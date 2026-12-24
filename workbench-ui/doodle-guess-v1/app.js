@@ -170,7 +170,7 @@
   }
   async function generateLiveImage(word,job) {
     try {
-      const src=await api.generateImage({prompt:`A wordless children's gouache painting. A single ${word} in its natural setting, recognizable silhouette centered against a simple pale backdrop. Nothing else in the scene. Plain unmarked surfaces, edge-to-edge art.`,negative_prompt:'text, words, writing, ABC, typography, flashcard, alphabet, caption, numbers, letters, title, watermark, signature, logos, signs, labels, book cover',width:512,height:512},{signal:job.controller.signal});
+      const src=await api.generateImage(I.illustrationRequest(word),{signal:job.controller.signal});
       if(!currentImageJob(word,job))return;
       draft.wordImages={...draft.wordImages,[word]:remoteImage(word,'ai',src)};
       scheduleSave();

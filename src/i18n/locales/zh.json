@@ -1860,6 +1860,7 @@
     "legacyPosition": "保留原版",
     "legacyHint": "选择图内位置即可排版。若原图已经带字，请先重新生成本页。",
     "downloadPage": "下载本页 PNG",
+    "previewOnly": "当前可以预览和授课，但暂时无法下载带字图片。请重试，无需重新生图。",
     "downloadFailed": "无法合成图片，请检查插图能否加载后重试。",
     "generateOrAdjust": "生成本页",
     "manualUpload": "手动上传",

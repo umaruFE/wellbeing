@@ -13,6 +13,21 @@
   const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
   const keyFor = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 
+  function illustrationRequest(word) {
+    const subject = keyFor(word);
+    return {
+      workflow_type: 'doodle-word',
+      open_center: /^(?:bracelet|doughnut|donut|hoop|key|necklace|ring|wreath)s?$/.test(subject),
+      prompt: [
+        `A single ${subject} on pure white. Isolated standalone object, simple colorful flat vector icon.`,
+        'Bright, fresh, saturated natural colors. Smooth rounded bold outline, clean solid fills.',
+        'Entire object visible in the center with generous empty white space on all four sides. Pure white background, shadowless, undecorated and wordless.',
+      ].join(' '),
+      negative_prompt: 'text, words, writing, ABC, typography, flashcard, alphabet, caption, numbers, letters, title, watermark, signature, logos, signs, labels, book cover, silhouette, backlighting, gloomy lighting, monochrome, muted colors, scenery, landscape, room, floor, horizon, cast shadow, colored background, extra objects, decorations, border',
+      width: 512, height: 512,
+    };
+  }
+
   function remoteSource(src) {
     if (typeof src !== 'string' || src.length > 4096 || /[\s\\]/.test(src)) return '';
     if (/^\/(?:uploads|api\/media|api\/ai\/serve-image)\//.test(src)) return src;
@@ -97,5 +112,5 @@
     }
   }
 
-  return {normalize, fromFile, validateFile, MAX_SOURCE_LENGTH, MAX_FILE_BYTES};
+  return {normalize, fromFile, validateFile, illustrationRequest, MAX_SOURCE_LENGTH, MAX_FILE_BYTES};
 });

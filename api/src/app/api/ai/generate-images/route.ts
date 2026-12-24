@@ -5,7 +5,7 @@ import { authenticate } from '@/lib/auth';
 import { n8nClient } from '@/lib/n8n/client';
 import { generateWithDeepSeek } from '@/lib/n8n/deepseek';
 import { mediaSubmissionFailure } from '@/lib/n8n/media';
-import { createGenerationTask } from '@/lib/background-tasks';
+import { createGenerationTask, imageTaskStatusUrl } from '@/lib/background-tasks';
 import { getPrompt } from '@/prompts/registry';
 
 // Course pages can contain older single-illustration descriptions with children
@@ -53,7 +53,7 @@ export async function OPTIONS() {
  * 生成多张图片，通过 N8N Workflow 调用
  * 
  * @param request.body
- * @param workflow_type - 工作流类型: scene|person|lora-v3|background|ip-character|composite|yoga-backdrop
+ * @param workflow_type - 工作流类型: scene|person|lora-v3|background|ip-character|composite|yoga-backdrop|doodle-word
  * @param prompt - 提示词
  * @param width - 图片宽度
  * @param height - 图片高度
@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
         ])
       : ['', ''];
     const isYogaBackdrop = workflow_type === 'yoga-backdrop';
+    const isDoodleWord = workflow_type === 'doodle-word';
     const effectivePrompt = isYogaBackdrop
       ? await yogaBackdropPrompt(prompt, String(body.scene_changes || ''), String(body.guide || ''))
       : isIpSceneBackground ? `${backgroundStyle}, ${prompt}` : prompt;
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
 
     // 4. 准备 N8N 调用参数
     const n8nPayload = {
-      workflow_type: isYogaBackdrop ? 'scene' : workflow_type,
+      workflow_type: isYogaBackdrop || isDoodleWord ? 'scene' : workflow_type,
       ...(isYogaBackdrop ? { scheduling_group: 'yoga' } : {}),
       prompt: effectivePrompt,
       negative_prompt: effectiveNegativePrompt,
@@ -177,9 +178,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 7. 返回结果（包含 comfyuiUrl 让前端可以直接轮询）
-    const statusParams = new URLSearchParams({ useComfyUI: 'true' });
-    if (submitted.comfyuiUrl) statusParams.set('apiUrl', submitted.comfyuiUrl);
-    const statusUrl = `/api/ai/task-status/${encodeURIComponent(executionId)}?${statusParams}`;
+    const statusUrl = imageTaskStatusUrl(executionId, submitted.comfyuiUrl, workflow_type, body.open_center === true);
     let backgroundTask = null;
 
     try {
@@ -196,6 +195,7 @@ export async function POST(request: NextRequest) {
         statusUrl,
         input: {
           workflow_type,
+          ...(isDoodleWord ? { open_center: body.open_center === true } : {}),
           prompt: effectivePrompt,
           negative_prompt: effectiveNegativePrompt,
           width,
@@ -218,6 +218,7 @@ export async function POST(request: NextRequest) {
         type: workflow_type,
         name: character_name,
         promptId: executionId,
+        ...(isDoodleWord ? { statusUrl } : {}),
         apiUrl: submitted.comfyuiUrl
       }],
       backgroundTaskId: backgroundTask?.id || null,

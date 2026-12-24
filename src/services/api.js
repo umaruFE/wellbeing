@@ -22,12 +22,13 @@ class ApiService {
   // Generic request handler
   async request(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
+    const { responseType, ...fetchOptions } = options;
     const config = {
       headers: {
         ...getAuthHeaders(),
         ...options.headers,
       },
-      ...options,
+      ...fetchOptions,
     };
 
     // Remove Content-Type for FormData
@@ -38,6 +39,7 @@ class ApiService {
     try {
       const response = await fetch(url, config);
 
+      if (response.ok && responseType === 'blob') return response.blob();
       const responseText = await response.text();
       let data = {};
       try {

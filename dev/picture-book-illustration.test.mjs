@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { illustrationPrompt, illustratedPage, textPositions } from '../src/modules/picture-book/illustrationPrompt.mjs';
+import { buildSync } from 'esbuild';
+import { illustrationPrompt, illustratedPage, pageTextPosition, textPositions } from '../src/modules/picture-book/illustrationPrompt.mjs';
 import { pageDisplay, teachingButtonProps } from '../src/modules/picture-book/pictureBookPages.js';
 import { layoutLettering } from '../src/modules/picture-book/pageLettering.mjs';
 
@@ -46,6 +47,40 @@ test('edited text is shown over the same artwork in class and falls back if the 
   assert.equal(pageDisplay(slide,slide.image).failed,true);
   assert.equal(pageDisplay({image:slide.image,text:'Legacy'}).caption,'Legacy');
   assert.equal(pageDisplay({image:slide.image,text:'Printed',imageText:'Printed'}).caption,'');
+});
+
+test('saved pages with English but no placement get the same layout in the studio and in class', () => {
+  const cover = Object.freeze({pageType:'cover', imageUrl:'/cover.png', text:'Map My Body, Then Map Us'});
+  const body = Object.freeze({pageType:'instruction', imageUrl:'/hands.png', text:'Draw your hands.', imageText:''});
+  const pages=[cover, body, {...body, textPosition:'right'}, {...body, textPosition:'original'}, {...cover, imageText:cover.text}];
+  const positions=['left', 'top', 'right', '', ''];
+  assert.deepEqual(pages.map(pageTextPosition), positions);
+  let slides;
+  teachingButtonProps({pages}, value => { slides=value.pages; }).onClick();
+  assert.deepEqual(slides.map(slide => slide.textPosition || ''), positions);
+  assert.equal(slides[0].text, cover.text);
+  assert.equal(pageDisplay(slides[3]).caption, body.text);
+  assert.equal(pageDisplay(slides[4]).caption, '');
+  assert.equal(pageTextPosition({img:'/old.png',subtitle:'First'}),'');
+});
+
+test('API persists missing positions from older clients and keeps teacher choices and printed pages', async () => {
+  const { outputFiles } = buildSync({entryPoints:['api/src/lib/picture-book-lettering.ts'], bundle:true, write:false, format:'esm'});
+  const { withBookLettering, bookTextPosition } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  const page = { imageUrl:'/a.png', text:'Draw your hands.', pageType:'instruction' };
+  const pages = [
+    { ...page, pageType:'cover' }, page, { ...page, textPosition:'original' },
+    { ...page, imageText:page.text }, { ...page, textPosition:'bottom' },
+    { ...page, text:'' }, { ...page, imageUrl:'' }, { img:'/a.png', subtitle:'Old' }, null,
+  ];
+  const book = Object.freeze({ step:3, pages:Object.freeze(pages.map(p => Object.freeze(p))) });
+  const saved = withBookLettering(book);
+  assert.deepEqual(saved.pages.map(p => p?.textPosition || ''), ['left','top','original','','bottom','','','','']);
+  assert.deepEqual(pages.map(bookTextPosition), pages.map(pageTextPosition));
+  assert.deepEqual(withBookLettering(saved), saved);
+  assert.deepEqual(saved.pages.slice(2), pages.slice(2));
+  assert.equal(saved.pages[1].imageUrl, page.imageUrl);
+  assert.equal(saved.pages[1].text, page.text);
 });
 
 test('all four placements preserve words, punctuation and intentional line breaks within the frame', () => {

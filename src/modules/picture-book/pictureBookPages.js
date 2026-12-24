@@ -1,15 +1,18 @@
-import { textPositions } from './illustrationPrompt.mjs';
+import { pageTextPosition, textPositions } from './illustrationPrompt.mjs';
 
 const firstText = (...values) => values.find(value => typeof value === 'string' && value.trim())?.trim() || '';
 
 // Older saved books use img/subtitle; the editor writes imageUrl/text.
 export function teachingButtonProps({ pages, title, music }, onPresent, emptyLabel) {
-  const slides = Array.isArray(pages) ? pages.map(page => ({
-    image: firstText(page?.imageUrl, page?.img),
-    text: firstText(page?.text, page?.subtitle, page?.englishText),
-    ...(textPositions.includes(page?.textPosition) ? { textPosition:page.textPosition } : {}),
-    ...(typeof page?.imageText === 'string' ? { imageText: page.imageText } : {}),
-  })).filter(slide => slide.image || slide.text) : [];
+  const slides = Array.isArray(pages) ? pages.map(page => {
+    const textPosition = pageTextPosition(page);
+    return {
+      image: firstText(page?.imageUrl, page?.img),
+      text: firstText(page?.text, page?.subtitle, page?.englishText),
+      ...(textPosition ? { textPosition } : {}),
+      ...(typeof page?.imageText === 'string' && page.imageText.trim() ? { imageText: page.imageText } : {}),
+    };
+  }).filter(slide => slide.image || slide.text) : [];
 
   if (!slides.length) return { disabled: true, title: emptyLabel };
   return {

@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { previewAuthorWrites, withAuthorWorkWrite } from '@/lib/author-work-write';
 import { authenticate } from '@/lib/auth';
 import { persistComfyImageUrl, persistComfyImagesInValue } from '@/lib/persistRemoteImage';
+import { withBookLettering } from '@/lib/picture-book-lettering';
 
 async function ensureTable() {
   await db.query(`
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
     if (bookData && typeof bookData === 'object') delete bookData._caseSourceId;
     const [persistedCoverUrl, persistedBookData] = await Promise.all([
       coverUrl ? persistComfyImageUrl(coverUrl, 'picture-book-images') : null,
-      persistComfyImagesInValue(bookData || {}, 'picture-book-images'),
+      persistComfyImagesInValue(withBookLettering(bookData || {}), 'picture-book-images'),
     ]);
 
     const result = await withAuthorWorkWrite(client => client.query(

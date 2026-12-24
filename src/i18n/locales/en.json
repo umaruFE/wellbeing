@@ -1860,6 +1860,7 @@
     "legacyPosition": "Original",
     "legacyHint": "Choose a position to add text. If lettering is already present, regenerate this page first.",
     "downloadPage": "Download PNG",
+    "previewOnly": "You can preview and teach this page. Retry to download the lettered PNG without regenerating the illustration.",
     "downloadFailed": "Could not compose this page. Check that the picture can load and try again.",
     "generateOrAdjust": "Generate this page",
     "manualUpload": "Upload Manually",

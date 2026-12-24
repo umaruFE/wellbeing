@@ -42,6 +42,16 @@ export function illustrationPosition(page) {
   return page.pageType === 'cover' ? 'left' : 'top';
 }
 
+// Older drafts can contain the English and an unlettered image but no placement.
+// Only keep the original pixels when a previous renderer wrote into them, or
+// the teacher explicitly chose the original. Never change saved data on open.
+export function pageTextPosition(page) {
+  if (!page) return '';
+  if (textPositions.includes(page.textPosition)) return page.textPosition;
+  if (page.textPosition === 'original' || String(page.imageText || '').trim() || !page.imageUrl || !pageEnglish(page)) return '';
+  return illustrationPosition(page);
+}
+
 export function illustrationPrompt(page, { visualStyle, negative } = defaultIllustration) {
   const scene = [page.imagePrompt, page.imageDescription]
     .map(input => sceneOnly(input, pageEnglish(page)))
