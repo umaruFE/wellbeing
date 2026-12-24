@@ -1,9 +1,38 @@
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 import { NextResponse } from 'next/server';
 import { collection, json, fail, uuid } from '@/lib/teacher-collections';
 import { maxHtmlBytes as maxSize, receiveHtmlPart } from '@/lib/artifact-upload';
 
 const tooLarge = () => fail('HTML 文件不能超过 100 MB。', 413);
+
+// Standalone lessons often contain megabytes of base64 media. Compress in
+// the response stream, keeping the stored document and download byte-identical.
+function download(value: string, accept: string) {
+  const headers = new Headers({
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': 'attachment',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Vary': 'Accept-Encoding',
+  });
+  if (value.length >= 64 * 1024) {
+    const accepted = accept.toLowerCase().split(',').map(entry => entry.trim())
+      .filter(entry => !/;\s*q\s*=\s*0(?:\.0*)?\s*$/.test(entry))
+      .map(entry => entry.split(';')[0].trim());
+    const encoding = accepted.includes('br') ? 'br' : accepted.includes('gzip') ? 'gzip' : '';
+    if (encoding) {
+      headers.set('Content-Encoding', encoding);
+      const encoder = encoding === 'br'
+        ? createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 2 } })
+        : createGzip({ level:1 });
+      const compressed = Readable.from(Buffer.from(value)).pipe(encoder);
+      return new NextResponse(Readable.toWeb(compressed) as ReadableStream, { headers });
+    }
+  }
+  return new NextResponse(value, { headers });
+}
 
 // Allow complete documents and runnable HTML fragments, including leading comments.
 const htmlStart = /^<(?:!doctype\s+html|html|head|body|meta|title|link|main|article|section|header|footer|nav|div|span|p|h[1-6]|ul|ol|table|button|form|input|canvas|script|style|video|img|audio)\b[^>]*>/i;
@@ -36,12 +65,7 @@ const handle = collection('artifact', async (request, client, user) => {
     if (!rows[0]?.value) return fail('找不到文件。', 404);
     const { title, value } = rows[0];
     if (params.get('download') !== '1') return json({ title, content: { type: 'html', value } });
-    return new NextResponse(value, { headers: {
-      'Content-Type': 'application/octet-stream',
-      'Content-Disposition': 'attachment',
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'no-store',
-    } });
+    return download(value, request.headers.get('accept-encoding') || '');
   }
 
   if (Number(request.headers.get('content-length')) > maxSize + 1024 * 1024) return tooLarge();

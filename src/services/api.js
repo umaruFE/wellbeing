@@ -18,7 +18,7 @@ class ApiService {
   // Generic request handler
   async request(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
-    const { responseType, ...fetchOptions } = options;
+    const { responseType, onDownloadProgress, ...fetchOptions } = options;
     const config = {
       headers: {
         ...getAuthHeaders(),
@@ -35,7 +35,18 @@ class ApiService {
     try {
       const response = await fetch(url, config);
 
-      if (response.ok && responseType === 'blob') return response.blob();
+      if (response.ok && responseType === 'blob') {
+        if (!onDownloadProgress || !response.body || typeof TransformStream === 'undefined') return response.blob();
+        let loaded = 0;
+        const stream = response.body.pipeThrough(new TransformStream({
+          transform(chunk, controller) {
+            loaded += chunk.byteLength;
+            onDownloadProgress(loaded);
+            controller.enqueue(chunk);
+          },
+        }));
+        return new Response(stream, { headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream' } }).blob();
+      }
       const responseText = await response.text();
       let data = {};
       try {
@@ -51,7 +62,7 @@ class ApiService {
 
       return data;
     } catch (err) {
-      console.error('API 请求异常:', err.message);
+      if (err.name !== 'AbortError') console.error('API 请求异常:', err.message);
       throw err;
     }
   }

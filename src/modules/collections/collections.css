@@ -59,6 +59,8 @@ button.collection-row:hover,.collection-row[aria-pressed=true]{background:#f6f4f
 .artifact-panel [data-wb-button=quiet] { padding-inline:10px; }
 .artifact-panel [data-wb-button=quiet]:hover:not(:disabled) { color:var(--color-error); background:var(--color-error-bg); }
 dialog.artifact-player { width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; color:var(--wb-text); }
+.artifact-loading { flex:1; display:grid; place-content:center; justify-items:center; gap:14px; color:var(--wb-muted); }
+.artifact-loading progress { width:min(260px, 70vw); height:8px; accent-color:var(--wb-primary); }
 @media(max-width:650px){
   .artifact-panel li { gap:6px; }
   .artifact-panel .collection-title { min-width:0; }

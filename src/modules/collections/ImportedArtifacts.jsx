@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileCode2, FolderOpen, Play, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import api from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { forgetPreview, readPreview, rememberPreview } from './artifactPreviewCache';
 import './collections.css';
 
 const endpoint = '/api/imported-artifacts';
@@ -47,37 +49,84 @@ const previewShell = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doc
   };
 </script>`);
 
-function HtmlPlayer({ record: { title, file, filename }, close }) {
+function HtmlPlayer({ record, owner, close }) {
+  const { title, filename, size } = record;
+  const [file, setFile] = useState(record.file);
+  const [percent, setPercent] = useState(0);
+  const [problem, setProblem] = useState('');
   const [run, setRun] = useState(0);
   const dialog = useRef(null);
   const download = useRef(null);
   useEffect(() => {
     const modal = dialog.current;
+    modal.showModal();
+    return () => modal.close();
+  }, []);
+  useEffect(() => {
+    if (file) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      const cached = await readPreview(owner, record);
+      if (signal.aborted) return;
+      if (cached) return setFile(cached);
+      let progress = 0;
+      const original = await api.request(endpoint + '?id=' + record.id + '&download=1', {
+        responseType: 'blob', signal,
+        onDownloadProgress: size ? bytes => {
+          const next = Math.min(99, Math.floor(100 * bytes / size));
+          if (next > progress && !signal.aborted) {
+            progress = next;
+            setPercent(next);
+          }
+        } : undefined,
+      });
+      if (signal.aborted) return;
+      if (!original.size || (size && size !== original.size)) throw Error('作品下载不完整，请重试。');
+      setFile(original);
+      void rememberPreview(owner, record, original);
+    }
+    load().catch(e => { if (!signal.aborted) setProblem(e.message); });
+    return () => controller.abort();
+  }, [file, owner, record, run, size]);
+  useEffect(() => {
+    if (!file) return;
     const url = URL.createObjectURL(new Blob([file], { type: 'application/octet-stream' }));
     download.current.href = url;
-    modal.showModal();
-    return () => {
-      modal.close();
-      URL.revokeObjectURL(url);
-    };
+    return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  function restart() {
+    setProblem('');
+    setPercent(0);
+    setRun(id => id + 1);
+  }
 
   return <dialog ref={dialog} className="collection-player artifact-player" aria-label={title} onCancel={close}>
     <header><strong>{title}</strong><div className="collection-actions">
-      <button data-wb-button="secondary" onClick={() => setRun(id => id + 1)}><RotateCcw/>重新预览</button>
-      <a ref={download} download={filename || title + '.html'} data-wb-button="secondary"><Download/>下载原件</a>
+      {(file || problem) && <button data-wb-button="secondary" onClick={restart}><RotateCcw/>{problem ? '重试' : '重新预览'}</button>}
+      {file && <a ref={download} download={filename || title + '.html'} data-wb-button="secondary"><Download/>下载原件</a>}
       <button data-wb-button="primary" onClick={close}><X/>返回列表</button>
     </div></header>
-    <iframe key={run} src={previewShell} title={title} sandbox="allow-scripts allow-same-origin"
+    {!file && <div className="artifact-loading" role={problem ? 'alert' : 'status'}>
+      {problem || <><span>{percent ? `正在加载作品 ${percent}%` : '正在打开作品…'}</span>
+        <progress max="100" value={percent || undefined} aria-label="作品加载进度"/></>}
+    </div>}
+    {file && <iframe key={run} src={previewShell} title={title} sandbox="allow-scripts allow-same-origin"
       allow="fullscreen; autoplay" referrerPolicy="no-referrer" onLoad={({ currentTarget }) => {
         if (currentTarget.dataset.sent) return;
         currentTarget.dataset.sent = 'true';
         currentTarget.contentWindow.postMessage(file, '*');
-      }}/>
+      }}/>}
   </dialog>;
 }
 
 export function ImportedArtifacts() {
+  const { user } = useAuth();
+  return <ArtifactLibrary key={user?.id} owner={user?.id}/>;
+}
+
+function ArtifactLibrary({ owner }) {
   const picker = useRef(null);
   const [entries, setEntries] = useState([]);
   const [player, setPlayer] = useState(null);
@@ -111,13 +160,7 @@ export function ImportedArtifacts() {
       const data = await uploadHtml(file, setProgress);
       setEntries(prev => [data, ...prev]);
       setPlayer({ ...data, file });
-    });
-  }
-
-  function preview(item) {
-    run(item.id, async () => {
-      const file = await api.request(endpoint + '?id=' + item.id + '&download=1', { responseType: 'blob' });
-      setPlayer({ ...item, file });
+      void rememberPreview(owner, data, file);
     });
   }
 
@@ -125,6 +168,7 @@ export function ImportedArtifacts() {
     if (!window.confirm('删除「' + item.title + '」？')) return;
     run('delete', async () => {
       await api.request(endpoint + '?id=' + item.id, { method: 'DELETE' });
+      void forgetPreview(owner, item);
       setEntries(prev => prev.filter(row => row.id !== item.id));
     });
   }
@@ -156,8 +200,8 @@ export function ImportedArtifacts() {
           <div className="collection-title"><strong>{item.title}</strong>
             <small>{item.size ? formatSize(item.size) + ' · ' : ''}{dateFormat.format(new Date(item.updated_at))} 导入</small>
           </div>
-          <button data-wb-button="secondary" disabled={!!busy} onClick={() => preview(item)}>
-            <Play/>{busy === item.id ? '打开中…' : '预览'}
+          <button data-wb-button="secondary" disabled={!!busy} onClick={() => setPlayer(item)}>
+            <Play/>预览
           </button>
           <button data-wb-button="quiet" disabled={!!busy} aria-label={'删除「' + item.title + '」'} title="删除" onClick={() => remove(item)}>
             <Trash2/>
@@ -165,7 +209,7 @@ export function ImportedArtifacts() {
         </li>)}
       </ul>
     </section>
-    {player && <HtmlPlayer record={player} close={() => setPlayer(null)}/>}
+    {player && <HtmlPlayer key={player.id} record={player} owner={owner} close={() => setPlayer(null)}/>}
   </section>;
 }
 

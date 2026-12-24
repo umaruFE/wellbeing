@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { setTrackingContext } from '../utils/usageTracker';
+import { clearPreviews } from '../modules/collections/artifactPreviewCache';
 
 const AuthContext = createContext(null);
 
@@ -104,6 +105,7 @@ export const AuthProvider = ({ children }) => {
     const AUTH_ERROR_MESSAGES = ['Token已过期', 'Token无效', '无效的token', '未提供认证token', '认证失败', 'Token验证失败'];
 
     const clearAuthAndRedirect = () => {
+      void clearPreviews();
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       localStorage.removeItem('userId');
@@ -194,6 +196,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = useCallback(() => {
+    void clearPreviews();
     setUser(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
