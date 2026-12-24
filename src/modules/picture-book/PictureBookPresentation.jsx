@@ -1,4 +1,5 @@
 import React from 'react';
+import { PictureBookArtwork } from './PictureBookArtwork';
 import { pageDisplay } from './pictureBookPages';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -53,8 +54,11 @@ export function PictureBookPresentation({ pages, title, music, trigger, onExit }
         </button>
       </header>
       <figure className={`pbv2-presentation-page${showImage ? '' : ' text-only'}`}>
-        {showImage && <img key={page.image} src={page.image} alt={alt || t('pictureBook.pageNumber', { page: index + 1 })}
-          onError={() => setFailedImage(page.image)} />}
+        {showImage && (page.textPosition ? (
+          <PictureBookArtwork key={page.image} src={page.image} text={page.text} position={page.textPosition}
+            label={t('pictureBook.pageNumber', {page:index+1})} onError={setFailedImage} />
+        ) : <img key={page.image} src={page.image} alt={alt || t('pictureBook.pageNumber', { page: index + 1 })}
+          onError={() => setFailedImage(page.image)} />)}
         {failed && <div className="pbv2-presentation-unavailable">
           <span role="status">{t('pictureBook.illustrationUnavailable')}</span>
           <button type="button" data-wb-button="quiet" onClick={() => setFailedImage('')}>{t('common.retry')}</button>

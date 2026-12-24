@@ -164,12 +164,12 @@ Use the requested output language. Revise an existing overview when provided.
 
   // ── 前端组装提示词（原散落在前端页面的硬编码常量）────────
 
-  // Art Expression renders page.text directly. Yoga still uses the text-free templates below.
-  'frontend.storybook-lettered-style': {
-    main: 'Loose watercolor washes with expressive fine pen-and-ink lines, muted coral, blue and yellow. One landscape composition.',
+  // Leave room for the editable text layer in the picture-book player and PNG export.
+  'frontend.storybook-art-style': {
+    main: 'A single full-bleed landscape illustration for young children. Delicate pen outlines, soft translucent watercolor washes, warm and playful faces, natural paper grain, gentle sunlight, a restrained palette with touches of bright color. Wordless art with clean, unmarked surfaces.',
   },
-  'frontend.storybook-lettered-negative': {
-    main: 'duplicated words, additional text, watermark, misspelled words, logos, signatures, book mockup',
+  'frontend.storybook-art-negative': {
+    main: 'text, letters, handwriting, numbers, typography, logos, signatures, watermark, labels, border, book mockup, multiple panels',
   },
 
   /** 绘本视觉风格（原 PictureBookStudioPage STORYBOOK_VISUAL_STYLE） */

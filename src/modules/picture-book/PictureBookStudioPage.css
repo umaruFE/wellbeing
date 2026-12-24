@@ -1,3 +1,14 @@
+@font-face {
+  font-family: 'Book Nunito';
+  src: url('./fonts/nunito-latin-900-normal.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+.pbv2-placement { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.pbv2-placement > span { flex: none; }
+.pbv2-placement select { min-width: 0; border: 1px solid var(--wb-border-soft); border-radius: 8px; padding: 7px 12px; color: inherit; background: #fff; }
+.picture-book-studio-v2 .pbv2-production-body .wb-field textarea { min-height: 76px; }
+.pbv2-preview canvas { min-width: 0; min-height: 0; }
 .picture-book-studio-v2 {
   --pb-ink: var(--wb-text);
   --pb-muted: var(--wb-muted);
@@ -44,7 +55,7 @@
 .pbv2-add-page { justify-self: start; }
 .pbv2-production-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
 .pbv2-preview { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; min-width: 0; min-height: 180px; overflow: hidden; border: 1px solid var(--wb-border-soft); border-radius: var(--wb-control-radius); background: var(--wb-page); }
-.pbv2-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pbv2-preview img, .pbv2-preview canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .pbv2-placeholder, .pbv2-generating { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--wb-muted); font-size: 14px; line-height: 1.6; }
 .pbv2-lettering-hint { margin: 0; color: var(--wb-muted); font-size: 14px; line-height: 1.5; }
 .pbv2-production-body { display: grid; min-width: 0; gap: 16px; }
@@ -237,7 +248,7 @@
   background: var(--pb-panel);
 }
 
-.pbv2-presentation-page img {
+.pbv2-presentation-page img, .pbv2-presentation-page canvas {
   display: block;
   min-height: 0;
   width: 100%;

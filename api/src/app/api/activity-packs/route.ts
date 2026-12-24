@@ -22,7 +22,8 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
       const image=page?.imageUrl||page?.img||'';
       const text=String(page?.text||page?.subtitle||page?.englishText||'').trim();
       const lettering=typeof page?.imageText==='string'?{imageText:page.imageText}:{};
-      return image||text?[{image,text,...lettering}]:[];
+      const placement=['left','top','right','bottom'].includes(page?.textPosition)?{textPosition:page.textPosition}:{};
+      return image||text?[{image,text,...lettering,...placement}]:[];
     });
     return {title,payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};
   }

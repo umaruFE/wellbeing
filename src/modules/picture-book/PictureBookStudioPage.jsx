@@ -1,4 +1,5 @@
-import { defaultLettering, illustratedPage, illustrationPrompt, pageEnglish } from './illustrationPrompt.mjs';
+import { PictureBookArtwork } from './PictureBookArtwork';
+import { defaultIllustration, illustratedPage, illustrationPrompt, illustrationPosition, pageEnglish, textPositions } from './illustrationPrompt.mjs';
 import ActivityCover from '../../components/ActivityCover';
 import { ContentTabPanel, ContentTabs, CreateButton, FilterChip, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import { AuthoringSteps } from '../../components/AuthoringSteps';
@@ -8,6 +9,7 @@ import {
   ArrowLeft,
   BookOpenText,
   Check,
+  Download,
   Image,
   Loader2,
   Music2,
@@ -93,12 +95,12 @@ export function PictureBookStudioPage() {
   const savedContent = React.useRef(null);
 
   // 提示词统一从后端注册表拉取（Wiki 可覆盖），本地常量仅兜底
-  const [storybookPrompts, setStorybookPrompts] = React.useState(defaultLettering);
+  const [storybookPrompts, setStorybookPrompts] = React.useState(defaultIllustration);
   React.useEffect(() => {
     let alive = true;
     Promise.all([
-      getPromptTemplate('frontend.storybook-lettered-style', defaultLettering.visualStyle),
-      getPromptTemplate('frontend.storybook-lettered-negative', defaultLettering.negative),
+      getPromptTemplate('frontend.storybook-art-style', defaultIllustration.visualStyle),
+      getPromptTemplate('frontend.storybook-art-negative', defaultIllustration.negative),
     ]).then(([visualStyle, negative]) => {
       if (alive) setStorybookPrompts({ visualStyle, negative });
     });
@@ -646,7 +648,7 @@ export function PictureBookStudioPage() {
       const result = await uploadService.uploadFile(file, 'picture-books');
       if (!result.success || !result.url) throw Error(result.error || t('common.uploadFailed'));
       const finalPages = pages.map(item => item.id === page.id ? {
-        ...item, imageUrl: result.url, imageText: undefined, status: 'done', error: '',
+        ...item, imageUrl: result.url, imageText: undefined, textPosition: illustrationPosition(item), status: 'done', error: '',
       } : item);
       setPages(finalPages);
       await saveBook({ pages: finalPages, step: 3 });
@@ -1040,14 +1042,39 @@ function PageDesignCard({ page, updatePage, removePage }) {
 
 function ProductionCard({ busy, page, updatePage, onGenerateOne, onUpload }) {
   const { t } = useTranslation();
-  const changed = typeof page.imageText === 'string' && page.imageText !== pageEnglish(page);
+  const canvas = React.useRef(null);
+  const [ready, setReady] = React.useState('');
+  const [failed, setFailed] = React.useState('');
+  const [downloadError, setDownloadError] = React.useState(false);
+  const source = page.imageUrl || page.img;
+  const position = textPositions.includes(page.textPosition) ? page.textPosition : '';
+  const english = pageEnglish(page);
+  const changed = !position && typeof page.imageText === 'string' && page.imageText !== english;
+  const downloadPage = async () => {
+    setDownloadError(false);
+    try {
+      if (!canvas.current?.width) throw Error('Image not ready');
+      const png = await new Promise(resolve => canvas.current.toBlob(resolve, 'image/png'));
+      if (!png) throw Error('PNG export failed');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(png);
+      link.download = 'picture-book-' + page.page + '.png';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch {
+      setDownloadError(true);
+    }
+  };
   return (
     <article className="wb-authoring-panel pbv2-production-card" aria-busy={page.status === 'generating'}>
       <div className="pbv2-preview">
         {page.status === 'generating' ? (
           <div className="pbv2-generating" role="status"><Loader2 className="spin" size={24} />{t('pictureBook.generating')}</div>
-        ) : page.imageUrl ? (
-          <img src={page.imageUrl} alt={t('pictureBook.pageNumber', { page: page.page })} />
+        ) : source && position && failed !== source ? (
+          <PictureBookArtwork key={source} src={source} text={english} position={position}
+            label={t('pictureBook.pageNumber', {page:page.page})} onReady={setReady} onError={setFailed} canvasRef={canvas} />
+        ) : source ? (
+          <img src={source} alt={t('pictureBook.pageNumber', { page: page.page })} />
         ) : (
           <div className="pbv2-placeholder"><Image size={24} />{t('pictureBook.imagePlaceholder')}</div>
         )}
@@ -1055,15 +1082,27 @@ function ProductionCard({ busy, page, updatePage, onGenerateOne, onUpload }) {
       <div className="pbv2-production-body">
         <h2>{t('pictureBook.pageNumber', { page: page.page })}</h2>
         <Field disabled={busy} area label={t('pictureBook.imageDescription')} value={page.imageDescription} onChange={(value) => updatePage(page.id, { imageDescription: value, imagePrompt: '' })} />
-        <Field disabled={busy} label={t('pictureBook.pageText')} value={page.text ?? page.subtitle ?? page.englishText} onChange={(value) => updatePage(page.id, { text: value })} />
+        <Field disabled={busy} area label={t('pictureBook.pageText')} value={page.text ?? page.subtitle ?? page.englishText} onChange={(value) => updatePage(page.id, { text: value })} />
+        <label className="pbv2-placement">
+          <span>{t('pictureBook.textPlacement')}</span>
+          <select disabled={busy} value={position || (source ? '' : illustrationPosition(page))}
+            onChange={event => updatePage(page.id, {textPosition:event.target.value})}>
+            {!position && source && <option value="">{t('pictureBook.legacyPosition')}</option>}
+            {textPositions.map(value => <option key={value} value={value}>{t('pictureBook.positions.' + value)}</option>)}
+          </select>
+        </label>
         <p className={changed ? 'wb-notice warning' : 'pbv2-lettering-hint'} role="status">
-          {t(changed ? 'pictureBook.letteringChanged' : 'pictureBook.letteringHint')}
+          {t(changed ? 'pictureBook.letteringChanged' : source && !position ? 'pictureBook.legacyHint' : 'pictureBook.letteringHint')}
         </p>
+        {(downloadError || (position && failed === source)) && <p className="wb-notice error" role="alert">{t('pictureBook.downloadFailed')}</p>}
         {page.error && <p className="wb-notice error" role="alert">{page.error}</p>}
         <div className="pbv2-card-actions">
+          {position && source && <button type="button" className="wb-button primary" disabled={busy || ready !== source || failed === source} onClick={downloadPage}>
+            <Download size={14} />{t('pictureBook.downloadPage')}
+          </button>}
           <button type="button" className="wb-button" onClick={() => onGenerateOne(page)} disabled={busy}>
             {page.status === 'generating' ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
-            {t(page.imageUrl ? 'pictureBook.regeneratePage' : 'pictureBook.generateOrAdjust')}
+            {t(source ? 'pictureBook.regeneratePage' : 'pictureBook.generateOrAdjust')}
           </button>
           <label className="wb-button">
             <Upload size={14} />

@@ -83,8 +83,8 @@ export const PROMPT_META: Record<string, PromptMeta> = {
   'voice-emotion': { description: 'TTS 情感提示（前端组装）', caller: 'ai/generate-voice', kind: 'fragment', source: 'frontend', location: '前端语音页组装' },
 
   // ── 前端组装提示词（已收编：前端经 /api/prompts/<key> 拉取，本地常量仅兜底）──
-  'frontend.storybook-lettered-style': { description: '艺术表达带英文绘本的画风', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
-  'frontend.storybook-lettered-negative': { description: '艺术表达带英文绘本的负面提示词', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
+  'frontend.storybook-art-style': { description: '艺术表达无字插画画风', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
+  'frontend.storybook-art-negative': { description: '艺术表达无字插画负面提示词', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.storybook-visual-style': { description: '绘本整页视觉风格', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.storybook-negative': { description: '绘本页面生图负面提示词', caller: '前端 picture-book/PictureBookStudioPage', kind: 'fragment', source: 'builtin' },
   'frontend.comfyui-negative-zh': { description: 'ComfyUI 通用负面提示词（中文）', caller: '前端 services/aiAssetService', kind: 'fragment', source: 'builtin' },

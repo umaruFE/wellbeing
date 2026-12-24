@@ -19,40 +19,40 @@ function sceneOnly(input, pageText) {
     .replace(/^[.,，。\s]+/, '').replace(/\s+/g, ' ').trim();
 }
 
-export const defaultLettering = {
-  visualStyle: 'Loose watercolor washes with expressive fine pen-and-ink lines, muted coral, blue and yellow. One landscape composition.',
-  negative: 'duplicated words, additional text, watermark, misspelled words, logos, signatures, book mockup',
+export const defaultIllustration = {
+  visualStyle: 'A single full-bleed landscape illustration for young children. Delicate pen outlines, soft translucent watercolor washes, warm and playful faces, natural paper grain, gentle sunlight, a restrained palette with touches of bright color. Wordless art with clean, unmarked surfaces.',
+  negative: 'text, letters, handwriting, numbers, typography, logos, signatures, watermark, labels, border, book mockup, multiple panels',
+};
+
+export const textPositions = ['left', 'top', 'right', 'bottom'];
+
+const composition = {
+  left: 'Asymmetrical composition. Cluster the characters and important details in the RIGHT half. The entire LEFT half is wide open pale negative space with a delicate light wash.',
+  right: 'Asymmetrical composition. Cluster the characters and important details in the LEFT half. The entire RIGHT half is wide open pale negative space with a delicate light wash.',
+  top: 'Place all characters and important objects in the lower two thirds. The top third is airy and empty, a pale wash fading to ivory.',
+  bottom: 'Place the scene and faces above the lower third. Keep the lower third a spacious and empty pale foreground.',
 };
 
 export function pageEnglish(page) {
   return String(page.text ?? page.subtitle ?? page.englishText ?? '').trim();
 }
 
-export function illustrationPrompt(page, { visualStyle, negative } = defaultLettering) {
-  const text = pageEnglish(page);
+export function illustrationPosition(page) {
+  if (textPositions.includes(page.textPosition)) return page.textPosition;
+  return page.pageType === 'cover' ? 'left' : 'top';
+}
+
+export function illustrationPrompt(page, { visualStyle, negative } = defaultIllustration) {
   const scene = [page.imagePrompt, page.imageDescription]
-    .map(input => sceneOnly(input, text))
+    .map(input => sceneOnly(input, pageEnglish(page)))
     .find(value => /[a-z\u3400-\u9fff]/i.test(value)) ||
     'Children using art materials, colorful shapes and a space to draw.';
-  if (!text) {
-    return {
-      prompt: [scene, visualStyle, 'Wordless illustration with blank surfaces.'].join(' '),
-      negative_prompt: 'text, letters, typography, ' + negative,
-    };
-  }
   return {
-    prompt: [
-      `A full-page English language children’s illustration with the following exact visible English text: ${JSON.stringify(text)}.`,
-      'Write every word once, with exact spelling, capitalization and punctuation.',
-      'Very large legible, rounded, dark navy printed type, on empty warm cream space in the upper left of the illustration. The text is the focal point.',
-      scene, visualStyle, 'The only lettering on this page is the requested English.',
-    ].join(' '),
+    prompt: [scene, composition[illustrationPosition(page)], visualStyle].join(' '),
     negative_prompt: negative,
   };
 }
 
-// Save the requested text alongside the exact image it was generated with.
-// Manual uploads and older books have no such marker and keep their captions.
 export function illustratedPage(page, imageUrl) {
-  return { ...page, imageUrl, imageText: pageEnglish(page), status: 'done', error: '' };
+  return { ...page, imageUrl, imageText: undefined, textPosition: illustrationPosition(page), status: 'done', error: '' };
 }

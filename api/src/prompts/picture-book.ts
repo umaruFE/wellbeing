@@ -111,7 +111,7 @@ TEXT AND VISUAL RULES:
 - {{imageDescriptionLanguageRule}}
 - visualWords must always be an empty array. The text field is the single source of visible typography.
 - imageDescription must describe the child’s action, visible choices/tools, and response space—not a narrative scene. It must contain only visual elements. Do not include any page text, labels, headings or captions.
-- imagePrompt must always be an English-only, non-visible scene instruction. Prefer concise visual phrases instead of display-ready headings or sentences. Never include page text, dialogue, quoted strings, written labels or typography instructions in imagePrompt. The image model will receive the exact text field separately and draw it in the illustration. Reserve uncluttered space in the upper left corner, away from faces and important objects.
+- imagePrompt must always be an English-only, non-visible scene instruction. Prefer concise visual phrases instead of display-ready headings or sentences. Never include page text, dialogue, quoted strings, written labels or typography instructions in imagePrompt. The app typesets the text field on the illustration. Keep objects and faces away from the top third, and leave open space on the left for a cover title.
 - Use exact short sentence anchors naturally when useful, such as “I pick...”, “I feel...”, or the user’s target pattern.
 
 Design every page from the activity plan and student information.
