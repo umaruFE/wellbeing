@@ -15,8 +15,7 @@ AI 整曲生成与歌词切句仍由原 n8n 工作流完成。本地 `/api/creat
 在 `api/` 下运行（当前开发机已安装）：
 
 ```sh
-python3 -m venv --system-site-packages .venv-music
-.venv-music/bin/python -m pip install -r music/requirements.txt
+bash music/install-runtime.sh
 ```
 
 当前验证环境为 Python 3.12、torch/torchaudio 2.7.1。若新环境没有 torch，先安装兼容版本的 torch 与 torchaudio；如已有 torch，请让 torchaudio 版本与它一致。首次运行下载官方模型约 80MB，缓存到 `.music-runtime/models`。
@@ -25,7 +24,11 @@ python3 -m venv --system-site-packages .venv-music
 
 ## 旋律舞者上传歌曲
 
-上传 MP3、M4A、WAV、OGG、AAC 或 FLAC 时保留原文件，文件上限 50 MB，无五分钟时长限制。后台通过 `imageio-ffmpeg` 解码，按 40 秒分段运行 Demucs，去掉每段两端的重叠部分后拼接伴奏。模型分离可能留下少量人声。
+上传 MP3、M4A、WAV、OGG、AAC 或 FLAC 时保留原文件，文件上限 50 MB，无五分钟时长限制。后台通过 FFmpeg 解码，按 40 秒分段运行 Demucs，去掉每段两端的重叠部分后拼接伴奏。模型分离可能留下少量人声。
+
+部署和上传时都先检查 `IMAGEIO_FFMPEG_EXE` 指定的程序。未指定时，依次检查系统路径中的 `ffmpeg` 和虚拟环境已有的 `imageio-ffmpeg`。只要能使用 `libmp3lame` 编码，就跳过下载。自定义路径须对部署和 API 进程同时可见。
+
+缺少可用的 FFmpeg 时，安装脚本默认依次尝试清华镜像、阿里云镜像和当前 pip 源，并按 `requirements-ffmpeg.txt` 校验安装包。设置了 `PIP_INDEX_URL` 或 `PIP_NO_INDEX` 时沿用指定配置。离线安装可将对应平台的 wheel 放进本地目录，已有其他依赖时运行 `PIP_NO_INDEX=1 PIP_FIND_LINKS=/path/to/wheels bash music/install-runtime.sh`。
 
 使用 `N8N_API_KEY` 配置已有的语音识别服务。系统跳过长静音，分段提交人声，再将返回的歌词时间换算到原曲时间轴。逐句试听、动作编排和授课共用这组时间，原唱和伴奏都保留整首歌曲。没有识别出带时间的歌词时，需由教师确认是否按整曲使用。
 
