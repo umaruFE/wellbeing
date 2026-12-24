@@ -25,13 +25,37 @@ if ! "$music_python" -c 'import demucs, torch, torchaudio, soundfile, julius; as
     "$music_python" -m pip install 'torch==2.7.1' 'torchaudio==2.7.1'
   fi
   "$music_python" -m pip install -r "$music_api_dir/music/requirements.txt"
-elif ! "$music_python" -c 'import imageio_ffmpeg' >/dev/null 2>&1; then
-  "$music_python" -m pip install -r "$music_api_dir/music/requirements.txt"
+fi
+
+# Only the optional FFmpeg wheel uses mirrors. Keep the configured indexes
+# for torch, Demucs and other packages.
+install_music_ffmpeg() {
+  local mirror
+  local pip_cmd=("$music_python" -m pip install --disable-pip-version-check
+    --no-deps --only-binary=:all: --require-hashes --force-reinstall
+    -r "$music_api_dir/music/requirements-ffmpeg.txt")
+  if [ -z "${PIP_INDEX_URL:-}" ] && [ -z "${PIP_NO_INDEX:-}" ]; then
+    for mirror in https://pypi.tuna.tsinghua.edu.cn/simple https://mirrors.aliyun.com/pypi/simple; do
+      echo "正在下载 FFmpeg，使用 $mirror"
+      if "${pip_cmd[@]}" --index-url "$mirror" --timeout 15 --retries 1; then
+        return 0
+      fi
+    done
+  fi
+  echo "正在从当前 pip 源安装 FFmpeg..."
+  "${pip_cmd[@]}"
+}
+
+check_ffmpeg="$music_api_dir/music/ffmpeg_runtime.py"
+if ! "$music_python" "$check_ffmpeg"; then
+  # An explicit, invalid override would also mask a newly installed binary.
+  if [ -n "${IMAGEIO_FFMPEG_EXE:-}" ]; then exit 1; fi
+  install_music_ffmpeg
+  "$music_python" "$check_ffmpeg"
 fi
 mkdir -p "$music_runtime/models" "$music_runtime/jobs" "$music_runtime/audio"
 TORCH_HOME="$music_runtime/models" "$music_python" - <<'PY'
-import imageio_ffmpeg, torch
-assert imageio_ffmpeg.get_ffmpeg_version()
+import torch
 from demucs.pretrained import get_model
 from demucs.apply import apply_model
 model = get_model('htdemucs').eval()

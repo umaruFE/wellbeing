@@ -5,11 +5,11 @@ from pathlib import Path
 import subprocess
 import sys
 
-import imageio_ffmpeg
 import julius
 import numpy as np
 import torch
 from demucs.pretrained import get_model
+from ffmpeg_runtime import find_ffmpeg
 from song_stems import separate
 
 
@@ -20,7 +20,7 @@ def process(source):
     torch.set_num_threads(min(6, max(1, (os.cpu_count() or 1) - 1)))
     model = get_model('htdemucs').eval()
     rate = model.samplerate
-    ffmpeg = [imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-loglevel', 'error']
+    ffmpeg = [find_ffmpeg(), '-nostdin', '-loglevel', 'error']
     pcm = ['-ac', '2', '-ar', str(rate), '-f', 'f32le']
     decode = ffmpeg + ['-protocol_whitelist', 'file', '-f', fmt, '-i', str(source),
                        '-map', '0:a:0', '-vn', *pcm, 'pipe:1']
