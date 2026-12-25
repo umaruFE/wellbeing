@@ -141,7 +141,8 @@ for (const packaged of [false, true]) {
     const checkLibrary = () => {
       const html = f.nodes['#app'].innerHTML.split(/<div class="(?:case-body wb-case-body|lh-card-body wb-work-body)"/)[0];
       assert.ok(html.includes('mm-theme-cover'), 'the lesson should have a themed cover');
-      assert.ok(html.includes(lesson.items[0].imageUrl));
+      assert.match(html, /src="\/activity-covers\/move-default\.webp"/);
+      assert.ok(!html.includes(lesson.items[0].imageUrl), 'a question image must not replace the library illustration');
       assert.ok(html.includes('Warm &amp; bright'));
       assert.ok(html.includes('blue &lt;sky&gt;'));
       assert.ok(!html.includes('blue <sky>'));
@@ -179,7 +180,8 @@ for (const packaged of [false, true]) {
     assert.ok(html.includes('mm-theme-cover'), 'legacy drafts should have a themed cover');
     assert.ok(html.includes('Weather watch'));
     assert.ok(html.includes('drizzle'));
-    assert.ok(!/<img\b/i.test(html), 'a text-only cover needs no stock image');
+    assert.match(html, /src="\/activity-covers\/move-default\.webp"/);
+    assert.doesNotMatch(html, /mm-cover-(topic|example)/);
   });
 
   test(`${label}: deep links select the requested activity and teach its confirmed version`, async () => {

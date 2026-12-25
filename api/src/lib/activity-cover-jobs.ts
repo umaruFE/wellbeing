@@ -41,14 +41,17 @@ export async function ensureCoverJob(id: string, userId: string, title: string, 
   }
 }
 
-export async function coverJobState(id: string) {
-  const { rows } = await db.query("SELECT status,result,error_message,input->>'retryAt' AS retry_at FROM generation_tasks WHERE id=$1 AND provider=$2", [id,provider]).catch(error => {
+export async function coverJobState(id: string, seriesOnly = false) {
+  const { rows } = await db.query("SELECT status,result,error_message,input->>'retryAt' AS retry_at, (input->>'prompt') LIKE 'Series art direction:%' AS series FROM generation_tasks WHERE id=$1 AND provider=$2", [id,provider]).catch(error => {
     if ((error as {code?:string}).code === '42P01') return {rows:[]};
     throw error;
   });
   const job = rows[0];
   if (!job) return {status:'missing'};
-  if (job.status === 'succeeded' && job.result?.url) return {status:'ready', url:job.result.url};
+  if (job.status === 'succeeded' && job.result?.url) {
+    if (seriesOnly && !job.series) return {status:'legacy'};
+    return {status:'ready', url:job.result.url};
+  }
   if (['failed','cancelled'].includes(job.status)) return {status:'failed', error:job.error_message || '封面生成失败，请重试。'};
   const remaining = job.retry_at ? new Date(job.retry_at).getTime() - Date.now() : 0;
   return {status:'pending',retryAfterMs:Math.max(pollMs, remaining)};

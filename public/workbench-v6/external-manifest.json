@@ -402,8 +402,8 @@
   "summary": {
     "sourceFiles": 141,
     "sourceBytes": 32588317,
-    "outputFiles": 193,
-    "outputBytes": 62603132,
+    "outputFiles": 194,
+    "outputBytes": 62616600,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -575,11 +575,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "workbench-api.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "spin-speak-v1/role-sound.js",
       "inline": null,
       "nodeCheck": "passed"
@@ -601,16 +596,6 @@
     },
     {
       "path": "spin-speak-v1/words-reading.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "spin-speak-v1/volume-v3.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "spin-speak-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
     },
@@ -650,16 +635,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "spin-speak-v1/games/volume-v3.html",
-      "inline": 4,
-      "nodeCheck": "passed"
-    },
-    {
-      "path": "move-match-v1/app.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "move-match-v1/classroom/pose-classifier.js",
       "inline": null,
       "nodeCheck": "passed"
@@ -686,6 +661,31 @@
     },
     {
       "path": "spin-speak-v1/game-access.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "move-match-v1/app.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "spin-speak-v1/app.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "spin-speak-v1/games/volume-v3.html",
+      "inline": 4,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "spin-speak-v1/volume-v3.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "workbench-api.js",
       "inline": null,
       "nodeCheck": "passed"
     }
@@ -900,7 +900,7 @@
         "bytes": 1622
       },
       "outputRecord": {
-        "sha256": "24385bc6c15a36f73dc756de48c6d6994193b372d4a98d92a2a133dc4b1d8805",
+        "sha256": "0ecb0663060487f6a3be7be9a64982a0da5cb1d16ec3a4e609653187b053a591",
         "bytes": 1873
       },
       "transformations": [
@@ -921,8 +921,7 @@
           "kind": "content-versioned-ui-assets",
           "versions": {
             "app.js": "fda489449d0ed9c1",
-            "../workbench-api.js": "78af599e4296236d",
-            "word-images.js": "48ba36fa9838060d"
+            "../workbench-api.js": "84016b1d81f22bf7"
           }
         }
       ],
@@ -1048,8 +1047,8 @@
         "bytes": 14177
       },
       "outputRecord": {
-        "sha256": "925abdadeb918ac4415c12b01b8d518ee6949d61440b53b0c691f11ab65de508",
-        "bytes": 13637
+        "sha256": "a0b9f35e0a6b05195b58b454fe338ba485f40553687ac31535a18b732cf40c06",
+        "bytes": 13737
       },
       "transformations": [
         {
@@ -1107,8 +1106,8 @@
         "bytes": 72435
       },
       "outputRecord": {
-        "sha256": "a71ee270d83d60ad2016d2f14aae911fec6a167dd5142a75b6b2854504d2617b",
-        "bytes": 120474
+        "sha256": "5f7dcb75c02c037bc67dd367629b444a63e46027a376832ca156bb0ba2a9f701",
+        "bytes": 118482
       },
       "transformations": [
         {
@@ -1155,17 +1154,13 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/app.js",
           "sourceRecord": {
-            "sha256": "117f4abc28e7386a6fc389c091bddd820335e5be588c71826c22602a0197e613",
-            "bytes": 119898
+            "sha256": "22e0edb289cc5998ec502e94e8e288ea42b5ff3dea4b2fbde3ff9a20b9a708c0",
+            "bytes": 117906
           },
           "scope": "portable local authoring update"
         }
       ],
-      "dependencies": [
-        "move-match-v1/covers/articles-four.webp",
-        "move-match-v1/covers/articles-two.webp",
-        "move-match-v1/covers/be-three.webp"
-      ]
+      "dependencies": []
     },
     {
       "path": "move-match-v1/assets/articles-four.jpg",
@@ -2087,7 +2082,7 @@
         "bytes": 451
       },
       "outputRecord": {
-        "sha256": "f976a5037f50d639ed57e83549491bc3f531256e5f8825623c193d324af7a9e9",
+        "sha256": "55cccfbe8bcae2ff1d5d32e95c2476ecda6315454849e4ee1cf64954b0922c68",
         "bytes": 1269
       },
       "transformations": [
@@ -2115,7 +2110,7 @@
             "move-match-v1/classroom/camera-controller.js": "cd2028991b819659",
             "move-match-v1/classroom/pose-classifier.js": "686f442159f2eaee",
             "move-match-v1/classroom/pose-tester.js": "13c90465b4ef15d3",
-            "move-match-v1/classroom/runtime.generated.js": "b96c18d22aac7d10"
+            "move-match-v1/classroom/runtime.generated.js": "2e5db65ae15a8c71"
           }
         }
       ],
@@ -2206,8 +2201,8 @@
         "bytes": 1110439
       },
       "outputRecord": {
-        "sha256": "b96c18d22aac7d1080b3c41110aa9164fbe3ff3988021c5108846f3695b2d970",
-        "bytes": 437856
+        "sha256": "2e5db65ae15a8c71f76b739e8363b2b559d81a9aad875b5fd502412d3a483880",
+        "bytes": 437839
       },
       "transformations": [
         {
@@ -2479,8 +2474,8 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "3588181c4b941a35bdaaaf7e0b78a9dfaf7ec94e300047c84c80cc1d09ed9c74",
-        "bytes": 2292
+        "sha256": "631d716a609498ad956badff48b61e897789bf02c842bacb6d427ac41fda1eac",
+        "bytes": 2349
       },
       "transformations": [
         {
@@ -2490,10 +2485,10 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "a71ee270d83d60ad",
-            "styles.css": "7cf63bf7afd13f57",
+            "app.js": "5f7dcb75c02c037b",
+            "styles.css": "5002e79235efe234",
             "model.js": "7e840b4bf13a815e",
-            "../workbench-api.js": "78af599e4296236d"
+            "../workbench-api.js": "84016b1d81f22bf7"
           }
         }
       ],
@@ -2580,7 +2575,7 @@
         "bytes": 4634
       },
       "outputRecord": {
-        "sha256": "a7cf6f108a6146a5f0d54216d79977893e71dbde2d121095af1411e0bad0b35e",
+        "sha256": "9f92b3edcbd08563db644cd1e1c82b98adbfbbe766fb4ca17d5b83129f4bfc57",
         "bytes": 4634
       },
       "transformations": [],
@@ -2667,16 +2662,16 @@
         "bytes": 28281
       },
       "outputRecord": {
-        "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
-        "bytes": 33893
+        "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
+        "bytes": 32029
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/styles.css",
           "sourceRecord": {
-            "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
-            "bytes": 33893
+            "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
+            "bytes": 32029
           },
           "scope": "portable local authoring update"
         }
@@ -2816,7 +2811,7 @@
         "bytes": 10562
       },
       "outputRecord": {
-        "sha256": "b83fd86433d222fc5cb5aec84fbe187c675bfdb176e4452fd7e449992abdf7e8",
+        "sha256": "9073fef2d0bc446711f88242dd15de942bd2846e31767baad161fef256309ae0",
         "bytes": 10562
       },
       "transformations": [],
@@ -2844,8 +2839,8 @@
         "bytes": 24566
       },
       "outputRecord": {
-        "sha256": "082bd658f2196b8374624a06569cd893451729726737c70da157ec3389e95558",
-        "bytes": 44554
+        "sha256": "5106d71139821ee0ebf41ae42730b7d95e7e101438e3b2ef360307852329e729",
+        "bytes": 46964
       },
       "transformations": [
         {
@@ -2862,8 +2857,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/app.js",
           "sourceRecord": {
-            "sha256": "f933190b45889bce23049a2ba69551cb69b42e32253d24d313d1f76d0afc7935",
-            "bytes": 44420
+            "sha256": "ea2f8c87fe9dcbe1f200ad33369c3d4ecdf4812530cc401a92a54b31862dbd4e",
+            "bytes": 46830
           },
           "scope": "portable local authoring update"
         }
@@ -3789,7 +3784,7 @@
         "bytes": 6289
       },
       "outputRecord": {
-        "sha256": "e2f37ba48aa0a50550aa7a5f628085c478e802019667aec13fdb3aa5993aa3ec",
+        "sha256": "7bed5fd3317d225bff5076dddd5e4b9fc97bdedfb662cbe0c77f7e39c0ba970d",
         "bytes": 6834
       },
       "transformations": [
@@ -3800,7 +3795,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -3846,7 +3841,7 @@
         "bytes": 20368
       },
       "outputRecord": {
-        "sha256": "4cc842937afebc854fe74a95dc70ba74b904186a15b9e8cee71cfcdc03f39f3e",
+        "sha256": "00d5d0d2e1eb79910153f5f3fc17f75ff40c77b5c1658e13b32960bc272a4504",
         "bytes": 20931
       },
       "transformations": [
@@ -3857,7 +3852,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -3878,7 +3873,7 @@
         "bytes": 13447
       },
       "outputRecord": {
-        "sha256": "8db8e0ca86d81338ba19cfc632688f5d8948d99688fd9227c7288f930dbde91a",
+        "sha256": "6d0328e7574d0408efb71ada7836905efe8afe1efc83ee988c383b83e56a655a",
         "bytes": 15706
       },
       "transformations": [
@@ -3898,7 +3893,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -3937,7 +3932,7 @@
         "bytes": 23216
       },
       "outputRecord": {
-        "sha256": "f8d351985effc93a1ac775cfbb332ddc2613f303f287f8a4801500f6dfab2285",
+        "sha256": "72a763461c35cd0ebc3c316801a0c7d4f21edd32bb9bc9e71b6d0e62185d7d6e",
         "bytes": 23814
       },
       "transformations": [
@@ -3957,7 +3952,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -3979,8 +3974,8 @@
         "bytes": 2107620
       },
       "outputRecord": {
-        "sha256": "07089874b24af8f06fcd5a8e8524f6b299e1a80435f70662d6f87492c43846c0",
-        "bytes": 2108179
+        "sha256": "ded2a75adbc547f1b742a71b48a6b3bb52d9bdc9d42e4de3e37859c94ba6b6b2",
+        "bytes": 2108205
       },
       "transformations": [
         {
@@ -3990,7 +3985,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -4014,8 +4009,8 @@
         "bytes": 35850
       },
       "outputRecord": {
-        "sha256": "b74141928188a186cae81e52ee775913cee7ca96549c2fba09d0dc285dcd0647",
-        "bytes": 15117
+        "sha256": "90b9a5923f8c09641ff294a5ff081018b124d83580d48de9c9bcf1225fc81f7f",
+        "bytes": 15201
       },
       "transformations": [
         {
@@ -4026,15 +4021,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/games/volume-v3.html",
           "sourceRecord": {
-            "sha256": "50aca673f92716c0f90a4ac703f427c66eea89b5a12ff5cd60df99f9a5010e4e",
-            "bytes": 14622
+            "sha256": "5168cddb2a27efa244ea3c03ba6f925df58680e9e4253051b2f4cd235bc19cd6",
+            "bytes": 14678
           },
           "scope": "portable local authoring update"
         },
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -4081,8 +4076,8 @@
         "bytes": 69668
       },
       "outputRecord": {
-        "sha256": "802ed4aad714fc2caa4f7a867c50af32ecf75a054e5bd02022d094fc779ebea8",
-        "bytes": 10013
+        "sha256": "98f117f79059a47834008dcbfe00d023b6ca5a943a1e61baa7b11a1d1fe45270",
+        "bytes": 10043
       },
       "transformations": [
         {
@@ -4101,7 +4096,7 @@
         {
           "kind": "content-versioned-speaking-game-access",
           "version": "553b7ded94866f8a",
-          "scoreVersion": "603a955436fe929e"
+          "scoreVersion": "689bb4e71d2e6d19"
         }
       ],
       "dependencies": [
@@ -4141,8 +4136,8 @@
         "bytes": 1525
       },
       "outputRecord": {
-        "sha256": "a045ea4173b288869b9744363d67badcfede9f3f51bd8ef600508af8a5fe0658",
-        "bytes": 1777
+        "sha256": "1bd17fea8cba703fc9a441fb8cd87c630c1da079b666b43e97c5ae1a01918910",
+        "bytes": 1879
       },
       "transformations": [
         {
@@ -4152,10 +4147,10 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "082bd658f2196b83",
-            "styles.css": "3936375af09b9a25",
+            "app.js": "5106d71139821ee0",
+            "styles.css": "1a41ebbbf3d34c9b",
             "model.js": "f6f8f600dccadcc5",
-            "../workbench-api.js": "78af599e4296236d"
+            "../workbench-api.js": "84016b1d81f22bf7"
           }
         }
       ],
@@ -4175,6 +4170,7 @@
         "spin-speak-v1/model.js",
         "spin-speak-v1/platform-adapter.css",
         "spin-speak-v1/styles.css",
+        "spin-speak-v1/topic-art.js",
         "workbench-api.js"
       ]
     },
@@ -4210,8 +4206,8 @@
         "bytes": 426
       },
       "outputRecord": {
-        "sha256": "9afb34f302e967f6f25bb1a13fd4e0497e096570fe7f9edbc3e2a60024735492",
-        "bytes": 426
+        "sha256": "5722afdb7a540cd277d1415af4efd6a10e41c3ef25e6ac085f69315e82b82ea0",
+        "bytes": 778
       },
       "transformations": [],
       "dependencies": []
@@ -4335,32 +4331,27 @@
         "bytes": 14796
       },
       "outputRecord": {
-        "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
-        "bytes": 14416
+        "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
+        "bytes": 13252
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/styles.css",
           "sourceRecord": {
-            "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
-            "bytes": 14416
+            "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
+            "bytes": 13252
           },
           "scope": "portable local authoring update"
         }
       ],
       "dependencies": [
-        "spin-speak-v1/assets/fonts/noto-sans-bold.woff2",
-        "spin-speak-v1/assets/library-covers/energy-v2.jpg",
-        "spin-speak-v1/assets/library-covers/tempo-v2.jpg",
-        "spin-speak-v1/assets/library-covers/volume-v2.jpg",
         "spin-speak-v1/assets/scenes-v12/tempo-approved-preview.jpg",
         "spin-speak-v1/assets/scenes-v12/tempo-approved-wheel.jpg",
         "spin-speak-v1/assets/scenes-v7/energy.png",
         "spin-speak-v1/assets/scenes-v7/flip.png",
         "spin-speak-v1/assets/scenes-v7/role.png",
         "spin-speak-v1/assets/scenes-v7/silly.png",
-        "spin-speak-v1/assets/scenes-v7/tempo.png",
         "spin-speak-v1/assets/scenes-v7/volume.png",
         "spin-speak-v1/assets/scenes-v7/words.png"
       ]
@@ -4373,8 +4364,8 @@
         "bytes": 11350
       },
       "outputRecord": {
-        "sha256": "9aac9c26acedc9b60a8bb94c88512d480047826fed3557e7e40eb25c9653aedb",
-        "bytes": 11350
+        "sha256": "7b98f89c4a2bff675f0a4b25c135f21bf1eda354b4f14733f4adbf2c784db029",
+        "bytes": 11845
       },
       "transformations": [],
       "dependencies": [
@@ -4406,10 +4397,21 @@
         "bytes": 762
       },
       "outputRecord": {
-        "sha256": "5ee6140dd011e10ab948c8cdccca1d8cc7660e92bfb8349d5ebb7f29f9f19afe",
-        "bytes": 762
+        "sha256": "ae76f0229abf610f3bbe347ad9949255757f7df63e7f5f9264638240f7acd4a9",
+        "bytes": 2286
       },
       "transformations": [],
+      "dependencies": []
+    },
+    {
+      "path": "spin-speak-v1/topic-art.js",
+      "source": null,
+      "sourceRecord": null,
+      "transformations": [],
+      "outputRecord": {
+        "sha256": "cdda1a242690656c67e79bb9873e13a8a8a1f284daf7385517b84ee531ad9679",
+        "bytes": 5091
+      },
       "dependencies": []
     },
     {
@@ -4420,16 +4422,16 @@
         "bytes": 11955
       },
       "outputRecord": {
-        "sha256": "5306bf8b7e13205ba6f345562f4370ad04134313e30ae5539aad4cbe6e74e78d",
-        "bytes": 16095
+        "sha256": "3681b7779ae731b928a29f1fdc12a0cb748eb0a863a8e50d8f7cc007a2e03d61",
+        "bytes": 16743
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/volume-v3.css",
           "sourceRecord": {
-            "sha256": "5306bf8b7e13205ba6f345562f4370ad04134313e30ae5539aad4cbe6e74e78d",
-            "bytes": 16095
+            "sha256": "3681b7779ae731b928a29f1fdc12a0cb748eb0a863a8e50d8f7cc007a2e03d61",
+            "bytes": 16743
           },
           "scope": "portable local authoring update"
         }
@@ -4451,16 +4453,16 @@
         "bytes": 7952
       },
       "outputRecord": {
-        "sha256": "a0c3209400fce13a6d15279c6efe4d2f1166abd1f0215a114161a8c27dfec05a",
-        "bytes": 29262
+        "sha256": "ae11ea285363f1a21a6c648aa6847312439d987ff70b6225a9cd80c4a5a44c20",
+        "bytes": 31860
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/volume-v3.js",
           "sourceRecord": {
-            "sha256": "a0c3209400fce13a6d15279c6efe4d2f1166abd1f0215a114161a8c27dfec05a",
-            "bytes": 29262
+            "sha256": "ae11ea285363f1a21a6c648aa6847312439d987ff70b6225a9cd80c4a5a44c20",
+            "bytes": 31860
           },
           "scope": "portable local authoring update"
         }
@@ -4527,8 +4529,8 @@
         }
       ],
       "outputRecord": {
-        "sha256": "b6cb2caaa72a69c5173520b009c6afa3815ba294dec129e3aa0b29a99102fc66",
-        "bytes": 2810
+        "sha256": "17b03d4e9165e57e24a894904c58c129d1b6c8ba0acad493cdefc6790ecdbb31",
+        "bytes": 3608
       },
       "dependencies": []
     },
@@ -4548,8 +4550,8 @@
         }
       ],
       "outputRecord": {
-        "sha256": "41b2c30b5aba09d21282040a65ac35d009ea50f73d8a0851c89a13d6895da571",
-        "bytes": 8095
+        "sha256": "d670f50923a209b5fffa02f4cf28fe9b1ced6e5c3bf2f1b37b1a2590811db833",
+        "bytes": 8940
       },
       "dependencies": []
     },
@@ -4562,15 +4564,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/workbench-api.js",
           "sourceRecord": {
-            "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
-            "bytes": 18108
+            "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
+            "bytes": 21453
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
-        "bytes": 18108
+        "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
+        "bytes": 21453
       },
       "dependencies": []
     }
@@ -4626,8 +4628,8 @@
       },
       {
         "path": "move-match-v1/app.js",
-        "sha256": "117f4abc28e7386a6fc389c091bddd820335e5be588c71826c22602a0197e613",
-        "bytes": 119898
+        "sha256": "22e0edb289cc5998ec502e94e8e288ea42b5ff3dea4b2fbde3ff9a20b9a708c0",
+        "bytes": 117906
       },
       {
         "path": "move-match-v1/classroom/action-poses-cutout.png",
@@ -4761,13 +4763,13 @@
       },
       {
         "path": "move-match-v1/styles.css",
-        "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
-        "bytes": 33893
+        "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
+        "bytes": 32029
       },
       {
         "path": "spin-speak-v1/app.js",
-        "sha256": "f933190b45889bce23049a2ba69551cb69b42e32253d24d313d1f76d0afc7935",
-        "bytes": 44420
+        "sha256": "ea2f8c87fe9dcbe1f200ad33369c3d4ecdf4812530cc401a92a54b31862dbd4e",
+        "bytes": 46830
       },
       {
         "path": "spin-speak-v1/assets/library-covers/energy-v2.jpg",
@@ -4891,8 +4893,8 @@
       },
       {
         "path": "spin-speak-v1/games/volume-v3.html",
-        "sha256": "50aca673f92716c0f90a4ac703f427c66eea89b5a12ff5cd60df99f9a5010e4e",
-        "bytes": 14622
+        "sha256": "5168cddb2a27efa244ea3c03ba6f925df58680e9e4253051b2f4cd235bc19cd6",
+        "bytes": 14678
       },
       {
         "path": "spin-speak-v1/games/words.html",
@@ -4916,18 +4918,18 @@
       },
       {
         "path": "spin-speak-v1/styles.css",
-        "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
-        "bytes": 14416
+        "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
+        "bytes": 13252
       },
       {
         "path": "spin-speak-v1/volume-v3.css",
-        "sha256": "5306bf8b7e13205ba6f345562f4370ad04134313e30ae5539aad4cbe6e74e78d",
-        "bytes": 16095
+        "sha256": "3681b7779ae731b928a29f1fdc12a0cb748eb0a863a8e50d8f7cc007a2e03d61",
+        "bytes": 16743
       },
       {
         "path": "spin-speak-v1/volume-v3.js",
-        "sha256": "a0c3209400fce13a6d15279c6efe4d2f1166abd1f0215a114161a8c27dfec05a",
-        "bytes": 29262
+        "sha256": "ae11ea285363f1a21a6c648aa6847312439d987ff70b6225a9cd80c4a5a44c20",
+        "bytes": 31860
       },
       {
         "path": "spin-speak-v1/words-coach.css",
@@ -4951,8 +4953,8 @@
       },
       {
         "path": "workbench-api.js",
-        "sha256": "78af599e4296236d0fd4181109652ede61b664c042bbf479e7ba3a9b45d51b68",
-        "bytes": 18108
+        "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
+        "bytes": 21453
       }
     ],
     "sharedAssets": [
@@ -4963,8 +4965,8 @@
       },
       {
         "path": "embed-adapter.css",
-        "sha256": "715c540610719b9c8469166eaf356c91e9da49ac3787a5f2905cbfbbd0b0cf9e",
-        "bytes": 2876
+        "sha256": "eba7f9427f0ef38949d87ad270a703eb806fe789845346103bbc8a02aa73f17c",
+        "bytes": 3078
       },
       {
         "path": "authoring.js",

@@ -225,7 +225,7 @@
   if (!offline && window.customElements && !window.customElements.get('wb-activity-cover')) {
     class ActivityCover extends HTMLElement {
       cacheKey() {
-        return `${this.dataset.module || ''}:${this.dataset.wbCoverKind || 'work'}:${this.dataset.wbCoverId || ''}`;
+        return `series:${this.dataset.module || ''}:${this.dataset.wbCoverKind || 'work'}:${this.dataset.wbCoverId || ''}`;
       }
       connectedCallback() {
         if (this.observer || this.controller) return;

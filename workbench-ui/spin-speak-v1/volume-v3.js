@@ -5,9 +5,9 @@
   // Pitch is measured from the screen plane toward the student.
   const RECORDING_PITCH = 42 * Math.PI / 180;
   const VOICES = [
-    { name: 'SOFT', hint: 'Whisper', range: [-60, -34] },
-    { name: 'MEDIUM', hint: 'Talking voice', range: [-39, -18] },
-    { name: 'LOUD', hint: 'Loud & clear', range: [-23, 0] }
+    { name: 'SOFT', hint: 'Whisper' },
+    { name: 'MEDIUM', hint: 'Talking voice' },
+    { name: 'LOUD', hint: 'Loud & clear' }
   ];
   const $ = id => document.getElementById(id);
   const stage = $('stage');
@@ -333,13 +333,9 @@
 
   function selectVoice(voice) {
     selected = voice;
-    target.hidden = !voice;
-    targetLabel.textContent = voice ? `Target ${voice.name} · ${voice.range[0]} to ${voice.range[1]} dBFS` : 'Target —';
-    if (voice) {
-      const [low, high] = voice.range.map(meterPercent);
-      target.style.left = low + '%';
-      target.style.width = (high - low) + '%';
-    }
+    // There is no calibrated dB range until the countdown has sampled the room.
+    target.hidden = true;
+    targetLabel.textContent = voice ? voice.name + ' · ' + voice.hint + ' · 录音前校准' : 'Target —';
     cards.forEach((card, index) => {
       const level = VOICES[index];
       card.classList.toggle('sel', voice === level);
@@ -416,14 +412,15 @@
   function stopRecording(message, assess = false) {
     const current = capture;
     if (!current) return;
-    if (assess && phase === 'live' && current.frames > 0) {
+    if (assess && phase === 'live') {
       // Ignore pauses and unvoiced consonants. A short utterance can
       // still be valid, but a single transient should never pass.
-      const ratio=current.inRange / Math.max(1,current.voiced);
-      const pass=current.voiced>=4 && ratio>=.38;
-      verdict.dataset.result=pass?'pass':'retry';
+      const ratio = current.inRange / Math.max(1,current.voiced);
+      const pass = current.voiced >= 4 && ratio >= .38;
+      verdict.dataset.result = pass ? 'pass' : 'retry';
       assessment = {pass};
-      const suggestion=current.low>current.voiced-current.inRange-current.low?'再大声一点':'再轻一点';
+      const above = current.voiced - current.inRange - current.below;
+      const suggestion = current.below > above ? '再大声一点' : '再轻一点';
       message = current.voiced < 4 ? '未达标 · 没听清，请靠近麦克风再读一次' :
         (pass ? '✓ 音量达标！' : '未达标 · '+suggestion) + ' · 目标区间占比 '+Math.round(ratio*100)+'%';
       verdict.textContent = message;
@@ -431,56 +428,92 @@
     if(!assess && !assessment)verdict.textContent='';
     capture = null;
     SS_LIFECYCLE.cancelAnimationFrame(current.countdownFrame);
-    SS_LIFECYCLE.clearInterval(current.timer);
+    SS_LIFECYCLE.clearInterval(current.signalTimer);
     current.source?.disconnect();
     current.stream?.getTracks().forEach(track => track.stop());
     current.context?.close().catch(() => {});
     microphone.park();
     if (!selected) cards.forEach(card => card.classList.remove('roll'));
-    showPhase(selected ? 'selected' : 'ready', message);
+    showPhase(selected ? 'selected' : 'ready', assessment ? '可以重新抽取音量档，或再读一次。' : message);
   }
 
-  function beginSampling(current, analyser) {
-    const buffer = new Float32Array(analyser.fftSize);
-    current.frames = current.voiced = current.inRange = 0;
-    const ambient = current.ambient.sort((a,b)=>a-b);
-    const noise=ambient[Math.floor(ambient.length*.35)] ?? -65;
-    const gate=Math.max(-65,Math.min(-28,noise+6));
-    const medium=Math.max(-46, Math.min(-28, gate+15));
-    const ranges=[[gate,medium+2],[medium-5,medium+15],[medium+9,0]];
-    const [low,high]=ranges[VOICES.indexOf(selected)];
-    current.low=0;
-    target.style.left=meterPercent(low)+'%';
-    target.style.width=(meterPercent(high)-meterPercent(low))+'%';
-    targetLabel.textContent=selected.name+' · '+Math.round(low)+' 至 '+Math.round(high)+' dBFS';
-    const instruction = '正在录音，读完稍停就会自动评分。';
+  function calibrate(ambient, index) {
+    // A few late words during the countdown should not set the room level.
+    const sorted = ambient.slice().sort((a,b) => a-b);
+    const noise = Math.round(sorted[Math.floor(sorted.length * .2)] ?? -65);
+    const gate = Math.max(-65, Math.min(-32, noise + 5));
+    const middle = Math.max(-46, Math.min(-33, gate + 15));
+    // Keep at least 10 dB of headroom for SOFT. Laptop mics often peak at
+    // -28 dBFS, so never require the former -19 dBFS for LOUD.
+    const ranges = [
+      [gate, Math.max(gate + 10, middle + 3)],
+      [Math.max(gate, middle - 5), middle + 15],
+      [Math.min(-28, middle + 9), 0],
+    ];
+    const [low,high] = ranges[index];
+    return {gate, low, high, noise};
+  }
+
+  function countVoice(round, db) {
+    // Keep both the pause detector and the verdict on the same audio clock.
+    // Reject isolated transients and the quieter room noise after a sentence.
+    if (db < round.noise) round.noise = Math.max(-65, db);
+    // A student adjusting down from a loud start must still be able to
+    // reach SOFT. Never let an earlier peak block the entire target band.
+    const floor = Math.max(round.gate, round.noise + 3, Math.min(round.high - 6, round.level - 10));
+    if (db <= floor) {
+      round.streak = 0;
+      return 0;
+    }
+    round.streak++;
+    if (round.streak === 1) {
+      round.first = db;
+      return 0;
+    }
+    const frames = round.streak === 2 ? [round.first,db] : [db];
+    for (const level of frames) {
+      round.voiced++;
+      if (level < round.low) round.below++;
+      else if (level <= round.high) round.inRange++;
+      round.level = round.level === -Infinity ? level : round.level + (level - round.level) * .18;
+    }
+    return frames.length;
+  }
+
+  function sample(rms) {
+    const round = capture;
+    if (!round || phase !== 'live') return 0;
+    const db = Math.round(20 * Math.log10(Math.max(1e-5,rms)));
+    if (db > -100 && !round.track.muted) round.lastSignal = performance.now();
+    const accepted = countVoice(round, round.track.muted ? -100 : db);
+    if (accepted && (round.voiced === 2 || round.voiced - round.lastHint >= 5)) {
+      round.lastHint = round.voiced;
+      verdict.dataset.result = db >= round.low && db <= round.high ? 'pass' : 'retry';
+      verdict.textContent = db < round.low ? '↑ 再大声一点' : db > round.high ? '↓ 再轻一点' : '✓ 达到目标，保持这个音量';
+    }
+    showEnergy(accepted ? db : -100);
+    renderMeter(db);
+    return accepted;
+  }
+
+  function beginSampling(current) {
     const [track] = current.stream.getAudioTracks();
-    const inputName = track.label || '麦克风';
-    const noSignal = '「' + inputName + '」没有输入信号，请检查静音和输入设备。';
-    let lastSignal = performance.now();
+    Object.assign(current, calibrate(current.ambient, VOICES.indexOf(selected)), {
+      track, lastSignal:performance.now(), voiced:0, inRange:0, below:0, streak:0, lastHint:0, level:-Infinity,
+    });
+    const {low,high} = current;
+    target.style.left = meterPercent(low) + '%';
+    target.style.width = (meterPercent(high)-meterPercent(low)) + '%';
+    target.hidden = false;
+    targetLabel.textContent = selected.name + ' · ' + Math.round(low) + ' 至 ' + Math.round(high) + ' dBFS';
+    const instruction = '正在录音，读完稍停就会自动评分。';
+    const noSignal = '「' + (track.label || '麦克风') + '」没有输入信号，请检查静音和输入设备。';
     showPhase('live', instruction);
+    current.signalTimer = SS_LIFECYCLE.setInterval(() => {
+      const message = performance.now() - current.lastSignal >= 2000 ? noSignal : instruction;
+      if (tip.textContent !== message) tip.textContent = message;
+    },500);
     window.SpeakingCheck.start(current.stream, current.context);
-    current.timer = SS_LIFECYCLE.setInterval(() => {
-      const db = measure(analyser, buffer);
-      if (!track.muted && current.context.state === 'running' && db > -100) {
-        lastSignal = performance.now();
-        if (tip.textContent !== instruction) tip.textContent = instruction;
-      } else if (performance.now() - lastSignal >= 2000 && tip.textContent !== noSignal) {
-        tip.textContent = noSignal;
-      }
-      current.frames++;
-      if (db > gate) {
-        current.voiced++;
-        if (db >= low && db <= high) current.inRange++;
-        else if(db<low)current.low++;
-        if(current.voiced===1 || current.frames%5===0){
-          verdict.dataset.result=db>=low && db<=high?'pass':'retry';
-          verdict.textContent=db<low?'↑ 再大声一点':db>high?'↓ 再轻一点':'✓ 达到目标，保持这个音量';
-        }
-      }
-      showEnergy(db > gate ? db : -100);
-      renderMeter(db);
-    }, 45);
   }
 
   function beginCountdown(current, analyser) {
@@ -489,7 +522,7 @@
     const start = performance.now();
     const deadline = start + COUNTDOWN_SECONDS * 1000;
     let remaining = COUNTDOWN_SECONDS;
-    const message = () => `准备朗读 · ${remaining}`;
+    const message = () => `保持安静，正在校准 · ${remaining}`;
     microphone.startTurn(start);
     countdownValue.textContent = remaining;
     showPhase('countdown', message());
@@ -501,7 +534,7 @@
       microphone.drawTurn(now, millisecondsLeft === 0);
       if (millisecondsLeft === 0) {
         current.countdownFrame = null;
-        beginSampling(current, analyser);
+        beginSampling(current);
         return;
       }
       const next = Math.min(COUNTDOWN_SECONDS, Math.ceil(millisecondsLeft / 1000));
@@ -582,10 +615,11 @@
   }
   window.VolumeReading = {
     start:startRecording,
+    sample,
     stop:assess=>stopRecording('点「开始朗读」可以再读一次。',assess),
     finish(next) {
       if (next) resetRound();
-      else showPhase('complete',verdict.textContent);
+      else showPhase('complete','本轮已结束，点击 PLAY AGAIN 再来一次。');
     }
   };
   drawButton.onclick = drawLevel;

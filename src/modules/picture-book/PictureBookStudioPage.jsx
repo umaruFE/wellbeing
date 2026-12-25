@@ -854,24 +854,14 @@ function PictureBookListView({ addedId, adding, books, cases, activeTab, onTabCh
             {visibleBooks.map((book) => {
               const data = book.book_data || {};
               const title = book.title || t('pictureBook.untitled');
-              // Older saves copied the first illustrated page into cover_url.
-              const firstIllustratedPage = data.pages?.find(page => page?.imageUrl || page?.img);
-              const firstPageImage = firstIllustratedPage?.imageUrl || firstIllustratedPage?.img;
-              const pageWasCover = book.cover_url && data.pages?.some(page => [page?.imageUrl, page?.img].includes(book.cover_url));
-              const dedicatedCover = pageWasCover ? '' : book.cover_url;
-              // Library covers are generated separately, without lettering.
-              const coverTitle = (data.activityPlan?.storyTitleEn || book.title || '').trim();
               const previewProps = teachingButtonProps({ pages: data.pages, title, music: data.backgroundMusic }, onPresent, t('pictureBook.presentEmpty'));
               const cardProps = isCases ? previewProps : { onClick: () => onOpen(book) };
               return (
                 <article key={book.id} className={isCases ? 'pbv2-book-card wb-case-card' : 'pbv2-book-card' + (addedId === book.id ? ' wb-added-work' : '')}>
                   <button type="button" className={isCases ? 'pbv2-book-cover wb-case-cover' : 'pbv2-book-cover'} {...cardProps} aria-label={`${t(isCases ? 'pictureBook.previewCase' : 'common.edit')} ${title}`}>
                     <ActivityCover interactive={false} module="picture-books" workId={book.id} scope={isCases ? 'case' : 'work'} title={title}
-                      description={data.activityPlan?.storyContent} imageUrl={dedicatedCover}>
-                      {firstPageImage ? <img src={firstPageImage} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} /> :
-                        <span className="pbv2-book-cover-placeholder" aria-hidden="true"><BookOpenText size={40} /></span>}
-                      {/[a-z]/i.test(coverTitle) && <span className="pbv2-cover-title" aria-hidden="true"
-                        data-printed={!!firstIllustratedPage?.imageText}>{coverTitle}</span>}
+                      imageUrl={book.id === 'case-nature-garden' ? '/activity-covers/picture-book.webp' : undefined}>
+                      <img src="/activity-covers/picture-book.webp" alt="" loading="lazy" />
                     </ActivityCover>
                   </button>
                   <div className={isCases ? 'pbv2-book-info wb-case-body' : 'pbv2-book-info'}>

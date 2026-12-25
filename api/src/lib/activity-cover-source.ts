@@ -71,7 +71,8 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
     values.push(moduleId);
   } else {
     const studio = moduleId === 'music' ? 'music-star-quest' : moduleId === 'yoga' ? 'interactive-yoga' : moduleId;
-    sql = `SELECT id,title,CASE WHEN module_id='music-star-quest' THEN COALESCE(parameters#>'{workbench,draft}',parameters->'workbench',parameters)
+    sql = `SELECT id,title,CASE WHEN module_id='interactive-yoga' THEN parameters#>>'{workbenchYoga,sourceCaseId}' END AS template_id,
+      CASE WHEN module_id='music-star-quest' THEN COALESCE(parameters#>'{workbench,draft}',parameters->'workbench',parameters)
       WHEN module_id='interactive-yoga' THEN COALESCE(parameters#>'{workbenchYoga,state,draft}',parameters#>'{workbenchYoga,state,settings}',parameters)
       ELSE parameters END AS data FROM creative_works WHERE user_id=$2 AND module_id=$3
       AND (id::text=$1 OR parameters#>>'{workbench,activityId}'=$1 OR parameters#>>'{workbenchYoga,id}'=$1)
@@ -89,13 +90,15 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   if (moduleId === 'music' && ['sunny-move','sunny-journey','space-journey'].includes(originalId)) url = '/activity-covers/music-' + originalId + '.webp';
   if (moduleId === 'spin-speak') {
     const game = raw.game || id;
-    if (['tempo','energy','volume'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/library-covers/' + game + '-v2.jpg';
-    if (['words','role','flip','silly'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + game + '.png';
-    if (scope === 'case' && raw.game && raw.game !== id) url = null;
+    const art = ['tempo','energy','volume','words','role','flip','silly'].includes(game) ? game : 'default';
+    url = '/activity-covers/speak-' + art + '.webp';
   }
+  if (moduleId === 'yoga' && ['wonder','ocean','forest'].includes(originalId)) url = '/activity-covers/yoga-' + originalId + '.webp';
   if (moduleId === 'song' && ['animals','feelings'].includes(originalId)) url = '/activity-covers/song-' + originalId + '.webp';
-  if (moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(originalId)) url = '/workbench-v6/move-match-v1/covers/' + originalId + '.webp';
-  if (moduleId === 'picture-books' && Array.isArray(data.pages) && data.pages.some((p: any) => p?.imageUrl === url || p?.img === url)) url = null;
+  if (moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(originalId)) url = '/activity-covers/' + originalId + '.webp';
+  // Book art (including older covers with printed titles) stays with the book.
+  // The library gets a separate wordless illustration, never a page screenshot.
+  if (moduleId === 'picture-books') url = null;
   const overview = moduleId === 'courses' ? getCourseOverview(row) : {};
   if (moduleId === 'courses') {
     const stored = getCourseData(row);

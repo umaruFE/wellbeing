@@ -49,14 +49,14 @@
       <div><strong id="readingName" lang="en"></strong><span id="readingVoice" lang="en"></span></div>
       <button type="button" id="readingReplay">重听角色音效</button>
     </aside>
+    <p id="readingVerdict" role="status" hidden></p>
     <dl class="reading-scores" hidden>
       <div><dt>发音准确</dt><dd><b id="pronunciationScore"></b><small> / 100</small></dd></div>
       <div><dt>朗读流畅</dt><dd><b id="fluencyScore"></b><small> / 100</small></dd></div>
       <div><dt>内容完整</dt><dd><b id="completenessScore"></b><small> / 100</small></dd></div>
     </dl>
     <p id="readingSentence" lang="en"></p>
-      <div id="readingResults" hidden>
-      <p id="readingVerdict" hidden></p>
+    <div id="readingResults" hidden>
       <p class="reading-transcript">听到的朗读：<span id="readingTranscript" lang="en"></span></p>
     </div>
     <audio id="readingAudio" controls aria-label="回听本轮录音" hidden></audio>
@@ -116,11 +116,16 @@
     restoreButton();
     if (!dialog.open) dialog.showModal();
     $('#roleHeading').textContent = {submitting:'正在评分',
-      captured:'评分暂未完成',unscored:'本轮未能评分',scored:'本轮朗读评分'}[phase];
+      captured:'评分暂未完成',unscored:game === 'volume' ? '朗读评分未完成' : '本轮未能评分',scored:'本轮朗读评分'}[phase];
     $('#readingSentence').hidden = phase === 'unscored';
     $('#readingStatus').textContent = message;
     $('#readingDetails').hidden = phase !== 'scored';
     $('#readingReplay').disabled = phase !== 'scored';
+    // The local volume result remains valid even if recognition is unavailable.
+    const verdict = $('#readingVerdict');
+    verdict.textContent = game === 'volume' ? text('#volume-verdict') : '';
+    verdict.dataset.result = $('#volume-verdict')?.dataset.result || '';
+    verdict.hidden = !verdict.textContent;
     $('#readingResults').hidden = phase !== 'scored';
     dialog.querySelector('.reading-scores').hidden = phase !== 'scored';
     again.hidden = !['scored','captured'].includes(phase);
@@ -167,10 +172,6 @@
       details.append(line);
     }
     $('#readingDetails').open = false;
-    const verdict = game === 'volume' ? text('#volume-verdict') : '';
-    $('#readingVerdict').dataset.result = $('#volume-verdict')?.dataset.result || '';
-    $('#readingVerdict').textContent = verdict;
-    $('#readingVerdict').hidden = !verdict;
     if (result.local) $('#readingContext').textContent = names[game] + ' · 本地估分（按识词和停顿，未评测音素、重音）';
     show('scored',result.feedback,game === 'flip' && !finalReading() ? '继续' : '下一轮',()=>leave(true));
     action.focus();
@@ -238,6 +239,7 @@
     window.RoleSound?.stop();
   }
   function showUnscored(message) {
+    if (game === 'volume') freeze();
     cancel();
     show('unscored',message,'再读一次',open);
     action.focus();
@@ -250,12 +252,13 @@
   // Use the captured audio clock. A pause before the child starts is not an endpoint.
   function checkPause(take, rms, seconds) {
     const elapsed = take.count / take.rate;
-    const threshold = Math.max(game === 'volume' ? .00055 : .006, take.noise * 2.6);
+    const volume = game === 'volume';
     const minVoice = take.expectedCount <= 2 ? .12 : .3;
-    if (rms >= threshold) {
-      take.voiced += seconds;
+    const accepted = volume ? window.VolumeReading.sample(rms) : Number(rms >= Math.max(.006, take.noise * 2.6));
+    if (accepted) {
+      take.voiced += seconds * accepted;
       take.lastVoice = elapsed;
-    } else if (take.voiced < minVoice) {
+    } else if (!volume && take.voiced < minVoice) {
       take.noise = .92 * take.noise + .08 * rms;
     }
     // Early in a sentence, leave extra time for a child to remember the next word.
@@ -273,9 +276,10 @@
     window.speechSynthesis?.cancel();
     const take = {phase:'opening', text:reading(), controller:new AbortController(), chunks:[], peak:0,
       count:0, energy:0, ownStream:!sharedStream, ownContext:!sharedContext};
-    Object.assign(take, {noise:game === 'volume' ? .0003 : .002, voiced:0, lastVoice:0,
+    Object.assign(take, {noise:.002, voiced:0, lastVoice:0,
       expectedCount:Math.max(1,(take.text.match(/[a-z]+(?:[-'][a-z]+)*/gi) || []).length)});
     current = take;
+    if (game === 'volume') $('#readingContext').textContent = names[game]+' · '+context();
     showRecording('opening','正在开启麦克风…');
     try {
       const AudioEngine = window.AudioContext || window.webkitAudioContext;
@@ -308,16 +312,26 @@
         }
       }
       take.rate = take.context.sampleRate;
+      // Match the volume challenge's 45 ms windows regardless of input rate.
+      const frameSize = game === 'volume' ? Math.round(take.rate * .045) : 4096;
+      let frameCount = 0, framePower = 0;
       take.node = take.context.createScriptProcessor(4096,1,1);
       take.node.onaudioprocess = event => {
         if (take.phase !== 'listening') return;
         const pcm = event.inputBuffer.getChannelData(0);
         take.count += pcm.length;
-        let energy = 0;
-        for (const v of pcm) { energy += v*v; take.peak = Math.max(take.peak,Math.abs(v)); }
-        take.energy += energy;
         take.chunks.push(pcm.slice());
-        checkPause(take,Math.sqrt(energy/pcm.length),pcm.length/take.rate);
+        for (const v of pcm) {
+          const power = v*v;
+          take.peak = Math.max(take.peak,Math.abs(v));
+          take.energy += power;
+          framePower += power;
+          if (++frameCount === frameSize) {
+            checkPause(take,Math.sqrt(framePower/frameSize),frameSize/take.rate);
+            frameCount = framePower = 0;
+            if (take.phase !== 'listening' || current !== take) return;
+          }
+        }
       };
       take.source = take.context.createMediaStreamSource(take.stream);
       take.source.connect(take.node); take.node.connect(take.context.destination);

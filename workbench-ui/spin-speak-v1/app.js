@@ -41,19 +41,13 @@ function stashDraft(){if(!isReadOnly()&&hasDraftContent()){const i=saved.findInd
 const game=()=>M.games.find(g=>g.id===draft.game);
 function syncSteps(){document.querySelectorAll('[data-step]').forEach(b=>b.disabled=!canStep(+b.dataset.step));$('#save-status')?.classList.remove('ready');}
 function notify(text){$('#toast').textContent=text;$('#toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('on'),2600);}
-const posterText={tempo:['SPIN','THE BEAT','节奏唱片铺'],volume:['TURN','IT UP!','声音广播站'],energy:['CHARGE','& SAY','情绪充电花园'],words:['READ.','MOVE!','动作冒险营地'],role:['PICK','A VOICE','声音小剧场'],silly:['MIX IT.','SAY IT.','奇妙组合游乐铺'],flip:['FLIP','& FIND','答案发现博物馆']};
+const sceneNames={tempo:'节奏唱片铺',volume:'声音广播站',energy:'情绪充电花园',words:'动作冒险营地',role:'声音小剧场',silly:'奇妙组合游乐铺',flip:'答案发现博物馆'};
 function art(id){return SpeakArt(id);}
 function chrome(content){return `<div class="shell">${WBPlatform.navigation('speak')}<div class="workspace"><header class="topbar"><div class="row"><button class="btn library-navigation-toggle" aria-controls="speak-navigation" aria-expanded="false" aria-label="打开模块导航">${uiIcon('menu')}</button><span>创作工坊 / 口语互动</span></div><div class="row">${B('返回上个模块','platform-return','small')}<span class="avatar">教师</span></div></header><div class="notice wb-notice error" role="alert" id="storage-warning" ${storageError?'':'hidden'}><span class="storage-message">${E(storageError)}</span> ${B('导出当前内容','export','small')} ${B('重试保存','retry-save','small')}</div>${content}</div></div>`;}
 
-function personalCover(item,g){
- const id=g?.id||'tempo';
- const source=cases().find(c=>c.id===item.sourceCaseId && (c.game||c.id)===id)
-    ||cases().find(c=>(c.game||c.id)===id);
- const cover=source?.game ? window.WBWorkbenchApi?.cover?.('spin-speak',source.id,'case') : '';
- return `<div class="game-art speak-work-art">
-   <div class="poster-copy"><span>${posterText[id][2]}</span><strong>${posterText[id][0]}<br>${posterText[id][1]}</strong></div>
-   <div class="poster-prop">${art(id)}</div>${cover||''}
-   </div>`;
+function speakingCover(gameId, isCase=false){
+  const id=Object.hasOwn(sceneNames,gameId)?gameId:'default';
+  return `<div class="game-art ${isCase?'wb-case-cover':'speak-work-art'}"><img src="/activity-covers/speak-${id}.webp" alt="" loading="lazy"></div>`;
 }
 function personalEntries(){
   const entries = saved.map((item, index) => ({item, index}));
@@ -72,13 +66,9 @@ function libraryResults(){
     const allCases = cases();
     const cards = allCases.flatMap(example => {
       const game=M.games.find(item=>item.id===(example.game||example.id));
-      if(!game||!matches(window.WBExampleSearchText?.('game',example.id,example.title,example.name,game.name,example.description,game.description,posterText[game.id][2]),example.title, example.name, game.name, game.en, example.description, game.description, example.input))return [];
+      if(!game||!matches(window.WBExampleSearchText?.('game',example.id,example.title,example.name,game.name,example.description,game.description,sceneNames[game.id]),example.title, example.name, game.name, game.en, example.description, game.description, example.input))return [];
       return `<article class="game-tile wb-case-card" data-theme="${game.id}">
-      <div class="game-art wb-case-cover">
-        <div class="poster-copy"><span>${posterText[game.id][2]}</span><strong>${posterText[game.id][0]}<br>${posterText[game.id][1]}</strong></div>
-        <div class="poster-prop">${art(game.id)}</div>
-        ${example.game ? window.WBWorkbenchApi?.cover?.('spin-speak',example.id,'case')||'' : ''}
-      </div>
+      ${speakingCover(game.id,true)}
       <div class="game-body wb-case-body">
         <h3 class="wb-case-title">${E(example.game?example.title:example.name)}</h3><div class="en">${E(game.en)}</div><p>${E(example.description||game.description)}</p>
         <div class="row game-actions wb-case-actions">
@@ -100,7 +90,7 @@ function libraryResults(){
         : '草稿';
       const topic=window.WBSpeakingTopic?.(item.title,item.pack?.unit,item.input?.slice(0,160));
       const attrs = `data-index="${index}"`;
-      return `<article data-work-id="${E(item.id)}" class="lh-card game-tile" data-theme="${E(activityGame?.id)}">${personalCover(item,activityGame)}<div class="lh-card-body wb-work-body">
+      return `<article data-work-id="${E(item.id)}" class="lh-card game-tile" data-theme="${E(activityGame?.id)}">${speakingCover(activityGame?.id)}<div class="lh-card-body wb-work-body">
         <div class="speak-work-title"><h3>${E(item.title||'未命名活动')}</h3>${topic?`<img width="46" height="46" src="${E(topic)}" alt="">`:''}</div><div class="lh-metadata"><span>${E(activityGame?.name||'口语翻翻乐')}</span><span>${version}</span></div>
         <div class="lh-card-actions">
         ${B(readOnly ? '查看备课' : '继续备课', item.id===draft.id ? 'resume' : 'edit', 'secondary', attrs)}

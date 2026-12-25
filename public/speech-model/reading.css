@@ -124,7 +124,7 @@
 }
 .reading-transcript {border-top:1px dashed color-mix(in srgb,var(--rim) 40%,transparent);padding-top:10px;}
 #readingTranscript {color:var(--ink-color);font-weight:700;}
-#readingVerdict {margin:12px 0 0;font-weight:800;color:var(--ink-color);}
+#readingVerdict {margin:0 0 14px;font-weight:800;color:var(--ink-color);}
 .role-reading:is([data-phase=unscored],[data-phase=micError],[data-phase=captured]) #readingStatus {
   padding:10px 14px;border-inline-start:4px solid var(--fill);border-radius:6px;
   background:var(--surface);color:var(--ink-color);
@@ -209,5 +209,5 @@ button[data-reading-phase=listening] {outline:3px solid #b93248;outline-offset:2
 #readingDetails p {margin:.35em 0}
 @media(max-width:440px){.reading-scores{gap:4px}.reading-scores>div{padding:6px}.reading-scores small{display:block}}
 
-#readingVerdict:not(:empty):not([hidden]){background:#fff0cf;color:#963709;border:2px solid #ec963e;border-radius:12px;padding:7px 12px;text-align:center;font:bold 19px/1.35 system-ui}
+#readingVerdict:not(:empty):not([hidden]){background:#fff0cf;color:#963709;border:2px solid #ec963e;border-radius:12px;padding:7px 12px;text-align:center;font:bold 22px/1.35 system-ui}
 #readingVerdict[data-result=pass]:not(:empty):not([hidden]){color:#095234;background:#cbf6df;border-color:#219a5d}

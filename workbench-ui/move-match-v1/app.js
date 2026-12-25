@@ -234,62 +234,21 @@
     }
     return G.generate({...G.defaults(template),questionCount:count},{lessonId:template.id}).lesson;
   }
-  const caseIllustrations = new Map([
-    ['articles-four', 'covers/articles-four.webp'],
-    ['articles-two', 'covers/articles-two.webp'],
-    ['be-three', 'covers/be-three.webp'],
-  ]);
-  const wordIllustrations = new Map(Art.options.map(option => [option.id, option.src]));
-  function coverExamples(lesson) {
-    const words = new Set();
-    const examples = [];
-    for (const item of lesson.items || []) {
-      if (!item) continue;
-      const label = (item.word || item.keyword || item.archiveText || item.sentence || '').trim();
-      const key = label.toLowerCase();
-      if (!key || words.has(key)) continue;
-      words.add(key);
-      const image = Art.source(item) || wordIllustrations.get(key);
-      examples.push({ label, image, category: item.categoryId });
-    }
-    if (!examples.length) {
-      for (const goal of lesson.preparation?.languageGoals || []) {
-        const label = goal.trim();
-        const key = label.toLowerCase();
-        if (!key || words.has(key)) continue;
-        words.add(key);
-        examples.push({ label, image: wordIllustrations.get(key) });
-      }
-    }
-    // Give each group a chance to illustrate the activity, even if its questions are listed last.
-    const first = examples.find(example => example.image) || examples[0];
-    if (!first) return [];
-    const others = examples.filter(example => example !== first);
-    const different = others.filter(example => example.category !== first.category);
-    const candidates = different.length ? different : others;
-    const second = candidates.find(example => example.image) || candidates[0];
-    return second ? [first, second] : [first];
-  }
+  const caseIllustrations = new Map(['articles-four','articles-two','be-three'].map(id => [id, '/activity-covers/' + id + '.webp']));
   function themeCover(lesson, illustration, id, scope) {
     const categories = (lesson.categories || []).map(category => category.label).filter(Boolean);
-    const names = categories.length ? categories : (lesson.preparation?.categoryNames || []).filter(Boolean);
-    const topic = names.join(' / ') || lesson.preparation?.theme || lesson.title || '未命名活动';
-    const tones = ['mint', 'peach', 'sky', 'lilac'];
-    const tone = tones[Array.from(topic).reduce((total, char) => total + char.codePointAt(0), 0) % tones.length];
-    const examples = illustration ? [] : coverExamples(lesson);
-    const figures = examples.map(({label, image}) => `<span class="mm-cover-example">${image ? `<img src="${esc(image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span>${esc(label)}</span></span>`).join('');
-    const description = [topic, ...examples.map(example => example.label)].join('，');
-    return `<div class="mm-theme-cover wb-case-cover mm-cover-${tone}" role="img" aria-label="${esc(description)}">
-      <span class="mm-cover-topic">${esc(topic)}</span>
-      ${figures ? `<span class="mm-cover-examples">${figures}</span>` : ''}
-      ${!illustration ? api?.cover?.('move-match',id,scope)||'' : ''}
-      ${illustration ? `<img class="mm-case-illustration" src="${esc(illustration)}" alt="" decoding="async" onerror="this.remove()">` : ''}
+    const topic = categories.join(' / ') || lesson.preparation?.theme || lesson.title || '未命名活动';
+    const examples = (lesson.items || []).slice(0,2).map(item => item?.word || item?.keyword || item?.sentence);
+    const description = [topic, ...examples].filter(Boolean).join('，');
+    return `<div class="mm-theme-cover wb-case-cover" role="img" aria-label="${esc(description)}">
+      <img class="mm-case-illustration" src="${illustration || '/activity-covers/move-default.webp'}" alt="" loading="lazy">
+      ${illustration ? '' : api?.cover?.('move-match',id,scope)||''}
     </div>`;
   }
   function renderCaseCard(t){
     const lesson = t.lesson || t;
     const count = t.lesson ? lesson.items.length : caseQuestionCount(t.id);
-    const illustration = !t.lesson && caseIllustrations.get(t.id);
+    const illustration = caseIllustrations.get(t.id);
     return `<article class="case-card wb-case-card">${themeCover(lesson, illustration, t.id, 'case')}<div class="case-body wb-case-body"><h3 class="wb-case-title">${esc(titleOf(t))}</h3><p class="case-english">${esc(t.title)}</p><div class="case-meta"><span data-wb-tag class="case-categories">${lesson.categories.map(c=>esc(c.label)).join(' · ')}</span><span>${lesson.categories.length} 类 / <span data-case-count="${esc(t.id)}">${count}</span> 题</span></div><div class="case-actions wb-case-actions">${btn('预览案例','example',{id:t.id,variant:'primary',caseAction:true})}${btn('加入我制作的','create',{id:t.id,caseAction:true})}${caseLibrary?.deleteButton?.(`data-id="${esc(t.id)}"`) || ''}</div></div></article>`;
   }
   function libraryResults(activities){

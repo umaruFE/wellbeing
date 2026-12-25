@@ -366,13 +366,16 @@ function homeEntries(){
 }
 function libraryCard(item){
   const isCase=ui.homeTab==='cases',s=item.state,draft=s.draft,ready=!isCase&&!!s.published,shownCourse=ready?s.published.course:draft,conf=shownCourse?.settings||item.workspace?.form||s.settings;
-  const title=item.displayTitle||(ready?shownCourse.title:courseLibraryTitle(item)),cover=shownCourse?.pages[0],coverState=ready?{...s,draft:shownCourse}:s,coverReady=cover&&pageAssetStatus(cover,'background',coverState)==='ready';
-  const theme=conf.theme||'待选择情境',kind=isCase?'演示案例':ready?'授课版 V'+s.published.version:'修改草稿',hasDraft=!isCase&&libraryHasDraft(item);
+  const title=item.displayTitle||(ready?shownCourse.title:courseLibraryTitle(item));
+  const sourceId=isCase?item.id:item.sourceCaseId;
+  const builtIn=['wonder','ocean','forest'].includes(sourceId);
+  const illustration=builtIn?sourceId:'forest';
+  const kind=isCase?'演示案例':ready?'授课版 V'+s.published.version:'修改草稿',hasDraft=!isCase&&libraryHasDraft(item);
   const description=isCase?item.meta.description:shownCourse?conf.goal:'基本信息已保留，补充课程设定后生成内容。';
   const identity=`data-id="${E(item.id)}"`;
   const draftSummary=ready&&hasDraft?`<div class="library-draft-status"><strong>修改草稿 · ${E(draftRecordStatus(item))}</strong>${draft&&draft.title!==shownCourse.title?`<small class="library-draft-title">草稿课程名：${E(draft.title)}</small>`:''}</div>`:'';
   return `<article data-work-id="${E(item.id)}" class="yoga-library-card lh-card${item.archived?' archived':''}${isCase?' wb-case-card':''}" aria-label="${E(title)}">
-    <button class="library-cover-button lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase?'case-preview':'open-course'}" ${identity} aria-label="${isCase?'预览案例':'打开课程'}：${E(title)}"><div class="library-cover ${/海|ocean/i.test(theme)?'ocean':'forest'}">${coverReady?renderScene(cover,conf,{compact:true,showLabel:false}):`<div class="library-blank-cover"><span>✧</span><strong>${cover?(pageAssetStatus(cover,'background',coverState)==='stale'?'背景需更新':'背景尚未生成'):'故事即将开始'}</strong><small>${cover?'课程内容已保留，可继续准备素材':'补充设定，生成你的课程'}</small></div>`}<span class="library-cover-tag">${E(theme)}</span></div>${coverReady?'':window.WBWorkbenchApi?.cover?.('yoga',item.id,isCase?'case':'work')||''}</button>
+    <button class="library-cover-button lh-cover${isCase?' wb-case-cover':''}" data-action="${isCase?'case-preview':'open-course'}" ${identity} aria-label="${isCase?'预览案例':'打开课程'}：${E(title)}"><img src="/activity-covers/yoga-${illustration}.webp" style="display:block;width:100%;height:100%;object-fit:cover" loading="lazy" alt="">${builtIn?'':window.WBWorkbenchApi?.cover?.('yoga',item.id,isCase?'case':'work')||''}</button>
     <div class="library-card-body lh-card-body${isCase?' wb-case-body':''}"><div class="library-card-state lh-card-state"><span class="library-entry-status lh-status ${isCase?'':ready?'ready':'draft'}">${E(kind)}</span><small>${item.archived?'已归档 · ':''}${isCase?'':E(item.updatedAt.slice(0,10))}</small></div>
     <h3 class="lh-card-heading${isCase?' wb-case-title':''}"><button class="library-card-title lh-card-title" data-action="${isCase?'case-preview':'open-course'}" ${identity}>${E(title)}</button></h3>
     ${ready&&item.displayTitle&&item.displayTitle!==shownCourse.title?`<small class="library-published-title">授课课程名：${E(shownCourse.title)}</small>`:''}
