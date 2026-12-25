@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 194,
-    "outputBytes": 62616600,
+    "outputBytes": 62618486,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -670,11 +670,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "spin-speak-v1/app.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "spin-speak-v1/games/volume-v3.html",
       "inline": 4,
       "nodeCheck": "passed"
@@ -686,6 +681,11 @@
     },
     {
       "path": "workbench-api.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "spin-speak-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
     }
@@ -2839,8 +2839,8 @@
         "bytes": 24566
       },
       "outputRecord": {
-        "sha256": "5106d71139821ee0ebf41ae42730b7d95e7e101438e3b2ef360307852329e729",
-        "bytes": 46964
+        "sha256": "0bf2770c79c491703999b16c32adfcac50015a81373e04aa71ee6570a85c6de0",
+        "bytes": 47686
       },
       "transformations": [
         {
@@ -2857,8 +2857,8 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/app.js",
           "sourceRecord": {
-            "sha256": "ea2f8c87fe9dcbe1f200ad33369c3d4ecdf4812530cc401a92a54b31862dbd4e",
-            "bytes": 46830
+            "sha256": "df24d5a0cdf4647499cd9d0ab0d3ae6441658f5e67be9c791d1ad000ccf0944a",
+            "bytes": 47552
           },
           "scope": "portable local authoring update"
         }
@@ -4136,7 +4136,7 @@
         "bytes": 1525
       },
       "outputRecord": {
-        "sha256": "1bd17fea8cba703fc9a441fb8cd87c630c1da079b666b43e97c5ae1a01918910",
+        "sha256": "8bec86ad3c096cba38f47a6b8cadeec8567b4baf341d56ca1917a54549caaa1a",
         "bytes": 1879
       },
       "transformations": [
@@ -4147,8 +4147,8 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "5106d71139821ee0",
-            "styles.css": "1a41ebbbf3d34c9b",
+            "app.js": "0bf2770c79c49170",
+            "styles.css": "3936375af09b9a25",
             "model.js": "f6f8f600dccadcc5",
             "../workbench-api.js": "84016b1d81f22bf7"
           }
@@ -4331,27 +4331,32 @@
         "bytes": 14796
       },
       "outputRecord": {
-        "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
-        "bytes": 13252
+        "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
+        "bytes": 14416
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/spin-speak-v1/styles.css",
           "sourceRecord": {
-            "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
-            "bytes": 13252
+            "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
+            "bytes": 14416
           },
           "scope": "portable local authoring update"
         }
       ],
       "dependencies": [
+        "spin-speak-v1/assets/fonts/noto-sans-bold.woff2",
+        "spin-speak-v1/assets/library-covers/energy-v2.jpg",
+        "spin-speak-v1/assets/library-covers/tempo-v2.jpg",
+        "spin-speak-v1/assets/library-covers/volume-v2.jpg",
         "spin-speak-v1/assets/scenes-v12/tempo-approved-preview.jpg",
         "spin-speak-v1/assets/scenes-v12/tempo-approved-wheel.jpg",
         "spin-speak-v1/assets/scenes-v7/energy.png",
         "spin-speak-v1/assets/scenes-v7/flip.png",
         "spin-speak-v1/assets/scenes-v7/role.png",
         "spin-speak-v1/assets/scenes-v7/silly.png",
+        "spin-speak-v1/assets/scenes-v7/tempo.png",
         "spin-speak-v1/assets/scenes-v7/volume.png",
         "spin-speak-v1/assets/scenes-v7/words.png"
       ]
@@ -4768,8 +4773,8 @@
       },
       {
         "path": "spin-speak-v1/app.js",
-        "sha256": "ea2f8c87fe9dcbe1f200ad33369c3d4ecdf4812530cc401a92a54b31862dbd4e",
-        "bytes": 46830
+        "sha256": "df24d5a0cdf4647499cd9d0ab0d3ae6441658f5e67be9c791d1ad000ccf0944a",
+        "bytes": 47552
       },
       {
         "path": "spin-speak-v1/assets/library-covers/energy-v2.jpg",
@@ -4918,8 +4923,8 @@
       },
       {
         "path": "spin-speak-v1/styles.css",
-        "sha256": "1a41ebbbf3d34c9b8202d5f60b96ba4dfc22131b1eefc5358de9eb264be943eb",
-        "bytes": 13252
+        "sha256": "3936375af09b9a2517c33a036016da1bcad1cc359ff1f843e4a200ba6e2563ed",
+        "bytes": 14416
       },
       {
         "path": "spin-speak-v1/volume-v3.css",

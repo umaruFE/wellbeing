@@ -90,8 +90,9 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   if (moduleId === 'music' && ['sunny-move','sunny-journey','space-journey'].includes(originalId)) url = '/activity-covers/music-' + originalId + '.webp';
   if (moduleId === 'spin-speak') {
     const game = raw.game || id;
-    const art = ['tempo','energy','volume','words','role','flip','silly'].includes(game) ? game : 'default';
-    url = '/activity-covers/speak-' + art + '.webp';
+    if (['tempo','energy','volume'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/library-covers/' + game + '-v2.jpg';
+    if (['words','role','flip','silly'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + game + '.png';
+    if (scope === 'case' && raw.game && raw.game !== id) url = null;
   }
   if (moduleId === 'yoga' && ['wonder','ocean','forest'].includes(originalId)) url = '/activity-covers/yoga-' + originalId + '.webp';
   if (moduleId === 'song' && ['animals','feelings'].includes(originalId)) url = '/activity-covers/song-' + originalId + '.webp';

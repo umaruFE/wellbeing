@@ -73,7 +73,9 @@ test('built-in game and yoga copies use bundled art without generation', async (
   const { row, writes, check } = fixture();
   for (const game of ['volume','tempo','energy','role','silly','flip','words']) {
     row.data={game};
-    assert.equal((await check('spin-speak')).url,'/activity-covers/speak-'+game+'.webp');
+    const scene = ['tempo','energy','volume'].includes(game)
+      ? 'library-covers/'+game+'-v2.jpg' : 'scenes-v7/'+game+'.png';
+    assert.equal((await check('spin-speak')).url,'/workbench-v6/spin-speak-v1/assets/'+scene);
   }
   row.template_id='wonder';
   assert.equal((await check('yoga')).url,'/activity-covers/yoga-wonder.webp');
