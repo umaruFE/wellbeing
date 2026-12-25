@@ -10,7 +10,17 @@ export async function activityCoverState(moduleId: string, id: string | number, 
   if (source.existingUrl) return {status:'ready',url:source.existingUrl};
   const owner = module === 'courses' ? 'course' : scope === 'work' ? userId : 'case';
   const identity = [module,owner,source.id];
-  const fixed = ['song','music','yoga','spin-speak','move-match','doodle','picture-books'].includes(module);
+  // Speaking cards draw their original game artwork in the workbench. A
+  // previously published custom illustration can still be displayed as-is.
+  if (module === 'spin-speak') {
+    let original = await coverJobState(coverTaskId(identity, 'library-cover-v1'));
+    if (original.status === 'missing' && source.subject) {
+      original = await coverJobState(coverTaskId(identity, await buildActivityCoverPrompt(module,source.subject)));
+    }
+    if (original.status === 'pending') wakeCoverWorker();
+    return original.status === 'ready' || original.status === 'pending' ? original : {status:'empty'};
+  }
+  const fixed = ['song','music','yoga','move-match','doodle','picture-books'].includes(module);
   let key = coverTaskId(identity, fixed ? 'library-cover-v1' : await buildActivityCoverPrompt(module,source.subject));
   let state = await coverJobState(key, fixed);
   // Older prompt-based images were sometimes copied into v1. Leave that history

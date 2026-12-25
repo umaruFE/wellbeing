@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 194,
-    "outputBytes": 62618486,
+    "outputBytes": 62618595,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -680,12 +680,12 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "workbench-api.js",
+      "path": "spin-speak-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
     },
     {
-      "path": "spin-speak-v1/app.js",
+      "path": "workbench-api.js",
       "inline": null,
       "nodeCheck": "passed"
     }
@@ -900,7 +900,7 @@
         "bytes": 1622
       },
       "outputRecord": {
-        "sha256": "0ecb0663060487f6a3be7be9a64982a0da5cb1d16ec3a4e609653187b053a591",
+        "sha256": "8d84267e1d0286cb43f515ec806d5658ebfb7883235690aca0aab2c8a5d069f5",
         "bytes": 1873
       },
       "transformations": [
@@ -921,7 +921,7 @@
           "kind": "content-versioned-ui-assets",
           "versions": {
             "app.js": "fda489449d0ed9c1",
-            "../workbench-api.js": "84016b1d81f22bf7"
+            "../workbench-api.js": "b0332f50a87d055c"
           }
         }
       ],
@@ -2474,7 +2474,7 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "631d716a609498ad956badff48b61e897789bf02c842bacb6d427ac41fda1eac",
+        "sha256": "ea2da7bbf7ae92da1f401fd99df57a335532794bdee8b6099fdbaf1730995b11",
         "bytes": 2349
       },
       "transformations": [
@@ -2488,7 +2488,7 @@
             "app.js": "5f7dcb75c02c037b",
             "styles.css": "5002e79235efe234",
             "model.js": "7e840b4bf13a815e",
-            "../workbench-api.js": "84016b1d81f22bf7"
+            "../workbench-api.js": "b0332f50a87d055c"
           }
         }
       ],
@@ -4136,7 +4136,7 @@
         "bytes": 1525
       },
       "outputRecord": {
-        "sha256": "8bec86ad3c096cba38f47a6b8cadeec8567b4baf341d56ca1917a54549caaa1a",
+        "sha256": "5b6047326092529430760d8c914c8f8f84e26aa438ce49effe1a4107d65821ab",
         "bytes": 1879
       },
       "transformations": [
@@ -4150,7 +4150,7 @@
             "app.js": "0bf2770c79c49170",
             "styles.css": "3936375af09b9a25",
             "model.js": "f6f8f600dccadcc5",
-            "../workbench-api.js": "84016b1d81f22bf7"
+            "../workbench-api.js": "b0332f50a87d055c"
           }
         }
       ],
@@ -4569,15 +4569,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/workbench-api.js",
           "sourceRecord": {
-            "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
-            "bytes": 21453
+            "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
+            "bytes": 21562
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
-        "bytes": 21453
+        "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
+        "bytes": 21562
       },
       "dependencies": []
     }
@@ -4958,8 +4958,8 @@
       },
       {
         "path": "workbench-api.js",
-        "sha256": "84016b1d81f22bf7caaca36d381948b80d3091baa377ebf5c5aa1f10d6824609",
-        "bytes": 21453
+        "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
+        "bytes": 21562
       }
     ],
     "sharedAssets": [

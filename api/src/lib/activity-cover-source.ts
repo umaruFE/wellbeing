@@ -13,6 +13,31 @@ export function coverModule(value: unknown) {
   return workbench.has(moduleId) || planningModules.has(moduleId) || ['picture-books','courses','teaching-audio','teaching-video'].includes(moduleId) ? moduleId : null;
 }
 
+// Library thumbnails are independent from the teacher's own art and page images.
+// Use the same curated set for cases and works. Keep the order stable so edits,
+// different devices and cache evictions cannot change a work's illustration.
+const libraryArt = new Map<string, string[]>([
+  ['song', ['song-animals', 'song-feelings', 'speak-tempo', 'music-sunny-journey', 'speak-default']],
+  ['music', ['music-sunny-move', 'music-sunny-journey', 'music-space-journey', 'speak-words', 'speak-tempo']],
+  ['yoga', ['yoga-wonder', 'yoga-ocean', 'yoga-forest']],
+  ['move-match', ['articles-four', 'articles-two', 'be-three', 'move-default', 'speak-flip', 'speak-words']],
+  ['doodle', ['doodle-animals', 'doodle-food', 'doodle-everyday']],
+  ['picture-books', ['picture-book', 'speak-role', 'speak-silly', 'speak-energy', 'articles-four', 'yoga-wonder', 'be-three']],
+]);
+
+function libraryIllustration(moduleId: string, id: string, originalId: unknown) {
+  const choices = libraryArt.get(moduleId);
+  if (!choices) return null;
+  const source = typeof originalId === 'string' ? originalId : '';
+  const native = moduleId === 'move-match' ? source : moduleId + '-' + source;
+  if (choices.includes(native)) return '/activity-covers/' + native + '.webp';
+  // Published custom cases and their copies share the same persistent case ID.
+  const seed = source.startsWith('work-') ? source : id;
+  let index = 0;
+  for (const ch of seed) index = (Math.imul(index, 31) + ch.charCodeAt(0)) >>> 0;
+  return '/activity-covers/' + choices[index % choices.length] + '.webp';
+}
+
 // Only teaching content enters a prompt. Never include stored account data, file URLs,
 // earlier revisions, generated HTML, or an arbitrary string supplied to the cover endpoint.
 export function coverSubject(value: any) {
@@ -84,22 +109,14 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   const raw = row.data || {};
   const data = moduleId === 'yoga' && raw.state ? { meta: raw.meta, draft: raw.state.draft, settings: raw.state.settings } : raw;
   const title = row.title || data.nameZh || data.title || data.meta?.title || data.meta?.name || '';
-  let url = row.cover_url;
   const originalId = scope === 'case' ? id : raw.sourceCaseId || raw.originId || row.template_id;
-  if (moduleId === 'doodle' && ['animals','food','everyday'].includes(originalId)) url = '/activity-covers/doodle-' + originalId + '.webp';
-  if (moduleId === 'music' && ['sunny-move','sunny-journey','space-journey'].includes(originalId)) url = '/activity-covers/music-' + originalId + '.webp';
+  let url = libraryIllustration(moduleId, String(row.id), originalId) || row.cover_url;
   if (moduleId === 'spin-speak') {
     const game = raw.game || id;
     if (['tempo','energy','volume'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/library-covers/' + game + '-v2.jpg';
     if (['words','role','flip','silly'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + game + '.png';
     if (scope === 'case' && raw.game && raw.game !== id) url = null;
   }
-  if (moduleId === 'yoga' && ['wonder','ocean','forest'].includes(originalId)) url = '/activity-covers/yoga-' + originalId + '.webp';
-  if (moduleId === 'song' && ['animals','feelings'].includes(originalId)) url = '/activity-covers/song-' + originalId + '.webp';
-  if (moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(originalId)) url = '/activity-covers/' + originalId + '.webp';
-  // Book art (including older covers with printed titles) stays with the book.
-  // The library gets a separate wordless illustration, never a page screenshot.
-  if (moduleId === 'picture-books') url = null;
   const overview = moduleId === 'courses' ? getCourseOverview(row) : {};
   if (moduleId === 'courses') {
     const stored = getCourseData(row);

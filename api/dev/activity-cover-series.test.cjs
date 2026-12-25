@@ -38,35 +38,36 @@ function fixture() {
       records.set(key,{status:'succeeded',series:true,result:{url:'/new-art.webp'}});
     }},
   });
-  return { row, records, writes, key:(module,seed)=>jobs.coverTaskId([module,'teacher','item'],seed),
-    check:(module,create=true)=>covers.activityCoverState(module,'item','work','teacher',create) };
+  return { row, records, writes, key:(module,seed,owner='teacher')=>jobs.coverTaskId([module,owner,row.id],seed),
+    check:(module,create=true,scope='work')=>covers.activityCoverState(module,row.id,scope,'teacher',create) };
 }
 
-test('library art is stable across content edits, and books keep their own original cover', async () => {
-  const { row, writes, check } = fixture();
+test('all six illustrated libraries use bundled art before and after edits, including older works', async () => {
+  const { row, records, key, writes, check } = fixture();
+  row.cover_url='/original-book.webp';
   for (const module of ['song','music','yoga','doodle','move-match','picture-books']) {
-    if(module==='picture-books') row.cover_url='/original-book.webp';
-    assert.equal((await check(module)).url,'/new-art.webp');
+    for (const seed of ['library-cover-v1','library-cover-v2']) {
+      records.set(key(module,seed),{status:'succeeded',series:true,result:{url:'/mixed-style.webp'}});
+    }
+    const before = await check(module,false);
+    assert.equal(before.status,'ready');
+    assert.match(before.url,/^\/activity-covers\/[a-z0-9-]+\.webp$/);
+    assert.ok(fs.existsSync(require('node:path').join(__dirname, '../../public',before.url)));
     row.title += ' edited';
-    assert.equal((await check(module)).url,'/new-art.webp');
+    assert.equal((await check(module)).url,before.url);
+    assert.equal((await check(module,false,'case')).url,before.url);
   }
-  assert.equal(writes.length,6);
+  assert.equal(writes.length,0);
   assert.equal(row.cover_url,'/original-book.webp');
 });
 
-test('only old unstyled copies need a one-time upgrade, and a lookup never submits a job', async () => {
-  const { row, key, writes, records, check } = fixture();
-  records.set(key('music','library-cover-v1'),{status:'succeeded',series:true,result:{url:'/keep.webp'}});
-  assert.equal((await check('music')).url,'/keep.webp');
-  const oldKey = key('doodle','library-cover-v1');
-  records.set(oldKey,{status:'succeeded',series:false,result:{url:'/old.webp'}});
-  assert.equal((await check('doodle',false)).status,'missing');
+test('custom speaking cases preserve their original art, never the illustrated replacement', async () => {
+  const { row, records, writes, check, key } = fixture();
+  row.data={game:'tempo'};
+  assert.equal((await check('spin-speak',true,'case')).status,'empty');
+  records.set(key('spin-speak','library-cover-v1','case'),{status:'succeeded',series:false,result:{url:'/original.webp'}});
+  assert.equal((await check('spin-speak',true,'case')).url,'/original.webp');
   assert.equal(writes.length,0);
-  assert.equal((await check('doodle')).url,'/new-art.webp');
-  row.title='A different title';
-  assert.equal((await check('doodle')).url,'/new-art.webp');
-  assert.deepEqual(writes,[key('doodle','library-cover-v2')]);
-  assert.equal(records.get(oldKey).result.url,'/old.webp');
 });
 
 test('built-in game and yoga copies use bundled art without generation', async () => {
