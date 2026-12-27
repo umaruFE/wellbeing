@@ -24,7 +24,7 @@ const host = globalThis as typeof globalThis & {
   musicImports?: { jobs: Map<string, Job>; queue: Promise<void> };
 };
 const imports = host.musicImports ??= { jobs: new Map<string, Job>(), queue: Promise.resolve() };
-const formats = new Set(['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.aac']);
+const formats = new Set(['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.aac', '.wma']);
 
 async function separate(input: string, job: Job) {
   const { signal } = job.controller;
@@ -58,13 +58,15 @@ async function separate(input: string, job: Job) {
 async function processSong(input: string, job: Job) {
   const { signal } = job.controller;
   const dir = path.dirname(input), result = job.result;
-  result.message = '正在分离原唱和伴奏…';
+  const isWma = path.extname(input) === '.wma';
+  result.message = isWma ? '正在转换 WMA 并分离伴奏…' : '正在分离原唱和伴奏…';
   const { duration, hasBacking, hasVocals } = await separate(input, job);
   signal.throwIfAborted();
   result.duration = duration;
   result.processed = 0;
   result.message = hasVocals ? '正在保存原曲和伴奏…' : '正在保存原曲…';
-  result.vocal_url = await uploadFile(await fs.readFile(input), 'music-audio', path.basename(input));
+  const mix = isWma ? path.join(dir, 'recording.mp3') : input;
+  result.vocal_url = await uploadFile(await fs.readFile(mix), 'music-audio', path.basename(mix));
   signal.throwIfAborted();
   if (!hasVocals) {
     result.lyrics = [];
@@ -102,7 +104,7 @@ async function processSong(input: string, job: Job) {
     const reason = error instanceof ReadingServiceError ? error.message
       : error instanceof Error && error.name === 'TimeoutError' ? '歌词识别超时。'
       : '歌词识别中断。';
-    warnings.push(reason + '未完成切句，请在识别服务恢复后重新上传。');
+    warnings.push(reason + '未完成自动切句，可导入带时间的 LRC 歌词或按整曲使用。');
   }
   signal.throwIfAborted();
   result.warning = warnings.join('');
@@ -123,7 +125,7 @@ export function readMusicImport(owner: string, id: string, cancel: boolean) {
 
 export async function startMusicImport(owner: string, audio: File) {
   const extension = path.extname(audio.name).toLowerCase();
-  if (!formats.has(extension)) throw Error('请选择 MP3、WAV、M4A、FLAC、OGG 或 AAC 音频。');
+  if (!formats.has(extension)) throw Error('请选择 MP3、WMA、WAV、M4A、FLAC、OGG 或 AAC 音频。');
   const root = path.join(musicRuntimeDirectory(), 'imports');
   await fs.mkdir(root, {recursive:true});
   const dir = await fs.mkdtemp(path.join(root, 'song-'));

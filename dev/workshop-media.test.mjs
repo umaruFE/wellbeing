@@ -49,8 +49,9 @@ test('guess narration distinguishes Edi and Poppy even with only one English voi
 });
 
 function songUpload(duration, options = {}) {
-  const file = { size: options.size ?? 1234567, name:'Class recording.wav' };
+  const file = { size: options.size ?? 1234567, name:options.name ?? 'Class recording.wav' };
   const calls = [], progress = [], revoked = [], controller = new AbortController();
+  const pending = [...(options.pending ?? [])];
   class Audio {
     set src(url) {
       assert.equal(url, 'blob:test');
@@ -79,11 +80,12 @@ function songUpload(duration, options = {}) {
       assert.equal(body.jobId,'job');
       calls.push(body.action);
       if (options.cancelJob && body.action==='status') controller.abort();
-      return {data:{status:'ready', duration, vocal_url:'/uploads/movie.wav',instrumental_url:'/uploads/backing.mp3',
+      if (pending.length) return {data:{status:'pending',...pending.shift()}};
+      return {data:{status:'ready', duration, vocal_url:options.mix ?? '/uploads/movie.wav',instrumental_url:'/uploads/backing.mp3',
         lyrics:options.noLyrics ? [] : [{text:'Test',start:0,end:duration}],warning:options.noLyrics?'无歌词':''}};
     },
   };
-  const scope = vm.createContext({ Audio, FormData, WBWorkbenchApi:api, URL:{
+  const scope = vm.createContext({ Audio, FormData, WBWorkbenchApi:api, setTimeout:fn=>setTimeout(fn,0), clearTimeout, URL:{
     createObjectURL(value) { assert.equal(value, file); return 'blob:test'; },
     revokeObjectURL(url) { revoked.push(url); },
   }});
@@ -91,6 +93,27 @@ function songUpload(duration, options = {}) {
   vm.runInContext(source('public/workbench-v6/song-upload.js'), scope);
   return { calls, revoked, progress, run:()=>scope.WBUploadSong(file,controller.signal,text=>progress.push(text)) };
 }
+
+test('WMA bypasses browser metadata and follows decoded server time for both tracks and lyrics', async () => {
+  assert.match(source('public/workbench-v6/music.html'), /picker\.accept='[^']*\.wma[,'"]/);
+  for (const name of ['Class.wma','Class.WMA']) {
+    const attempt = songUpload(125.9,{name, broken:true, mix:'/uploads/recording.mp3', pending:[
+      {message:'转换',processed:40}, {message:'识别',processed:63,duration:125.9},
+    ]});
+    const result = await attempt.run();
+    assert.deepEqual(attempt.revoked, []);
+    assert.deepEqual(attempt.calls, ['import','status','status','status']);
+    assert.deepEqual(attempt.progress.slice(-2), ['转换 已处理 40 秒','识别 50%']);
+    assert.equal(result.name, 'Class');
+    assert.equal(result.duration,125.9);
+    assert.equal(result.lyrics[0].end,result.duration);
+    assert.equal(result.vocal_url,'/uploads/recording.mp3');
+    assert.equal(result.instrumental_url,'/uploads/backing.mp3');
+  }
+  const large = songUpload(30,{name:'Class.wma',size:50*1024*1024+1});
+  await assert.rejects(large.run,/50 MB/);
+  assert.deepEqual(large.calls,[]);
+});
 
 test('upload sends the original song once and returns both tracks with timed lyrics at any duration', async () => {
   for (const seconds of [4.25, 300, 300.1, 617.75, 7200]) {
@@ -111,6 +134,19 @@ test('upload sends the original song once and returns both tracks with timed lyr
   const pending = songUpload(372,{cancelJob:true});
   await assert.rejects(pending.run,/abort/i);
   assert.deepEqual(pending.calls,['import','status','cancel']);
+});
+
+test('local LRC fallback preserves repeats and silent gaps without extending the song', async () => {
+  const scope = vm.createContext({window:{}});
+  vm.runInContext(source('public/workbench-v6/song-upload.js'), scope);
+  const parse = text => scope.window.WBUploadSong.readLrc(new Blob([text]),72);
+  const rows = await parse('[ti:Test]\r\n[00:02.10]Hello\r\n[00:04]\r\n[01:02.345]Hello\r\n[01:07.5]Bye');
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
+    {text:'Hello',start:2.1,end:4}, {text:'Hello',start:62.345,end:67.5}, {text:'Bye',start:67.5,end:72},
+  ]);
+  for (const text of ['Hello', '[00:05]Hi\n[00:04]Bye', '[01:12]Hi', '[00:03]', '[00:60]Hi', '[00:05]Hi\n[00:05]Bye']) {
+    await assert.rejects(parse(text), /时间|歌词/);
+  }
 });
 
 test('silence is skipped and word offsets stay on the source timeline across windows', async () => {

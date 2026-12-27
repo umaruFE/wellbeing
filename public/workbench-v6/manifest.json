@@ -144,8 +144,8 @@
     },
     "music": {
       "file": "music.html",
-      "sha256": "c235336b2491094d4f8250fefbacd5018af7e84071ec32077be83cfcdf8aa95a",
-      "bytes": 4651448,
+      "sha256": "0c71009c8689280071fe4555a7705dfdedafcb9d77a70dbe03f5d14607cf6f50",
+      "bytes": 4652198,
       "extractedDocument": {
         "sha256": "b543c5db7788721fc06cb22d121f30e2c05b4ff6cafeed1969130f23774ee758",
         "bytes": 4559518
@@ -1325,7 +1325,7 @@
   ],
   "totals": {
     "generatedFilesExcludingManifest": 142,
-    "bytesExcludingManifest": 97719992,
+    "bytesExcludingManifest": 97720742,
     "inlineSyntaxChecks": 48,
     "storageLiteralReplacements": 18
   },

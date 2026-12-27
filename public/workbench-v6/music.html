@@ -5558,7 +5558,7 @@ return {song,yoga,music,render,open};
 
 </script>
 <script src="starlight-art.js?v=88b62e4708007686"></script>
-<script src="song-upload.js?v=5592308e78e5dca6"></script>
+<script src="song-upload.js?v=0d04922162861591"></script>
 <script data-build-source="app.js">/* activity-library-covers *//* workbench-library-controls *//* workbench-case-presentation *//* workbench-database-cases *//* workbench-server-catalog *//* workbench-song-music-backend */
 'use strict';
 const M=window.WB, L=window.WBLibrary, app=document.getElementById('app'), dialog=document.getElementById('dialog');
@@ -6437,7 +6437,7 @@ function openHomeFilters(){modal('筛选活动',`<div class="form-stack"><label>
 function openEntryMore(id){const item=entryData(id,'mine');if(!item)return;modal('活动操作',`<p>${E(L.name(item,M))}</p>`,(musicBackend?.readOnly?'':B('删除作品','entry-delete','danger',`data-entry="${E(id)}"`))+B('重命名','entry-rename','',`data-entry="${E(id)}"`)+B('制作副本','entry-copy','primary',`data-entry="${E(id)}" data-source="mine"`));}
 async function uploadOwnSong(){
  const picker=document.createElement('input');
- picker.type='file';picker.accept='.mp3,.wav,.m4a,.flac,.ogg,.aac';
+ picker.type='file';picker.accept='.mp3,.wma,.wav,.m4a,.flac,.ogg,.aac';
  picker.onchange=async()=>{
    const file=picker.files[0];if(!file||remoteSongJob)return;
    const controller=remoteSongJob=new AbortController();
@@ -6449,17 +6449,7 @@ async function uploadOwnSong(){
        const status=document.getElementById('song-progress');if(status)status.textContent=message;
      });
      if(controller.signal.aborted)return;
-     musicLibrary.set(entry.id,entry);
-     const rows=entry.lyrics.map(row=>`<p><strong>${time(row.start)} – ${time(row.end)}</strong>　${E(row.text)}</p>`).join('');
-     const tracks=entry.instrumental_url?'原唱和伴奏已就绪':'仅原曲';
-     modal(entry.wholeTrack?'核对歌曲':'核对逐句歌词',
-       `<p><strong>${E(entry.name)}</strong> · ${time(entry.duration)} · ${tracks}</p>
-       ${entry.warning?`<p class="notice" role="alert">${E(entry.warning)}</p>`:''}
-       ${rows?`<p>共 ${entry.lyrics.length} 句，采用后可试听并校正歌词和时间。</p><div style="max-height:38vh;overflow:auto">${rows}</div>`:''}
-       ${chosenSong?songReplacementImpact():''}`,
-       B(chosenSong?'保留当前歌曲':'取消','close')+
-       (entry.warning?B('重新上传','upload-song','secondary'):'')+
-       B(chosenSong?'确认更换':entry.wholeTrack?'按整曲使用':'采用歌曲','confirm-song','primary',`data-song="${entry.id}"`));
+     reviewUploadedSong(entry);
    }catch(error){
      if(!controller.signal.aborted)modal('歌曲未导入',`<p role="alert">${E(error.message)}</p>`,B('返回','close')+B('重新上传','upload-song','primary'));
    }finally{
@@ -6468,6 +6458,34 @@ async function uploadOwnSong(){
    }
  };
  picker.click();
+}
+function reviewUploadedSong(entry){
+  musicLibrary.set(entry.id,entry);
+  const rows=entry.lyrics.map(row=>`<p><strong>${time(row.start)} – ${time(row.end)}</strong>　${E(row.text)}</p>`).join('');
+  const tracks=entry.instrumental_url?'原唱和伴奏已就绪':'仅原曲';
+  modal(entry.wholeTrack?'核对歌曲':'核对逐句歌词',
+    `<p><strong>${E(entry.name)}</strong> · ${time(entry.duration)} · ${tracks}</p>
+    ${entry.warning?`<p class="notice" role="alert">${E(entry.warning)}</p>`:''}
+    ${rows?`<p>共 ${entry.lyrics.length} 句，采用后可试听并校正歌词和时间。</p><div style="max-height:38vh;overflow:auto">${rows}</div>`:
+      '<label>导入 LRC 歌词（可选）<input type="file" accept=".lrc" id="song-lrc"></label><p role="alert" id="song-lrc-error" hidden></p>'}
+    ${chosenSong?songReplacementImpact():''}`,
+    B(chosenSong?'保留当前歌曲':'取消','close')+
+    (entry.warning?B('重新上传','upload-song','secondary'):'')+
+    B(chosenSong?'确认更换':entry.wholeTrack?'按整曲使用':'采用歌曲','confirm-song','primary',`data-song="${entry.id}"`));
+  const picker=dialog.querySelector('#song-lrc');
+  if(!picker)return;
+  const error=dialog.querySelector('#song-lrc-error');
+  picker.onchange=async()=>{
+    const file=picker.files[0];if(!file)return;
+    try{
+      const lyrics=await window.WBUploadSong.readLrc(file,entry.duration);
+      if(dialog.open&&picker.isConnected&&picker.files[0]===file){
+        reviewUploadedSong({...entry,lyrics,wholeTrack:false,warning:''});
+      }
+    }catch(reason){
+      error.textContent=reason.message;error.hidden=false;picker.value='';
+    }
+  };
 }
 function songSources(){return `<div class="song-sources">${B('<span class="source-symbol" aria-hidden="true">↑</span><strong>上传歌曲</strong>','upload-song','song-source')}${B('<span class="source-symbol" aria-hidden="true">♫</span><strong>从曲库选择</strong>','song-library','song-source','aria-label="从曲库选择"')}${B('<span class="source-symbol" aria-hidden="true">✧</span><strong>AI 创作新歌</strong>','ai','song-source','aria-label="AI 创作新歌"')}</div>`;}
 async function openSongLibrary(){
@@ -6485,7 +6503,7 @@ async function openSongLibrary(){
   modal('从曲库选择',`<div class="song-list">${choices.map(s=>{const current=chosenSong&&d.song===s.id;return B(`<span class="symbol" aria-hidden="true">♫</span><span class="body"><strong>${E(s.title)}</strong><p>${E(s.desc)}</p></span><span class="song-option-status">${current?'当前使用':'使用这首歌'}</span>`,'song-select',`song-option ${current?'selected':''}`,`data-song="${s.id}" aria-label="${current?'当前使用':'使用'} ${E(s.title)}"`);}).join('')}</div>`,B(chosenSong?'返回更换方式':'返回歌曲准备',chosenSong?'song-sources':'close'));
 }
 function songPreparation(){
-  if(!chosenSong)return `<div class="sectionhead"><h2>为活动准备歌曲</h2></div>${songSources()}<p class="notice">${musicBackend?'可上传 50 MB 以内的音频，也可从曲库选歌或按教学目标创作。':'曲库与 AI 创作均使用演示素材。'}</p>`;
+  if(!chosenSong)return `<div class="sectionhead"><h2>为活动准备歌曲</h2></div>${songSources()}<p class="notice">${musicBackend?'支持 MP3、WMA、WAV、M4A、FLAC、OGG 和 AAC，文件不超过 50 MB。WMA 会自动转为 MP3。':'曲库与 AI 创作均使用演示素材。'}</p>`;
   const generated=!!d.creationConditions;
   const description=d.wholeTrack?`整曲播放 · ${time(M.songDuration(d))}`:d.backendAudio?`${d.lines.length} 行歌词 · ${time(M.songDuration(d))}`:generated?`${d.lines.length} 行歌词 · 样例时长 48 秒`:songChoices.find(s=>s.id===d.song)?.desc||`${d.lines.length} 行歌词 · 演示时长 48 秒`;
   return `<div class="sectionhead"><h2>当前歌曲</h2>${B('更换歌曲','song-sources','small')}</div><div class="current-song"><span class="current-song-symbol" aria-hidden="true">♫</span><div><span class="badge">${generated?(d.backendAudio?'AI 创作':'AI 创作 · 演示'):d.uploadedSong?'上传歌曲':'曲库歌曲'}</span><h3>${E(d.title)}</h3><p>${E(description)}</p></div></div>${creationSummaryCard()}`;

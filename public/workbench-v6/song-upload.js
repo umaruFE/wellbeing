@@ -47,7 +47,8 @@
     if (!file?.size || file.size > 50 * 1024 * 1024) throw Error('请选择 50 MB 以内的歌曲。');
     if (api.offline) throw Error('请在联网工作台上传歌曲。');
     report('正在读取歌曲…');
-    const duration = await readDuration(file, signal);
+    // Browsers may reject WMA even for metadata. Use the server's decoded timeline.
+    const duration = /\.wma$/i.test(file.name) ? 0 : await readDuration(file, signal);
     signal.throwIfAborted();
     report('正在上传原曲…');
     const form = new FormData();
@@ -74,10 +75,40 @@
           };
         }
         if (data?.status !== 'pending') throw Error(data?.message || '歌曲处理已中断，请重试。');
-        const progress = data.processed > 0 ? ' ' + Math.min(99, Math.floor(data.processed / duration * 100)) + '%' : '';
+        const total = data.duration || duration;
+        let progress = '';
+        if (data.processed > 0) {
+          progress = total > 0 ? ' ' + Math.min(99, Math.floor(data.processed / total * 100)) + '%'
+            : ' 已处理 ' + Math.floor(data.processed) + ' 秒';
+        }
         report(data.message + progress);
         await pollDelay(signal);
       }
     } finally { signal.removeEventListener('abort', cancel); }
+  };
+
+  // Optional local fallback if speech recognition yielded no timed lines.
+  // An empty timestamp ends the preceding line before an interlude or outro.
+  window.WBUploadSong.readLrc = async function (file, duration) {
+    if (!file.size || file.size > 256 * 1024) throw Error('请选择 256 KB 以内的 LRC 歌词文件。');
+    const text = await file.text();
+    if (text.includes('\uFFFD')) throw Error('请将歌词另存为 UTF-8 编码的 LRC 文件。');
+    const lyrics = [];
+    let previous = -1;
+    for (const [index, raw] of text.split(/\r?\n/).entries()) {
+      const line = raw.trim();
+      if (!line || /^\[(ti|ar|al|by|length|re|ve):.*\]$/i.test(line)) continue;
+      const mark = /^\[(\d+):([0-5]\d(?:\.\d{1,3})?)\]\s*(.*)$/.exec(line);
+      if (!mark || mark[3].startsWith('[')) throw Error('第 ' + (index + 1) + ' 行请使用 [分:秒.百分秒] 歌词，每行一个时间。');
+      const start = Number(mark[1]) * 60 + Number(mark[2]);
+      if (start <= previous || start > duration || (mark[3] && start === duration)) {
+        throw Error('第 ' + (index + 1) + ' 行时间重复、倒序或超出歌曲时长，请核对歌曲版本。');
+      }
+      if (lyrics.length && lyrics.at(-1).end === duration) lyrics.at(-1).end = start;
+      if (mark[3]) lyrics.push({text:mark[3], start, end:duration});
+      previous = start;
+    }
+    if (!lyrics.length) throw Error('没有读到带时间的歌词，请检查 LRC 文件。');
+    return lyrics;
   };
 })();
