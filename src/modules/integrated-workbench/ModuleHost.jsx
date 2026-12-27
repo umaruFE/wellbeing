@@ -5,6 +5,8 @@ import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import { PageLoading } from '../../components/PageLoading';
+import { AddToPackButton } from '../collections/PackActivity';
+import { packModules } from '../collections/packApi';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   INTEGRATED_MODULES, isModuleResumeMessage, mayOpenModule, moduleAtPath, moduleFromMessage,
@@ -16,6 +18,40 @@ import './ModuleHost.css';
 // Route authorization stays in App. The persistent host is owned by Layout.
 export function IntegratedModuleRoute() {
   return null;
+}
+
+// All six studios use the same personal card markup. Cards are replaced
+// when the teacher filters the library or changes tabs inside the frame.
+function FramePackActions({frames, active}) {
+  const [cards,setCards] = useState([]);
+  useLayoutEffect(()=>{
+    const frame=frames.current[active];
+    if(!frame)return;
+    const selector='article.lh-card[data-work-id]:not(.wb-case-card) .lh-card-actions:not(.wb-case-actions)';
+    function sync(){
+      const targets=frame.contentDocument?.querySelectorAll(selector) || [];
+      setCards(Array.from(targets, actions=>{
+        const card=actions.closest('[data-work-id]');
+        const title=card.querySelector('.lh-card-title, h3, h2')?.textContent.trim();
+        return {actions,workId:card.dataset.workId,title};
+      }));
+    }
+    const observer=new MutationObserver(changes=>{
+      if(changes.some(change=>[...change.addedNodes,...change.removedNodes].some(node=>
+        node.nodeType===1 && (node.matches('.lh-card-actions') || node.querySelector('.lh-card-actions')))))sync();
+    });
+    function observe(){
+      observer.disconnect();
+      if(frame.contentDocument?.body)observer.observe(frame.contentDocument.body,{childList:true,subtree:true});
+      sync();
+    }
+    observe();
+    frame.addEventListener('load',observe);
+    return ()=>{observer.disconnect();frame.removeEventListener('load',observe);};
+  },[frames,active]);
+  return cards.map(({actions,workId,title})=>createPortal(
+    <AddToPackButton moduleId={packModules[active]} studio workId={workId} title={title}/>,actions,workId
+  ));
 }
 
 export function IntegratedModuleHost() {
@@ -296,6 +332,7 @@ export function IntegratedModuleHost() {
 
   return (
     <section className="integrated-workbench" hidden={!active} aria-label={active ? moduleTitle(active) : t('workbench.activities')}>
+      {active && ready && <FramePackActions key={active} active={active} frames={frames}/>}
       {scope && visited.filter(id => mayOpenModule(id, user?.role)).map(id => (
         <dialog open key={id} aria-label={moduleTitle(id)} onCancel={event => { event.preventDefault(); setExpanded(null); }} className={`integrated-module-pane integrated-activity-pane${expanded === id ? ' is-expanded' : ''}`} hidden={active !== id}>
           {toolbar?.id === id && createPortal(

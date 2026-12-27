@@ -25,7 +25,13 @@ const libraryArt = new Map<string, string[]>([
   ['picture-books', ['picture-book', 'speak-role', 'speak-silly', 'speak-energy', 'articles-four', 'yoga-wonder', 'be-three']],
 ]);
 
-function libraryIllustration(moduleId: string, id: string, originalId: unknown) {
+export function libraryIllustration(moduleId: string, id: string, originalId: unknown, game?: string) {
+  if (moduleId === 'spin-speak') {
+    const mode = game || id;
+    if (['tempo','energy','volume'].includes(mode)) return '/workbench-v6/spin-speak-v1/assets/library-covers/' + mode + '-v2.jpg';
+    if (['words','role','flip','silly'].includes(mode)) return '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + mode + '.png';
+    return null;
+  }
   const choices = libraryArt.get(moduleId);
   if (!choices) return null;
   const source = typeof originalId === 'string' ? originalId : '';
@@ -110,13 +116,8 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   const data = moduleId === 'yoga' && raw.state ? { meta: raw.meta, draft: raw.state.draft, settings: raw.state.settings } : raw;
   const title = row.title || data.nameZh || data.title || data.meta?.title || data.meta?.name || '';
   const originalId = scope === 'case' ? id : raw.sourceCaseId || raw.originId || row.template_id;
-  let url = libraryIllustration(moduleId, String(row.id), originalId) || row.cover_url;
-  if (moduleId === 'spin-speak') {
-    const game = raw.game || id;
-    if (['tempo','energy','volume'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/library-covers/' + game + '-v2.jpg';
-    if (['words','role','flip','silly'].includes(game)) url = '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + game + '.png';
-    if (scope === 'case' && raw.game && raw.game !== id) url = null;
-  }
+  let url = libraryIllustration(moduleId, String(row.id), originalId, raw.game) || row.cover_url;
+  if (moduleId === 'spin-speak' && scope === 'case' && raw.game && raw.game !== id) url = null;
   const overview = moduleId === 'courses' ? getCourseOverview(row) : {};
   if (moduleId === 'courses') {
     const stored = getCourseData(row);

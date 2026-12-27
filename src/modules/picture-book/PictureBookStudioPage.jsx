@@ -1,6 +1,7 @@
 import { PictureBookArtwork } from './PictureBookArtwork';
 import { defaultIllustration, illustratedPage, illustrationPrompt, illustrationPosition, pageEnglish, pageTextPosition, textPositions } from './illustrationPrompt.mjs';
 import ActivityCover from '../../components/ActivityCover';
+import { AddToPackButton } from '../collections/PackActivity';
 import { ContentTabPanel, ContentTabs, CreateButton, FilterChip, LibrarySearch, MetadataTag } from '../../components/LibraryControls';
 import { AuthoringSteps } from '../../components/AuthoringSteps';
 import React from 'react';
@@ -888,6 +889,7 @@ function PictureBookListView({ addedId, adding, books, cases, activeTab, onTabCh
                         <button type="button" data-wb-button="danger" data-wb-icon="" onClick={() => onDelete(book.id)} aria-label={`${t('common.delete')} ${title}`} title={t('common.delete')}><Trash2 size={16} aria-hidden="true" /></button>
                       </>}
                     </div>
+                    {!isCases && <AddToPackButton moduleId="picture-books" workId={book.id} title={title}/>}
                   </div>
                 </article>
               );

@@ -3,13 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Check, Copy, Package, Play, Plus, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
+import { PackCover } from './PackActivity';
+import { packEndpoint as endpoint, savePack as send } from './packApi';
 import { gameModules, getLibraryWorks, getCreativeWorks } from '../creative-workshop/workshopStorage';
 import { INTEGRATED_MODULES } from '../integrated-workbench/bridge.mjs';
 import { PictureBookPresentation } from '../picture-book/PictureBookPresentation';
 import '../picture-book/PictureBookStudioPage.css';
 import './collections.css';
 
-const endpoint='/api/activity-packs';
 const modules = {
   'picture-books':{title:'艺术表达',path:'/picture-books'},
   'song-writing':INTEGRATED_MODULES.song, 'music-star-quest':INTEGRATED_MODULES.music,
@@ -17,7 +18,6 @@ const modules = {
   doodle:INTEGRATED_MODULES.doodle, 'move-match':INTEGRATED_MODULES['move-match'],
 };
 const key = item => item.moduleId+':'+item.id;
-const send = body => api.request(endpoint,{method:'POST',body:JSON.stringify(body)});
 
 function PackedLesson({lesson,close}) {
   const player=useRef(null);
@@ -62,6 +62,7 @@ function PublishedPack({share}) {
     <h1>{edition?.title || error || '正在打开活动包…'}</h1>
     {edition?.lessons.map((lesson,i)=><article className="collection-row" key={i}>
       <span className="collection-number">{i+1}</span>
+      <PackCover item={lesson}/>
       <div className="collection-title"><small>{modules[lesson.moduleId].title}</small><strong>{lesson.title}</strong></div>
       <button data-wb-button="primary" onClick={()=>setPlaying(lesson)}><Play size={16}/> 开始活动</button>
     </article>)}
@@ -85,7 +86,7 @@ function PackEditor({pack,close,saved}){
     Promise.allSettled([getCreativeWorks(),...sources.map(getLibraryWorks)]).then(results=>{
       if(!active)return;
       const found=results.flatMap(result=>result.status==='fulfilled'?result.value:[]).filter(item=>Object.hasOwn(modules,item.moduleId))
-        .map(item=>({...item,id:String(item.activityId??item.id)}));
+        .map(item=>({moduleId:item.moduleId,id:String(item.activityId??item.id),title:item.title||'未命名活动',canTeach:item.canTeach}));
       setWorks(found);
       if(results.some(result=>result.status==='rejected'))setError('部分活动未能加载，稍后可重新打开活动包。');
       setLoading(false);
@@ -141,6 +142,7 @@ function PackEditor({pack,close,saved}){
           return <button className="collection-row" key={key(item)} aria-pressed={checked}
             onClick={()=>setSelected(checked?items.filter(row=>key(row)!==key(item)):[...items,item])}>
             <span className="collection-number">{checked?<Check size={18}/>:<Plus size={18}/>}</span>
+            <PackCover item={item}/>
             <span className="collection-title"><strong>{item.title}</strong><small>{modules[item.moduleId].title} · {item.canTeach?'可授课':'草稿'}</small></span>
           </button>;
         })}
@@ -151,11 +153,14 @@ function PackEditor({pack,close,saved}){
         {!items.length&&<p>选择一个或多个英语+融合活动，再调整授课顺序。</p>}
         {items.map((item,i)=><div key={key(item)} className="collection-row">
           <span className="collection-number">{i+1}</span>
+          <PackCover item={item}/>
           <div className="collection-title"><strong>{item.title}</strong><small>{modules[item.moduleId].title}
             {!loading&&!item.canTeach&&<Link to={modules[item.moduleId].path+'?work='+encodeURIComponent(item.id)} target="_blank"> · 去完成授课版 ↗</Link>}</small></div>
+          <div className="pack-order-controls">
           <button aria-label="上移" disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={16}/></button>
           <button aria-label="下移" disabled={i===items.length-1} onClick={()=>move(i,1)}><ArrowDown size={16}/></button>
           <button aria-label="移除" onClick={()=>setSelected(items.filter((_,n)=>i!==n))}><X size={16}/></button>
+          </div>
         </div>)}
         <p>{unfinished.length&&!loading?'含未完成的活动，可以先保存草稿。':'发布后，拿到链接的已登录用户可以按顺序开展活动。'}{pack.shareId?'保存草稿会保留当前发布版，重新发布将替换链接。':''}</p>
       </section>
@@ -205,9 +210,9 @@ export function ActivityPacks(){
       {notice&&<p role="status">{notice}</p>}{error&&<p className="wb-notice warning" role="alert">{error}</p>}
       {!packs&&!error&&<p>正在读取活动包…</p>}
       {packs?.length===0&&<div className="collection-empty"><Package size={42}/><h2>把几项活动排成一节课</h2><p>从“我制作的”中选择活动，排好顺序后发布并分享。</p></div>}
-      {packs?.map(pack=><article className="collection-row" key={pack.id}>
-        <div className="collection-title"><small>{pack.shareId?'已发布':'草稿'} · {pack.items.length} 个活动</small><strong>{pack.title}</strong>
-          <small>{pack.items.map(i=>i.title).join(' → ')}</small></div>
+      {packs?.map(pack=><article className="collection-row pack-summary" key={pack.id}>
+        <div className="pack-summary-header">
+        <div className="collection-title"><small>{pack.shareId?'已发布':'草稿'} · {pack.items.length} 个活动</small><strong>{pack.title}</strong></div>
         <div className="collection-actions">
           {pack.shareId&&<><Link data-wb-button="primary" to={'?share='+pack.shareId}>打开发布版</Link>
             <button data-wb-button="secondary" onClick={()=>operate(pack,'copy')}><Copy size={15}/>复制链接</button>
@@ -215,6 +220,13 @@ export function ActivityPacks(){
           <button data-wb-button="secondary" onClick={()=>edit(pack)}>编辑</button>
           <button onClick={()=>operate(pack,'delete')}>删除</button>
         </div>
+        </div>
+        <ol className="pack-sequence" aria-label="活动顺序">
+          {pack.items.map((item,i)=><li key={key(item)} title={item.title}>
+            <PackCover item={item}/><span className="pack-step">{i+1}</span>
+            <strong>{item.title}</strong>
+          </li>)}
+        </ol>
       </article>)}
     </>}
   </main>;

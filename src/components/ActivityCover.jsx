@@ -15,7 +15,7 @@ async function request(path, {method = 'GET', body, signal}) {
   return result;
 }
 
-export default function ActivityCover({module: moduleId, workId, scope = 'work', title, imageUrl, className = '', style, children, interactive = true}) {
+export default function ActivityCover({module: moduleId, workId, scope = 'work', title, imageUrl, className = '', style, children, interactive = true, renderOverlay}) {
   const { t } = useTranslation();
   const host = useRef(null);
   const [result, setResult] = useState(null);
@@ -45,6 +45,7 @@ export default function ActivityCover({module: moduleId, workId, scope = 'work',
   return <span ref={host} className={'activity-cover ' + className} style={style} data-cover-status={state?.status}>
     {children || <ImageIcon size={28} aria-hidden="true" />}
     {src && <img className="activity-cover-image" src={src} alt={title || ''} loading="lazy" onError={() => setBroken(src)} />}
+    {renderOverlay?.(src)}
     {interactive && state?.status === 'failed' && !src && <button type="button" className="activity-cover-retry" onClick={event => {
       event.stopPropagation(); event.preventDefault(); setAttempt(count => count + 1);
     }}>{t('workbench.retryCover')}</button>}

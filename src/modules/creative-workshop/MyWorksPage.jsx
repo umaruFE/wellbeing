@@ -1,4 +1,6 @@
 import ActivityCover from '../../components/ActivityCover';
+import { AddToPackButton } from '../collections/PackActivity';
+import { packModules } from '../collections/packApi';
 import { ContentTabPanel, ContentTabs, LibrarySearch, MetadataTag, StatusFilters } from '../../components/LibraryControls';
 import { useTranslation } from 'react-i18next';
 import { Modal } from 'antd';
@@ -14,6 +16,7 @@ import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
 const illustratedActivities = new Set(['song-writing', 'music-star-quest', 'interactive-yoga', 'move-match', 'doodle', 'picture-books']);
+const packable = new Set([...Object.values(packModules), 'picture-books']);
 const workRoutes = {
   'spin-speak': ['/workshop/spin-speak', 'sidebar.spinSpeak'],
   doodle: ['/workshop/doodle', 'sidebar.doodleGame'],
@@ -176,6 +179,7 @@ export const MyWorksPage = () => {
                     ) : null}
                     {work.canDelete && <button type="button" data-wb-button="danger" data-wb-size="sm" data-wb-icon aria-haspopup="dialog" aria-label={`${t('common.delete')} ${work.title}`} onClick={() => { setDeleteError(''); setDeleteWork(work); }}><Trash2 size={16} aria-hidden="true" /></button>}
                   </footer>
+                  {packable.has(work.moduleId) && <AddToPackButton moduleId={work.moduleId} workId={work.activityId ?? work.id} title={work.title}/>}
                 </article>
               );
             })}

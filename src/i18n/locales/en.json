@@ -1,4 +1,20 @@
 {
+  "packPicker": {
+    "add": "Add to pack",
+    "confirm": "Add to pack",
+    "select": "Choose an activity pack",
+    "loading": "Loading activity packs…",
+    "published": "Published · {{count}} activities",
+    "draft": "Draft · {{count}} activities",
+    "included": "Already added",
+    "full": "Full",
+    "draftOnly": "This updates the draft. Publish again to update the shared version.",
+    "new": "New activity pack",
+    "name": "Enter a pack name",
+    "createAndAdd": "Create and add",
+    "added": "Added to the draft of “{{title}}”",
+    "loadFailed": "Could not load activity packs. Please try again."
+  },
   "common": {
     "actions": "Actions",
     "play": "Play",

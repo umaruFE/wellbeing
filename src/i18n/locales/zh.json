@@ -1,4 +1,20 @@
 {
+  "packPicker": {
+    "add": "加入活动包",
+    "confirm": "确认加入",
+    "select": "选择活动包",
+    "loading": "正在读取活动包…",
+    "published": "已发布 · {{count}} 个活动",
+    "draft": "草稿 · {{count}} 个活动",
+    "included": "已加入",
+    "full": "已满",
+    "draftOnly": "将加入活动包草稿。重新发布后，分享内容才会更新。",
+    "new": "新建活动包",
+    "name": "输入活动包名称",
+    "createAndAdd": "新建并加入",
+    "added": "已加入「{{title}}」的草稿",
+    "loadFailed": "无法读取活动包，请重试。"
+  },
   "common": {
     "actions": "操作",
     "play": "播放",

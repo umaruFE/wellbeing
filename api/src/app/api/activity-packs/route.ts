@@ -3,14 +3,33 @@ import type { PoolClient } from 'pg';
 import { collection, json, fail, uuid } from '@/lib/teacher-collections';
 import { publishedCase } from '@/lib/workbench-cases';
 import { bookTextPosition } from '@/lib/picture-book-lettering';
+import { libraryIllustration } from '@/lib/activity-cover-source';
 
 const moduleIds = new Map([
   ['song-writing','song'],['music-star-quest','music'],['interactive-yoga','yoga'],
   ['spin-speak','spin-speak'],['move-match','move-match'],['doodle','doodle'],['picture-books','picture-books'],
 ]);
 
-// Library links use database row IDs for the three legacy studios, and
-// account-scoped activity IDs for the three game workspaces.
+// The older editors render local identifiers. Resolve them in the current
+// account before comparing with the database IDs stored in packs.
+async function studioWorkId(client: PoolClient, userId: string, moduleId: string, localId: string) {
+  if (moduleId === 'song-writing') {
+    const result = await client.query(`SELECT id FROM song_writing_works WHERE user_id=$1
+      AND COALESCE(NULLIF(work_data#>>'{workbench,id}',''),'server-song-'||id::text)=$2`, [userId,localId]);
+    return result.rowCount === 1 ? String(result.rows[0].id) : null;
+  }
+  if (moduleId === 'music-star-quest' || moduleId === 'interactive-yoga') {
+    const result = await client.query(`SELECT id FROM creative_works WHERE user_id=$1 AND module_id=$2
+      AND (parameters->>'workbenchMusicCandidate') IS DISTINCT FROM 'true'
+      AND CASE WHEN module_id='music-star-quest'
+        THEN COALESCE(NULLIF(parameters#>>'{workbench,activityId}',''),'server-music-'||id::text)
+        ELSE COALESCE(NULLIF(parameters#>>'{workbenchYoga,id}',''),'creative-yoga-'||id::text)
+      END=$3`, [userId,moduleId,localId]);
+    return result.rowCount === 1 ? String(result.rows[0].id) : null;
+  }
+  return localId;
+}
+
 async function readSource(client:PoolClient,userId:string, moduleId:string,id:string) {
   const key=moduleIds.get(moduleId);
   if(!key)return null;
@@ -27,35 +46,39 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
       const placement=textPosition?{textPosition}:{};
       return image||text?[{image,text,...lettering,...placement}]:[];
     });
-    return {title,payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};
+    return {title,coverUrl:libraryIllustration(key,id,book?.sourceCaseId||book?.originId),
+      payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};
   }
-  let work;
+  let row;
   if (key==='song'){
-    work=(await client.query("SELECT work_data->'workbench' AS work FROM song_writing_works WHERE user_id=$1 AND id::text=$2",[userId,id])).rows[0]?.work;
+    row=(await client.query("SELECT title,work_data->'workbench' AS work FROM song_writing_works WHERE user_id=$1 AND id::text=$2",[userId,id])).rows[0];
   } else if(key==='music'||key==='yoga'){
-    work=(await client.query(`SELECT parameters->$4::text AS work FROM creative_works WHERE user_id=$1 AND id::text=$2
+    row=(await client.query(`SELECT title,parameters->$4::text AS work FROM creative_works WHERE user_id=$1 AND id::text=$2
       AND module_id=$3 AND (parameters->>'workbenchMusicCandidate') IS DISTINCT FROM 'true'`,
-      [userId,id,moduleId,key==='music'?'workbench':'workbenchYoga'])).rows[0]?.work;
+      [userId,id,moduleId,key==='music'?'workbench':'workbenchYoga'])).rows[0];
   } else {
-    work=(await client.query(`SELECT entry AS work FROM workbench_activities a JOIN users u ON u.id=a.user_id
+    row=(await client.query(`SELECT entry AS work FROM workbench_activities a JOIN users u ON u.id=a.user_id
       CROSS JOIN LATERAL jsonb_array_elements(
         CASE WHEN a.module_id='spin-speak' THEN jsonb_build_array(a.snapshot->'draft') ELSE '[]'::jsonb END ||
         COALESCE(a.snapshot->$4::text,'[]'::jsonb)
       ) WITH ORDINALITY AS t(entry,ord)
       WHERE a.user_id=$1 AND a.module_id=$3 AND a.organization_key=COALESCE(u.organization_id::text,'')
-        AND entry->>'id'=$2 ORDER BY ord LIMIT 1`,[userId,id,moduleId,key==='move-match'?'activities':'items'])).rows[0]?.work;
+        AND entry->>'id'=$2 ORDER BY ord LIMIT 1`,[userId,id,moduleId,key==='move-match'?'activities':'items'])).rows[0];
   }
-  if(!work)return null;
+  if(!row)return null;
+  const work=row.work || {};
+  const title=work.activityName||work.title||work.displayTitle||work.draft?.lesson?.title||work.state?.draft?.title||row.title;
+  const coverUrl=libraryIllustration(key,id,work.sourceCaseId||work.originId||work.templateId,work.game);
   // A legacy draft may have a published version from a now hidden music activity.
   // Do not publish a lesson the current studio cannot launch.
   if (key==='music') {
     const music=work._publication?.draft || work;
     const supportsMover=music.selectedStages?.length ? music.selectedStages.includes('mover')
       : music.mode==='full'||!music.stage||music.stage==='mover';
-    if (!supportsMover) return {title:work.activityName||work.title,payload:null};
+    if (!supportsMover) return {title,coverUrl,payload:null};
   }
   const payload=publishedCase(key,randomUUID(),work);
-  return {title:work.activityName||work.title||work.displayTitle||work.draft?.lesson?.title||work.state?.draft?.title,payload};
+  return {title,coverUrl,payload};
 }
 
 const handle=collection('pack',async(request,client,user)=>{
@@ -64,11 +87,28 @@ const handle=collection('pack',async(request,client,user)=>{
     if(share!==null){
       if(!uuid(share))return fail('活动包链接无效。');
       const row=(await client.query("SELECT edition FROM teacher_collections WHERE kind='pack' AND share_id=$1",[share])).rows[0];
-      return row?.edition ? json(row.edition) : fail('活动包不存在或已撤回。',404);
+      if (!row?.edition) return fail('活动包不存在或已撤回。',404);
+      // Old shares predate cover snapshots. Never look up the author's private
+      // drafts using the viewer's account or expose the original work IDs.
+      for (const lesson of row.edition.lessons) {
+        const payload=lesson.payload;
+        lesson.coverUrl ||= libraryIllustration(moduleIds.get(lesson.moduleId) || '',payload.id || lesson.title,
+          payload.draft?.originId || payload.draft?.sourceCaseId || payload.sourceCaseId, payload.game);
+      }
+      return json(row.edition);
+    }
+    const studio=request.nextUrl.searchParams.get('studio');
+    let workId;
+    if (studio) {
+      const localId=request.nextUrl.searchParams.get('workId');
+      if (!moduleIds.has(studio) || !localId || localId.length>160) return fail('活动编号无效。');
+      if (user.role==='viewer' && studio==='song-writing') return fail('当前角色无法使用这个活动。',403);
+      workId=await studioWorkId(client,user.id,studio,localId);
+      if (!workId) return fail('尚未找到已同步的活动，请保存活动后重试。',409);
     }
     const rows=await client.query(`SELECT id,title,content AS items,share_id AS "shareId",updated_at FROM teacher_collections
       WHERE owner_id=$1 AND kind='pack' ORDER BY updated_at DESC`,[user.id]);
-    return json(rows.rows);
+    return json(studio ? {packs:rows.rows,workId} : rows.rows);
   }
   const body=await request.json().catch(()=>null);
   if(!body || (body.id!=null&&!uuid(body.id)))return fail('活动包编号无效。');
@@ -76,8 +116,11 @@ const handle=collection('pack',async(request,client,user)=>{
     const result=await client.query("UPDATE teacher_collections SET share_id=NULL,edition=NULL,updated_at=now() WHERE kind='pack' AND owner_id=$1 AND id=$2",[user.id,body.id]);
     return result.rowCount?json(true):fail('找不到活动包。',404);
   }
+  const append=body.action==='append';
   const title=String(body.title||'').trim();
-  if(!title||title.length>120||!Array.isArray(body.items)||!body.items.length||body.items.length>100)return fail('请填写包名并选择 1 至 100 个活动。');
+  if (append) {
+    if(!body.id || !Array.isArray(body.items) || body.items.length!==1) return fail('请选择一个活动和目标活动包。');
+  } else if(!title||title.length>120||!Array.isArray(body.items)||!body.items.length||body.items.length>100)return fail('请填写包名并选择 1 至 100 个活动。');
   const publish=body.action==='publish';
   const seen=new Set(),items=[],lessons=[];
   for(const ref of body.items){
@@ -88,12 +131,27 @@ const handle=collection('pack',async(request,client,user)=>{
     const source=await readSource(client,user.id,moduleId,id);
     if(!source)return fail('有活动已删除或无法访问，请重新选择。',409);
     const name=source.title||'未命名活动';
-    items.push({moduleId,id,title:name});
+    items.push({moduleId,id,title:name,coverUrl:source.coverUrl});
     if(publish){
       if(!source.payload)return fail('请先完成「'+name+'」的授课版。',409);
       const payload=source.payload as any;
-      lessons.push({moduleId,title:payload.title||payload.meta?.name||payload.meta?.title||name,payload});
+      const coverUrl=moduleId==='spin-speak' ? libraryIllustration(moduleId,id,null,payload.game) : source.coverUrl;
+      lessons.push({moduleId,title:payload.title||payload.meta?.name||payload.meta?.title||name,coverUrl,payload});
     }
+  }
+  if(append){
+    // Lock only the destination. Concurrent additions keep their order and
+    // never replace a publication, its link, or another teacher's changes.
+    const pack=(await client.query(`SELECT title,content FROM teacher_collections
+      WHERE owner_id=$1 AND id=$2 AND kind='pack' FOR UPDATE`,[user.id,body.id])).rows[0];
+    if(!pack)return fail('找不到活动包，请重新选择。',404);
+    const item=items[0];
+    if(pack.content.some((ref:{moduleId:string,id:string})=>ref.moduleId===item.moduleId&&String(ref.id)===item.id))
+      return fail('该活动已在此活动包中。',409);
+    if(pack.content.length>=100)return fail('活动包已满，最多可添加 100 个活动。',409);
+    await client.query(`UPDATE teacher_collections SET content=content || $3::jsonb,updated_at=now()
+      WHERE owner_id=$1 AND id=$2 AND kind='pack'`,[user.id,body.id,JSON.stringify(items)]);
+    return json({id:body.id,title:pack.title});
   }
   const values=[body.id||randomUUID(),user.id,title,JSON.stringify(items),publish?randomUUID():null,publish?JSON.stringify({title,lessons}):null];
   const result=await client.query(`INSERT INTO teacher_collections(id,owner_id,kind,title,content,share_id,edition)
