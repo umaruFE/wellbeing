@@ -225,9 +225,7 @@
   if (!offline && window.customElements && !window.customElements.get('wb-activity-cover')) {
     class ActivityCover extends HTMLElement {
       cacheKey() {
-        const moduleId = this.dataset.module || '';
-        const key = `${moduleId}:${this.dataset.wbCoverKind || 'work'}:${this.dataset.wbCoverId || ''}`;
-        return moduleId === 'spin-speak' ? key : 'illustrations-v1:' + key;
+        return `${this.dataset.module || ''}:${this.dataset.wbCoverKind || 'work'}:${this.dataset.wbCoverId || ''}`;
       }
       connectedCallback() {
         if (this.observer || this.controller) return;

@@ -13,16 +13,12 @@ export function coverModule(value: unknown) {
   return workbench.has(moduleId) || planningModules.has(moduleId) || ['picture-books','courses','teaching-audio','teaching-video'].includes(moduleId) ? moduleId : null;
 }
 
-// Library thumbnails are independent from the teacher's own art and page images.
-// Use the same curated set for cases and works. Keep the order stable so edits,
-// different devices and cache evictions cannot change a work's illustration.
-const libraryArt = new Map<string, string[]>([
-  ['song', ['song-animals', 'song-feelings', 'speak-tempo', 'music-sunny-journey', 'speak-default']],
-  ['music', ['music-sunny-move', 'music-sunny-journey', 'music-space-journey', 'speak-words', 'speak-tempo']],
-  ['yoga', ['yoga-wonder', 'yoga-ocean', 'yoga-forest']],
-  ['move-match', ['articles-four', 'articles-two', 'be-three', 'move-default', 'speak-flip', 'speak-words']],
-  ['doodle', ['doodle-animals', 'doodle-food', 'doodle-everyday']],
-  ['picture-books', ['picture-book', 'speak-role', 'speak-silly', 'speak-energy', 'articles-four', 'yoga-wonder', 'be-three']],
+// Only built-in activities and copies of those cases have a bundled cover.
+// Custom work uses its own saved artwork, shared by the studio and pack picker.
+const builtInCovers = new Map([
+  ['song', ['animals','feelings']],
+  ['music', ['sunny-move','sunny-journey','space-journey']],
+  ['doodle', ['animals','food','everyday']],
 ]);
 
 export function libraryIllustration(moduleId: string, id: string, originalId: unknown, game?: string) {
@@ -32,16 +28,12 @@ export function libraryIllustration(moduleId: string, id: string, originalId: un
     if (['words','role','flip','silly'].includes(mode)) return '/workbench-v6/spin-speak-v1/assets/scenes-v7/' + mode + '.png';
     return null;
   }
-  const choices = libraryArt.get(moduleId);
-  if (!choices) return null;
-  const source = typeof originalId === 'string' ? originalId : '';
-  const native = moduleId === 'move-match' ? source : moduleId + '-' + source;
-  if (choices.includes(native)) return '/activity-covers/' + native + '.webp';
-  // Published custom cases and their copies share the same persistent case ID.
-  const seed = source.startsWith('work-') ? source : id;
-  let index = 0;
-  for (const ch of seed) index = (Math.imul(index, 31) + ch.charCodeAt(0)) >>> 0;
-  return '/activity-covers/' + choices[index % choices.length] + '.webp';
+  if (typeof originalId !== 'string') return null;
+  if (moduleId === 'move-match' && ['articles-four','articles-two','be-three'].includes(originalId)) {
+    return '/workbench-v6/move-match-v1/covers/' + originalId + '.webp';
+  }
+  return builtInCovers.get(moduleId)?.includes(originalId)
+    ? '/activity-covers/' + moduleId + '-' + originalId + '.webp' : null;
 }
 
 // Only teaching content enters a prompt. Never include stored account data, file URLs,
@@ -102,8 +94,7 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
     values.push(moduleId);
   } else {
     const studio = moduleId === 'music' ? 'music-star-quest' : moduleId === 'yoga' ? 'interactive-yoga' : moduleId;
-    sql = `SELECT id,title,CASE WHEN module_id='interactive-yoga' THEN parameters#>>'{workbenchYoga,sourceCaseId}' END AS template_id,
-      CASE WHEN module_id='music-star-quest' THEN COALESCE(parameters#>'{workbench,draft}',parameters->'workbench',parameters)
+    sql = `SELECT id,title,CASE WHEN module_id='music-star-quest' THEN COALESCE(parameters#>'{workbench,draft}',parameters->'workbench',parameters)
       WHEN module_id='interactive-yoga' THEN COALESCE(parameters#>'{workbenchYoga,state,draft}',parameters#>'{workbenchYoga,state,settings}',parameters)
       ELSE parameters END AS data FROM creative_works WHERE user_id=$2 AND module_id=$3
       AND (id::text=$1 OR parameters#>>'{workbench,activityId}'=$1 OR parameters#>>'{workbenchYoga,id}'=$1)
@@ -118,6 +109,9 @@ export async function coverSource(moduleId: string, scope: CoverScope, id: strin
   const originalId = scope === 'case' ? id : raw.sourceCaseId || raw.originId || row.template_id;
   let url = libraryIllustration(moduleId, String(row.id), originalId, raw.game) || row.cover_url;
   if (moduleId === 'spin-speak' && scope === 'case' && raw.game && raw.game !== id) url = null;
+  // Some older books stored a copy of the first page as cover_url. Keep it
+  // as the page preview while looking up the book's own generated cover.
+  if (moduleId === 'picture-books' && Array.isArray(data.pages) && data.pages.some((p: any) => p?.imageUrl === url || p?.img === url)) url = null;
   const overview = moduleId === 'courses' ? getCourseOverview(row) : {};
   if (moduleId === 'courses') {
     const stored = getCourseData(row);

@@ -26,11 +26,12 @@ export function PackCover({item}) {
   const defaultImage = moduleId === 'spin-speak'
     ? '/workbench-v6/spin-speak-v1/assets/library-covers/tempo-v2.jpg'
     : '/activity-covers/' + fallback[moduleId] + '.webp';
-  // Published lessons have their own image and no private work ID. Older
-  // drafts and the picker resolve the same covers as the original studio.
-  return <ActivityCover module={moduleId} workId={id} title={title} interactive={false}
-    className="pack-cover" imageUrl={item.coverUrl} renderOverlay={moduleId==='spin-speak' ? speakingProp : undefined}>
-    <img src={defaultImage} alt="" loading="lazy" />
+  // Drafts can contain an old stock illustration. Prefer the original artwork
+  // when available, without starting generation just by opening a pack.
+  const stock = id && moduleId !== 'spin-speak' && item.coverUrl?.startsWith('/activity-covers/');
+  return <ActivityCover module={moduleId} workId={id} title={title} interactive={false} create={false}
+    className="pack-cover" imageUrl={stock ? undefined : item.coverUrl} renderOverlay={moduleId==='spin-speak' ? speakingProp : undefined}>
+    <img src={stock ? item.coverUrl : defaultImage} alt="" loading="lazy" />
   </ActivityCover>;
 }
 

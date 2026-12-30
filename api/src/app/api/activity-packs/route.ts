@@ -10,6 +10,28 @@ const moduleIds = new Map([
   ['spin-speak','spin-speak'],['move-match','move-match'],['doodle','doodle'],['picture-books','picture-books'],
 ]);
 
+function imageUrl(value: unknown) {
+  return typeof value === 'string' && /^(https?:\/\/|\/(?!\/))/.test(value) ? value : null;
+}
+
+// Only packs need a thumbnail even for unfinished work. Never save a
+// placeholder back to the activity or use it as a library cover.
+function packThumbnail(key: string, payload: any) {
+  switch (key) {
+    case 'picture-books':
+      return imageUrl(payload?.pages?.find((page:any)=>page?.image)?.image) || '/activity-covers/picture-book.webp';
+    case 'yoga':
+      return imageUrl(payload?.state?.draft?.pages?.[0]?.backgroundUrl) || '/activity-covers/yoga-forest.webp';
+    case 'move-match':
+      return imageUrl(payload?.items?.find((item:any)=>item?.imageUrl)?.imageUrl) || '/activity-covers/move-default.webp';
+    case 'doodle':
+      return imageUrl(payload?.words?.find((item:any)=>item?.imageUrl)?.imageUrl) || '/activity-covers/doodle-animals.webp';
+    case 'song': return '/activity-covers/song-feelings.webp';
+    case 'music': return '/activity-covers/music-sunny-move.webp';
+    default: return null;
+  }
+}
+
 // The older editors render local identifiers. Resolve them in the current
 // account before comparing with the database IDs stored in packs.
 async function studioWorkId(client: PoolClient, userId: string, moduleId: string, localId: string) {
@@ -34,7 +56,7 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
   const key=moduleIds.get(moduleId);
   if(!key)return null;
   if(key==='picture-books'){
-    const {rows}=await client.query(`SELECT title,book_data FROM picture_books WHERE user_id=$1 AND id::text=$2
+    const {rows}=await client.query(`SELECT title,cover_url,book_data FROM picture_books WHERE user_id=$1 AND id::text=$2
       AND NOT (COALESCE(book_data,'{}'::jsonb) ? '_caseSourceId')`,[userId,id]);
     if(!rows.length)return null;
     const {title,book_data:book}=rows[0];
@@ -46,12 +68,12 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
       const placement=textPosition?{textPosition}:{};
       return image||text?[{image,text,...lettering,...placement}]:[];
     });
-    return {title,coverUrl:libraryIllustration(key,id,book?.sourceCaseId||book?.originId),
+    return {title,coverUrl:imageUrl(rows[0].cover_url),
       payload:pages.length?{pages,music:book?.backgroundMusic?.url?{url:book.backgroundMusic.url}:null}:null};
   }
   let row;
   if (key==='song'){
-    row=(await client.query("SELECT title,work_data->'workbench' AS work FROM song_writing_works WHERE user_id=$1 AND id::text=$2",[userId,id])).rows[0];
+    row=(await client.query("SELECT title,cover_url,work_data->'workbench' AS work FROM song_writing_works WHERE user_id=$1 AND id::text=$2",[userId,id])).rows[0];
   } else if(key==='music'||key==='yoga'){
     row=(await client.query(`SELECT title,parameters->$4::text AS work FROM creative_works WHERE user_id=$1 AND id::text=$2
       AND module_id=$3 AND (parameters->>'workbenchMusicCandidate') IS DISTINCT FROM 'true'`,
@@ -68,7 +90,8 @@ async function readSource(client:PoolClient,userId:string, moduleId:string,id:st
   if(!row)return null;
   const work=row.work || {};
   const title=work.activityName||work.title||work.displayTitle||work.draft?.lesson?.title||work.state?.draft?.title||row.title;
-  const coverUrl=libraryIllustration(key,id,work.sourceCaseId||work.originId||work.templateId,work.game);
+  const coverUrl=libraryIllustration(key,id,work.draft?.sourceCaseId||work.draft?.originId||work.sourceCaseId||work.originId||work.templateId,work.game)
+    || imageUrl(row.cover_url);
   // A legacy draft may have a published version from a now hidden music activity.
   // Do not publish a lesson the current studio cannot launch.
   if (key==='music') {
@@ -92,8 +115,9 @@ const handle=collection('pack',async(request,client,user)=>{
       // drafts using the viewer's account or expose the original work IDs.
       for (const lesson of row.edition.lessons) {
         const payload=lesson.payload;
-        lesson.coverUrl ||= libraryIllustration(moduleIds.get(lesson.moduleId) || '',payload.id || lesson.title,
-          payload.draft?.originId || payload.draft?.sourceCaseId || payload.sourceCaseId, payload.game);
+        const key=moduleIds.get(lesson.moduleId) || '';
+        lesson.coverUrl ||= libraryIllustration(key,payload.id || lesson.title,
+          payload.draft?.originId || payload.draft?.sourceCaseId || payload.sourceCaseId, payload.game) || packThumbnail(key,payload);
       }
       return json(row.edition);
     }
@@ -131,11 +155,13 @@ const handle=collection('pack',async(request,client,user)=>{
     const source=await readSource(client,user.id,moduleId,id);
     if(!source)return fail('有活动已删除或无法访问，请重新选择。',409);
     const name=source.title||'未命名活动';
-    items.push({moduleId,id,title:name,coverUrl:source.coverUrl});
+    const key=moduleIds.get(moduleId)!;
+    const thumbnail=source.coverUrl || packThumbnail(key,source.payload);
+    items.push({moduleId,id,title:name,coverUrl:thumbnail});
     if(publish){
       if(!source.payload)return fail('请先完成「'+name+'」的授课版。',409);
       const payload=source.payload as any;
-      const coverUrl=moduleId==='spin-speak' ? libraryIllustration(moduleId,id,null,payload.game) : source.coverUrl;
+      const coverUrl=moduleId==='spin-speak' ? libraryIllustration(moduleId,id,null,payload.game) : thumbnail;
       lessons.push({moduleId,title:payload.title||payload.meta?.name||payload.meta?.title||name,coverUrl,payload});
     }
   }

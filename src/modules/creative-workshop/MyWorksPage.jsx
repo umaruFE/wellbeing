@@ -15,7 +15,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { WorkshopTeaching } from './WorkshopTeaching';
 import './creativeWorkshop.css';
 
-const illustratedActivities = new Set(['song-writing', 'music-star-quest', 'interactive-yoga', 'move-match', 'doodle', 'picture-books']);
 const packable = new Set([...Object.values(packModules), 'picture-books']);
 const workRoutes = {
   'spin-speak': ['/workshop/spin-speak', 'sidebar.spinSpeak'],
@@ -147,8 +146,7 @@ export const MyWorksPage = () => {
               const [path, , openLabel = 'pictureBook.continuePreparing'] = workRoutes[work.moduleId] || [];
               const target = path && `${path}?work=${encodeURIComponent(work.activityId ?? work.id)}`;
               const isMediaWork = ['teaching-audio', 'teaching-video'].includes(work.moduleId);
-              const mediaCover = illustratedActivities.has(work.moduleId)
-                ? undefined : work.result?.thumbnail_url || work.result?.thumbnailUrl || work.coverUrl;
+              const mediaCover = work.result?.thumbnail_url || work.result?.thumbnailUrl || work.coverUrl;
               const isActivity = isMediaWork || Boolean(WORKSHOP_MODULES[work.moduleId] || (path && openLabel !== 'journey.openAsset'));
               const created = work.createdAt ? new Date(work.createdAt) : null;
               return (

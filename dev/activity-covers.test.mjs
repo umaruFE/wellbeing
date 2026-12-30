@@ -17,6 +17,18 @@ test('reopening an existing cover only reads the saved result', async () => {
   assert.deepEqual(updates, [ready]);
 });
 
+test('browsing a pack does not submit missing covers for generation', async () => {
+  const updates = [];
+  await watchActivityCover(ref, state => updates.push(state.status), {
+    signal:new AbortController().signal, create:false,
+    request:async (_url, options) => {
+      assert.notEqual(options.method, 'POST');
+      return {status:'missing'};
+    },
+  });
+  assert.deepEqual(updates, ['missing']);
+});
+
 test('new cover submission only sends a saved work reference', async () => {
   const controller = new AbortController();
   const calls = [];

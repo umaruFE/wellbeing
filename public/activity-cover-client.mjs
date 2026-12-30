@@ -27,7 +27,7 @@ function delay(ms, signal) {
     signal.addEventListener('abort', done, {once:true});
   });
 }
-export async function watchActivityCover({moduleId, id, scope = 'work'}, onChange, {request, signal, retry = false}) {
+export async function watchActivityCover({moduleId, id, scope = 'work'}, onChange, {request, signal, retry = false, create = true}) {
   const ref = {moduleId, id: String(id), scope};
   const path = '/api/activity-covers';
   const query = path + '?' + new URLSearchParams(ref);
@@ -36,7 +36,7 @@ export async function watchActivityCover({moduleId, id, scope = 'work'}, onChang
   try {
     let state = await get();
     if (signal.aborted) return;
-    if (state.status === 'missing' || (retry && state.status === 'failed')) state = await post();
+    if (create && (state.status === 'missing' || (retry && state.status === 'failed'))) state = await post();
     while (!signal.aborted) {
       onChange(state);
       if (state.status !== 'pending') return;

@@ -33,9 +33,12 @@ const user={id:randomUUID(),role:'creator'};
 const get=(db,query,owner=user)=>route.GET({method:'GET',nextUrl:new URL('http://localhost/?'+query)},db,owner);
 const post=(db,body,owner=user)=>route.POST({method:'POST',json:async()=>body},db,owner);
 
-test('old shares display original speaking artwork and illustrated covers without reading private works',async()=>{
+test('old shares display original speaking and lesson images without reading private works',async()=>{
   const lessons=[{moduleId:'spin-speak',payload:{game:'volume',id:'saved'}},
-    {moduleId:'song-writing',payload:{id:'saved',draft:{sourceCaseId:'animals'}}}];
+    {moduleId:'song-writing',payload:{id:'saved',draft:{sourceCaseId:'animals'}}},
+    {moduleId:'picture-books',payload:{pages:[{image:'/books/first.webp'}]}},
+    {moduleId:'interactive-yoga',payload:{state:{draft:{pages:[{backgroundUrl:'/ocean.webp'}]}}}},
+    {moduleId:'doodle',coverUrl:'/kept.webp',payload:{words:[{imageUrl:'/other.webp'}]}}];
   const db={query:async sql=>{
     assert.match(sql,/SELECT edition FROM teacher_collections/);
     return {rows:[{edition:{lessons}}]};
@@ -43,6 +46,9 @@ test('old shares display original speaking artwork and illustrated covers withou
   const response=await get(db,'share='+randomUUID());
   assert.equal(response.data.lessons[0].coverUrl,'/workbench-v6/spin-speak-v1/assets/library-covers/volume-v2.jpg');
   assert.equal(response.data.lessons[1].coverUrl,'/activity-covers/song-animals.webp');
+  assert.equal(response.data.lessons[2].coverUrl,'/books/first.webp');
+  assert.equal(response.data.lessons[3].coverUrl,'/ocean.webp');
+  assert.equal(response.data.lessons[4].coverUrl,'/kept.webp');
 });
 
 test('quick add rejects invalid, repeated and unavailable entries before writing',async()=>{
@@ -67,14 +73,14 @@ test('seven studios share stable IDs and appending preserves the published lesso
   try {
     await db.query(`
       CREATE TEMP TABLE users(id uuid,organization_id uuid);
-      CREATE TEMP TABLE picture_books(id int,user_id uuid,title text,book_data jsonb);
-      CREATE TEMP TABLE song_writing_works(id int,user_id uuid,title text,work_data jsonb);
+      CREATE TEMP TABLE picture_books(id int,user_id uuid,title text,book_data jsonb,cover_url text);
+      CREATE TEMP TABLE song_writing_works(id int,user_id uuid,title text,work_data jsonb,cover_url text);
       CREATE TEMP TABLE creative_works(id int,user_id uuid,module_id text,title text,parameters jsonb);
       CREATE TEMP TABLE workbench_activities(module_id text,user_id uuid,organization_key text,snapshot jsonb);
       CREATE TEMP TABLE teacher_collections(id uuid PRIMARY KEY,owner_id uuid,kind text,title text,content jsonb,
         share_id uuid,edition jsonb,updated_at timestamptz DEFAULT now());`);
     await db.query('INSERT INTO users VALUES ($1,NULL)',[user.id]);
-    await db.query('INSERT INTO picture_books VALUES (1,$1,$2,$3)',[user.id,'Garden',{pages:[{text:'Hello'}]}]);
+    await db.query('INSERT INTO picture_books VALUES (1,$1,$2,$3,$4)',[user.id,'Garden',{pages:[{text:'Hello'}]},'/garden.webp']);
     await db.query('INSERT INTO song_writing_works VALUES (2,$1,$2,$3)',[user.id,'Friends',{workbench:{id:'local-song',sourceCaseId:'animals'}}]);
     for(const [id,moduleId,parameters] of [[3,'music-star-quest',{workbench:{activityId:'local-music'}}],
       [4,'interactive-yoga',{workbenchYoga:{id:'local-yoga',sourceCaseId:'forest'}}]]){
@@ -97,10 +103,15 @@ test('seven studios share stable IDs and appending preserves the published lesso
     }
     const [draft]=(await get(db,'')).data;
     assert.equal(draft.items.length,7);
-    assert.ok(draft.items.every(item=>fs.existsSync(path.join(__dirname,'../../public',item.coverUrl))));
+    assert.equal(draft.items[0].coverUrl,'/garden.webp');
+    assert.equal(draft.items[2].coverUrl,'/activity-covers/song-animals.webp');
+    assert.ok(draft.items.slice(1).every(item=>fs.existsSync(path.join(__dirname,'../../public',item.coverUrl))));
+    assert.equal(draft.items[5].coverUrl,'/workbench-v6/move-match-v1/covers/be-three.webp');
+    assert.equal(draft.items[6].coverUrl,'/activity-covers/doodle-food.webp');
     assert.equal(draft.shareId,pack.shareId);
     const {data:edition}=await get(db,'share='+pack.shareId);
     assert.equal(edition.lessons.length,2);
+    assert.equal(edition.lessons[0].coverUrl,'/garden.webp');
     assert.match(edition.lessons[1].coverUrl,/volume-v2.jpg$/);
     assert.equal((await append('doodle','unavailable')).status,409);
     await db.query('UPDATE teacher_collections SET owner_id=$1',[randomUUID()]);

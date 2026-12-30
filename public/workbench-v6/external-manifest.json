@@ -403,7 +403,7 @@
     "sourceFiles": 141,
     "sourceBytes": 32588317,
     "outputFiles": 194,
-    "outputBytes": 62618595,
+    "outputBytes": 62622495,
     "scriptChecks": 56,
     "storageChecks": 8,
     "missingLocalDependencies": 0
@@ -665,11 +665,6 @@
       "nodeCheck": "passed"
     },
     {
-      "path": "move-match-v1/app.js",
-      "inline": null,
-      "nodeCheck": "passed"
-    },
-    {
       "path": "spin-speak-v1/games/volume-v3.html",
       "inline": 4,
       "nodeCheck": "passed"
@@ -681,6 +676,11 @@
     },
     {
       "path": "spin-speak-v1/app.js",
+      "inline": null,
+      "nodeCheck": "passed"
+    },
+    {
+      "path": "move-match-v1/app.js",
       "inline": null,
       "nodeCheck": "passed"
     },
@@ -900,7 +900,7 @@
         "bytes": 1622
       },
       "outputRecord": {
-        "sha256": "8d84267e1d0286cb43f515ec806d5658ebfb7883235690aca0aab2c8a5d069f5",
+        "sha256": "24385bc6c15a36f73dc756de48c6d6994193b372d4a98d92a2a133dc4b1d8805",
         "bytes": 1873
       },
       "transformations": [
@@ -921,7 +921,7 @@
           "kind": "content-versioned-ui-assets",
           "versions": {
             "app.js": "fda489449d0ed9c1",
-            "../workbench-api.js": "b0332f50a87d055c"
+            "../workbench-api.js": "66c00154906b0584"
           }
         }
       ],
@@ -1106,8 +1106,8 @@
         "bytes": 72435
       },
       "outputRecord": {
-        "sha256": "5f7dcb75c02c037bc67dd367629b444a63e46027a376832ca156bb0ba2a9f701",
-        "bytes": 118482
+        "sha256": "61484e77e6c8d69b5e4374c8a3721da0dbc1b07d3ec06f94c75edc25c75c7427",
+        "bytes": 120634
       },
       "transformations": [
         {
@@ -1154,13 +1154,17 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/app.js",
           "sourceRecord": {
-            "sha256": "22e0edb289cc5998ec502e94e8e288ea42b5ff3dea4b2fbde3ff9a20b9a708c0",
-            "bytes": 117906
+            "sha256": "381992e5324ac3a3c0f5fc3359da0f0dafe879fe9fcd94b09e8eae10926b15e9",
+            "bytes": 120058
           },
           "scope": "portable local authoring update"
         }
       ],
-      "dependencies": []
+      "dependencies": [
+        "move-match-v1/covers/articles-four.webp",
+        "move-match-v1/covers/articles-two.webp",
+        "move-match-v1/covers/be-three.webp"
+      ]
     },
     {
       "path": "move-match-v1/assets/articles-four.jpg",
@@ -2474,7 +2478,7 @@
         "bytes": 1996
       },
       "outputRecord": {
-        "sha256": "ea2da7bbf7ae92da1f401fd99df57a335532794bdee8b6099fdbaf1730995b11",
+        "sha256": "a981fea26d515b98f2a1a529003cc7cf11581b359b2ba5d0782c9b6ebdd63873",
         "bytes": 2349
       },
       "transformations": [
@@ -2485,10 +2489,10 @@
         {
           "kind": "content-versioned-ui-assets",
           "versions": {
-            "app.js": "5f7dcb75c02c037b",
-            "styles.css": "5002e79235efe234",
+            "app.js": "61484e77e6c8d69b",
+            "styles.css": "7cf63bf7afd13f57",
             "model.js": "7e840b4bf13a815e",
-            "../workbench-api.js": "b0332f50a87d055c"
+            "../workbench-api.js": "66c00154906b0584"
           }
         }
       ],
@@ -2662,16 +2666,16 @@
         "bytes": 28281
       },
       "outputRecord": {
-        "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
-        "bytes": 32029
+        "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
+        "bytes": 33893
       },
       "transformations": [
         {
           "kind": "local-authoring-ui",
           "source": "workbench-ui/move-match-v1/styles.css",
           "sourceRecord": {
-            "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
-            "bytes": 32029
+            "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
+            "bytes": 33893
           },
           "scope": "portable local authoring update"
         }
@@ -4136,7 +4140,7 @@
         "bytes": 1525
       },
       "outputRecord": {
-        "sha256": "5b6047326092529430760d8c914c8f8f84e26aa438ce49effe1a4107d65821ab",
+        "sha256": "2104dd77094221e7a9b7fa44ae067718c0b0e35c3d29d62775b0446854f117f7",
         "bytes": 1879
       },
       "transformations": [
@@ -4150,7 +4154,7 @@
             "app.js": "0bf2770c79c49170",
             "styles.css": "3936375af09b9a25",
             "model.js": "f6f8f600dccadcc5",
-            "../workbench-api.js": "b0332f50a87d055c"
+            "../workbench-api.js": "66c00154906b0584"
           }
         }
       ],
@@ -4569,15 +4573,15 @@
           "kind": "local-authoring-ui",
           "source": "workbench-ui/workbench-api.js",
           "sourceRecord": {
-            "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
-            "bytes": 21562
+            "sha256": "66c00154906b058468390c8f9ab3cbb86054473bce031dfeac56107d83a6f405",
+            "bytes": 21446
           },
           "scope": "portable local authoring update"
         }
       ],
       "outputRecord": {
-        "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
-        "bytes": 21562
+        "sha256": "66c00154906b058468390c8f9ab3cbb86054473bce031dfeac56107d83a6f405",
+        "bytes": 21446
       },
       "dependencies": []
     }
@@ -4633,8 +4637,8 @@
       },
       {
         "path": "move-match-v1/app.js",
-        "sha256": "22e0edb289cc5998ec502e94e8e288ea42b5ff3dea4b2fbde3ff9a20b9a708c0",
-        "bytes": 117906
+        "sha256": "381992e5324ac3a3c0f5fc3359da0f0dafe879fe9fcd94b09e8eae10926b15e9",
+        "bytes": 120058
       },
       {
         "path": "move-match-v1/classroom/action-poses-cutout.png",
@@ -4768,8 +4772,8 @@
       },
       {
         "path": "move-match-v1/styles.css",
-        "sha256": "5002e79235efe2345f5c9e1dd5e809ec66d66133f3a4c08f31def92663f94dcf",
-        "bytes": 32029
+        "sha256": "7cf63bf7afd13f5748d644869a920462b8ce5e8eba422f24b150aee649678461",
+        "bytes": 33893
       },
       {
         "path": "spin-speak-v1/app.js",
@@ -4958,8 +4962,8 @@
       },
       {
         "path": "workbench-api.js",
-        "sha256": "b0332f50a87d055c4e2e9847040484c5c68c39ee5c7ee869adcc037f831bb000",
-        "bytes": 21562
+        "sha256": "66c00154906b058468390c8f9ab3cbb86054473bce031dfeac56107d83a6f405",
+        "bytes": 21446
       }
     ],
     "sharedAssets": [

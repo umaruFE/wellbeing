@@ -15,7 +15,7 @@ async function request(path, {method = 'GET', body, signal}) {
   return result;
 }
 
-export default function ActivityCover({module: moduleId, workId, scope = 'work', title, imageUrl, className = '', style, children, interactive = true, renderOverlay}) {
+export default function ActivityCover({module: moduleId, workId, scope = 'work', title, imageUrl, className = '', style, children, interactive = true, renderOverlay, create = true}) {
   const { t } = useTranslation();
   const host = useRef(null);
   const [result, setResult] = useState(null);
@@ -29,7 +29,7 @@ export default function ActivityCover({module: moduleId, workId, scope = 'work',
     const controller = new AbortController();
     const start = () => import(/* @vite-ignore */ clientUrl)
       .then(({watchActivityCover}) => watchActivityCover({moduleId,id:workId,scope}, state => setResult({key,state}), {
-        request, signal:controller.signal, retry:attempt > 0,
+        request, signal:controller.signal, retry:attempt > 0, create,
       })).catch(() => { if (!controller.signal.aborted) setResult({key,state:{status:'failed'}}); });
     let observer;
     if ('IntersectionObserver' in window) {
@@ -39,7 +39,7 @@ export default function ActivityCover({module: moduleId, workId, scope = 'work',
       if (host.current) observer.observe(host.current);
     } else start();
     return () => { observer?.disconnect(); controller.abort(); };
-  }, [moduleId, workId, scope, key, attempt, dedicated]);
+  }, [moduleId, workId, scope, key, attempt, dedicated, create]);
   const state = result?.key === key ? result.state : null;
   const src = [dedicated,state?.url].find(url => url && url !== broken);
   return <span ref={host} className={'activity-cover ' + className} style={style} data-cover-status={state?.status}>
