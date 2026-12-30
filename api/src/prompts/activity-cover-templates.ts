@@ -17,6 +17,51 @@ export const coverDirections: Record<string, [string, string]> = {
   'teaching-video': ['教学视频', 'Create a landscape film poster for this classroom short: choose the main character, action and setting suggested by the saved video synopsis, with a single cinematic focal point.'],
   'teaching-materials': ['教学素材', 'Use one representative subject or action from the material. Compose it like an illustrated editorial plate with a clear silhouette at thumbnail size.'],
 };
+
+// Each studio owns its medium, palette, framing and visual motif. Keep the
+// common instructions free of stylistic choices so the series stay distinct.
+const libraryStyles = new Map<string, { art: string; scene: string }>([
+  ['picture-books', {
+    art: 'Transparent watercolour and fine graphite on ivory paper, delicate washes of dusty rose, lavender and honey. Intimate framing with a pale, quiet lower quarter.',
+    scene: 'Frame one turning point in this story through a foreground detail. Keep the protagonist’s described features and one meaningful prop in the upper two thirds.',
+  }],
+  ['song', {
+    art: 'Sunlit folk-art gouache with opaque brush marks, warm ochre, tomato red and petrol blue. A close, eye-level singalong with expressive faces and hands grouped in a gentle arc.',
+    scene: 'In the world of the lyrics, show one or two of the song’s subjects singing, clapping or playing a small acoustic instrument. Echo the beat in repeating painted shapes.',
+  }],
+  ['music', {
+    art: 'Polished 3D animated dance stage in midnight indigo, electric violet and luminous cyan, with star-shaped rim lights. A low, wide camera frames a full-body dancer mid-step.',
+    scene: 'Keep hands and feet in view. A curved light trail follows the movement to the beat. Turn a single motif from this song into a glowing stage prop.',
+  }],
+  ['yoga', {
+    art: 'Minimal flat vector landscape, broad smooth shapes in sage, mist blue and pale sand. Level horizon, soft morning light and generous open sky around a single balanced figure.',
+    scene: 'Use the lesson’s setting and show one character holding the named yoga pose, or a relaxed standing pose if unspecified. Show the complete silhouette, natural joints, clear limb spacing and grounded points of contact.',
+  }],
+  ['doodle', {
+    art: 'Chunky wax crayon drawing on warm white sketch paper, grainy strokes, uneven outlines and bright primary colours. Overhead close-up of a single large object on bare paper.',
+    scene: 'Choose one easily recognised target from the vocabulary. A matching crayon at the edge has just finished its outline. Keep the surrounding paper bare except for a few short playful strokes. No scenery.',
+  }],
+  ['move-match', {
+    art: 'Bold screen-printed sports comic, thick navy ink contours, lemon yellow and vermilion colour blocks, sparse halftone shadows. A strong diagonal pose with short speed lines.',
+    scene: 'Show a learner reaching or stepping towards one of two contrasting examples from the actual answer groups. Use concrete objects or actions for grammar. Keep both choices legible in one continuous scene.',
+  }],
+]);
+
+export function libraryCoverStyle(moduleId: string) {
+  return libraryStyles.get(moduleId)?.art;
+}
+
+const coverRules = 'Full-bleed landscape 16:9 illustration for children. Keep the main silhouette readable at thumbnail size. Use the activity only for subject matter. No text, letters, numbers, logos, watermarks, borders or interface elements.';
+const content = 'Activity content: {{subject}}';
+
+// Preserve the exact template used to find historical prompt-keyed images.
+// Other modules still use this template for generation.
 const artDirection = 'Landscape 16:9 full-bleed cover for a children’s English learning library. Warm picture-book colours, soft coloured outlines, layered matte paper shapes. One clear focal point in the central crop. Use the supplied content as subject matter. No text, lettering, labels, logos, frames, interface, screenshots or collages.';
-export const coverTemplates = Object.fromEntries(Object.entries(coverDirections).map(([id, [, brief]]) =>
-  ['cover.' + id, { main: [artDirection, brief, 'Activity content: {{subject}}'].join('\n') }]));
+export function originalCoverTemplate(moduleId: string) {
+  return [artDirection, coverDirections[moduleId][1], content].join('\n');
+}
+
+export const coverTemplates = Object.fromEntries(Object.keys(coverDirections).map(id => {
+  const style = libraryStyles.get(id);
+  return ['cover.' + id, { main: style ? [style.art, style.scene, coverRules, content].join('\n') : originalCoverTemplate(id) }];
+}));

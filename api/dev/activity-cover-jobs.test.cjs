@@ -20,7 +20,7 @@ function loadJobs(dependencies) {
 async function runJob(options = {}) {
   const job = {
     id:'cover-job', user_id:'teacher', started_at:new Date(), external_task_id:options.externalId || null,
-    input:{lease:'claim-token',retryCount:options.retries || 0,prompt:'A picnic for two'},
+    input:{lease:'claim-token',retryCount:options.retries || 0,prompt:'A picnic for two',style:options.style},
     previous_lease:options.previousLease,
   };
   let finish;
@@ -41,7 +41,14 @@ async function runJob(options = {}) {
     }},
     './n8n/client':{n8nClient:{
       baseUrl:'https://workflow.example',
-      submitMedia:async () => { calls.push('submit'); throw Error('submission failed'); },
+      submitMedia:async (workflow,payload) => {
+        if (options.style) {
+          calls.push({workflow,payload});
+          return {executionId:'gpu-styled'};
+        }
+        calls.push('submit');
+        throw Error('submission failed');
+      },
       call:async (workflow,payload) => {
         calls.push(payload.executionId);
         return {status:'completed',url:'https://workflow.example/webhook/ai-comfyui-view?filename=scene.png'};
@@ -51,6 +58,15 @@ async function runJob(options = {}) {
   jobs.wakeCoverWorker();
   return {row:await write,calls};
 }
+
+test('worker passes the saved cover style separately from the scene brief', async () => {
+  const style='Wax crayon on white paper';
+  const {calls}=await runJob({style});
+  assert.equal(calls[0].workflow,'ai-free-image-generation');
+  assert.equal(calls[0].payload.cover_style,style);
+  assert.equal(calls[0].payload.prompt,'A picnic for two');
+  assert.equal(calls[0].payload.cover_request_id,'claim-token');
+});
 
 test('a finished accepted task saves the actual stable media URL', async () => {
   const {row,calls} = await runJob({externalId:'gpu-1'});

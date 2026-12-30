@@ -1,5 +1,5 @@
 import { withAuthorWorkWrite } from './author-work-write';
-import { buildActivityCoverPrompt } from '@/prompts/activity-covers';
+import { buildActivityCoverPrompt, libraryCoverStyle, resolveActivityCoverPrompts } from '@/prompts/activity-covers';
 import { coverModule, coverSource, type CoverScope } from './activity-cover-source';
 import { coverJobState, coverTaskId, ensureCoverJob, wakeCoverWorker } from './activity-cover-jobs';
 
@@ -21,14 +21,15 @@ export async function activityCoverState(moduleId: string, id: string | number, 
     if (original.status === 'pending') wakeCoverWorker();
     return original.status === 'ready' || original.status === 'pending' ? original : {status:'empty'};
   }
-  const fixed = ['song','music','yoga','move-match','doodle','picture-books'].includes(module);
-  const key = coverTaskId(identity, fixed ? 'library-cover-v1' : await buildActivityCoverPrompt(module,source.subject));
+  const fixed = Boolean(libraryCoverStyle(module));
+  const prompts = fixed ? null : await resolveActivityCoverPrompts(module,source.subject);
+  const key = coverTaskId(identity, prompts?.prompt ?? 'library-cover-v1');
   let state = await coverJobState(key);
   if (state.status === 'missing' || (retry && state.status === 'failed')) {
     if (!source.subject) return {status:'empty'};
-    const original = await buildActivityCoverPrompt(module,source.subject);
+    const {prompt, legacyPrompt, style} = prompts ?? await resolveActivityCoverPrompts(module,source.subject);
     if (fixed && state.status === 'missing') {
-      const legacy = coverTaskId(identity, original);
+      const legacy = coverTaskId(identity, legacyPrompt);
       const old = await coverJobState(legacy);
       if (old.status === 'pending') { wakeCoverWorker(); return old; }
       if (old.status === 'ready') {
@@ -40,8 +41,7 @@ export async function activityCoverState(moduleId: string, id: string | number, 
       }
     }
     if (create) {
-      const style = 'Series art direction: full bleed 16:9 gouache on subtly textured paper, rounded expressive characters, warm cream highlights, teal shadows and coral accents, soft edges, medium-wide scene, uncluttered silhouettes. Absolutely no lettering, numbers, logos or borders.';
-      await ensureCoverJob(key,userId,source.title,fixed ? style + '\n' + original : original,retry);
+      await ensureCoverJob(key,userId,source.title,prompt,retry,style);
       state = await coverJobState(key);
     }
   }

@@ -17,7 +17,7 @@ export function coverTaskId(identity: string[], prompt: string) {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 
-export async function ensureCoverJob(id: string, userId: string, title: string, prompt: string, retry: boolean) {
+export async function ensureCoverJob(id: string, userId: string, title: string, prompt: string, retry: boolean, style?: string) {
   const enqueue = () => withAuthorWorkWrite(client => client.query(
     `INSERT INTO generation_tasks (id,user_id,type,title,provider,status,input)
      VALUES ($1,$2,'image',$3,$4,'queued',$5::jsonb)
@@ -26,7 +26,7 @@ export async function ensureCoverJob(id: string, userId: string, title: string, 
        external_task_id=CASE WHEN generation_tasks.input->>'resume'='true' THEN generation_tasks.external_task_id ELSE NULL END,
        input=EXCLUDED.input
      WHERE generation_tasks.provider=EXCLUDED.provider AND generation_tasks.status='failed' AND $6`,
-    [id,userId,('活动封面 · ' + title).slice(0,180),provider,JSON.stringify({prompt}),retry],
+    [id,userId,('活动封面 · ' + title).slice(0,180),provider,JSON.stringify({prompt,style}),retry],
   ));
   try {
     await enqueue();
@@ -114,7 +114,7 @@ async function advance(job: any) {
       try {
         if (job.previous_lease) throw Error('上次提交的回执需要核对。');
         const task = await n8nClient.submitMedia('ai-free-image-generation', {
-          prompt:job.input.prompt, width:1024, height:576, user_id:job.user_id, cover_request_id:requestId,
+          prompt:job.input.prompt, cover_style:job.input.style, width:1024, height:576, user_id:job.user_id, cover_request_id:requestId,
         });
         externalId = task.executionId;
       } catch {
